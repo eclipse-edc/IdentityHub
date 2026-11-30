@@ -31,8 +31,10 @@ import org.eclipse.edc.transaction.spi.TransactionContext;
 import java.time.Clock;
 
 import static org.eclipse.edc.issuerservice.store.sql.credentialdefinition.SqlCredentialDefinitionStoreExtension.NAME;
+import static org.eclipse.edc.sql.SqlPersistenceFeature.FEATURE_KEY;
+import static org.eclipse.edc.sql.SqlPersistenceFeature.POSTGRES;
 
-@Extension(value = NAME)
+@Extension(value = NAME, featureKey = FEATURE_KEY, featureValue = POSTGRES)
 public class SqlCredentialDefinitionStoreExtension implements ServiceExtension {
     public static final String NAME = "IssuerService Credential definition SQL Store Extension";
 
