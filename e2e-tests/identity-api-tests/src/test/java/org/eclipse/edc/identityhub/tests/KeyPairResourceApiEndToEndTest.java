@@ -1039,7 +1039,11 @@ public class KeyPairResourceApiEndToEndTest {
                 .configurationProvider(() -> {
                     var config = DefaultRuntimes.IdentityHub.config();
                     var vaultUrl = String.format("http://localhost:%d", VAULT.getMappedPort(8200));
-                    var additionalConfig = Map.of("edc.vault.hashicorp.url", vaultUrl, "edc.vault.hashicorp.token", VAULT_TOKEN);
+                    // the transit extension needs the HashiCorp Vault extensions, which are only loaded if the feature is selected
+                    var additionalConfig = Map.of(
+                            "edc.feature.vault", "hashicorp",
+                            "edc.vault.hashicorp.url", vaultUrl,
+                            "edc.vault.hashicorp.token", VAULT_TOKEN);
 
                     return config.merge(ConfigFactory.fromMap(additionalConfig));
                 })
