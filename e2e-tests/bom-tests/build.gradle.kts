@@ -20,6 +20,16 @@ dependencies {
     testImplementation(libs.edc.junit)
     testImplementation(libs.restAssured)
     testImplementation(libs.awaitility)
+
+    // for the all-in-one BOMs with all features enabled. No module that contains extensions: a class that is on the
+    // classpath of the test is not loaded by the classloader of the runtime
+    testImplementation(project(":spi:keypair-spi"))
+    testImplementation(libs.edc.lib.core)
+    testImplementation(testFixtures(libs.edc.sql.test.fixtures))
+    testImplementation(libs.nats)
+    testImplementation(libs.testcontainers.junit)
+    testImplementation(libs.testcontainers.postgres)
+    testImplementation(libs.testcontainers.vault)
 }
 
 edcBuild {
