@@ -111,7 +111,9 @@ public class BomSmokeTests {
                                 put("edc.iam.sts.publickey.id", "test-public-key");
                                 put("edc.iam.sts.privatekey.alias", "test-private-key");
 
-                                // vault config
+                                // vault config: the transit extension needs the HashiCorp Vault extensions, which are only
+                                // loaded if the feature is selected
+                                put("edc.feature.vault", "hashicorp");
                                 put("edc.vault.hashicorp.url", "http://example.com/vault");
                                 put("edc.vault.hashicorp.token", "test token");
                                 put("edc.vault.hashicorp.health.check.enabled", "false"); // not needed here
