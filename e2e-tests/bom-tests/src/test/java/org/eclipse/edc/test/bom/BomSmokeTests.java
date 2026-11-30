@@ -111,12 +111,49 @@ public class BomSmokeTests {
                                 put("edc.iam.sts.publickey.id", "test-public-key");
                                 put("edc.iam.sts.privatekey.alias", "test-private-key");
 
+                                // the transit extensions are only loaded if their feature is selected
+                                put("edc.feature.keypairs", "transit");
                                 // vault config: the transit extension needs the HashiCorp Vault extensions, which are only
                                 // loaded if the feature is selected
                                 put("edc.feature.vault", "hashicorp");
                                 put("edc.vault.hashicorp.url", "http://example.com/vault");
                                 put("edc.vault.hashicorp.token", "test token");
                                 put("edc.vault.hashicorp.health.check.enabled", "false"); // not needed here
+                            }
+                        })));
+    }
+
+    /**
+     * The transit extensions are on the classpath, but "edc.feature.keypairs" is not configured: they are not loaded, and
+     * the runtime starts with the default key pair service and without a HashiCorp Vault.
+     */
+    @Nested
+    @EndToEndTest
+    class IdentityHubWithTransitNotSelected extends SmokeTest {
+
+        @RegisterExtension
+        protected RuntimeExtension runtime =
+                new RuntimePerMethodExtension(new EmbeddedRuntime("identityhub-bom", ":dist:bom:identityhub-bom", ":core:identity-hub-keypairs-transit")
+                        .configurationProvider(() -> ConfigFactory.fromMap(new HashMap<>() {
+                            {
+                                put("web.http.port", DEFAULT_PORT);
+                                put("web.http.path", DEFAULT_PATH);
+                                put("edc.ih.iam.publickey.path", "/some/path/to/key.pem");
+                                put("web.http.credentials.port", valueOf(getFreePort()));
+                                put("web.http.credentials.path", "/api/credentials");
+                                put("web.http.identity.port", valueOf(getFreePort()));
+                                put("web.http.identity.path", "/api/identity");
+                                put("web.http.accounts.port", valueOf(getFreePort()));
+                                put("web.http.accounts.path", "/api/accounts");
+                                put("web.http.version.port", valueOf(getFreePort()));
+                                put("web.http.version.path", "/api/version");
+                                put("web.http.sts.port", valueOf(getFreePort()));
+                                put("web.http.sts.path", "/api/sts");
+                                put("web.http.did.port", valueOf(getFreePort()));
+                                put("web.http.did.path", "/api/did");
+                                // interaction with embedded STS
+                                put("edc.iam.sts.publickey.id", "test-public-key");
+                                put("edc.iam.sts.privatekey.alias", "test-private-key");
                             }
                         })));
     }

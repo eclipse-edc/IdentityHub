@@ -31,8 +31,10 @@ import org.eclipse.edc.transaction.spi.TransactionContext;
 import java.time.Clock;
 
 import static org.eclipse.edc.identityhub.keypairs.TransitKeyPairServiceExtension.NAME;
+import static org.eclipse.edc.identityhub.spi.keypair.KeyPairFeature.FEATURE_KEY;
+import static org.eclipse.edc.identityhub.spi.keypair.KeyPairFeature.TRANSIT;
 
-@Extension(NAME)
+@Extension(value = NAME, featureKey = FEATURE_KEY, featureValue = TRANSIT)
 public class TransitKeyPairServiceExtension implements ServiceExtension {
     public static final String NAME = "Hashicorp Transit KeyPair Service Extension";
 

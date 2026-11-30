@@ -131,6 +131,10 @@ The Transit extension registers two `ServiceExtension` implementations:
 
 Because `TransitKeyPairServiceExtension` replaces the default `KeyPairService`, the `KeyPairServiceImpl` is provided as `@Provider(isDefault=true)` so that the `TransitKeyPairService` takes precedence.
 
+Both extensions are bound to the feature `edc.feature.keypairs=transit`. Having the module on the classpath is not
+enough: they are only loaded if the feature is selected, see [Configuration](#configuration). Without it, Identity Hub
+uses the default key pair service.
+
 ## Vault Setup and Bootstrap
 
 ### Enabling the Transit Engine
@@ -189,8 +193,17 @@ never derives the participant context from the key name.
 
 ## Configuration
 
-The Transit extension uses the same configuration properties as the base HashiCorp Vault integration. No additional
-properties are required.
+The Transit extension and the HashiCorp Vault integration are selected through two independent features. The Transit
+extension authenticates through the HashiCorp Vault integration, so both features have to be selected. Selecting only
+`edc.feature.vault=hashicorp` uses HashiCorp Vault as a key-value store and keeps the default key pair service.
+
+| Property                | Description                                         | Value       |
+| ----------------------- | --------------------------------------------------- | ----------- |
+| `edc.feature.keypairs`  | Selects the Transit key pair service                | `transit`   |
+| `edc.feature.vault`     | Selects the HashiCorp Vault integration (required)  | `hashicorp` |
+
+Apart from that, the Transit extension uses the same configuration properties as the base HashiCorp Vault integration.
+No additional properties are required.
 
 | Property                    | Description                         | Example                   |
 | --------------------------- | ----------------------------------- | ------------------------- |
