@@ -32,7 +32,10 @@ import org.eclipse.edc.transaction.spi.TransactionContext;
 
 import java.time.Clock;
 
-@Extension(value = SqlHolderCredentialRequestStoreExtension.NAME)
+import static org.eclipse.edc.sql.SqlPersistenceFeature.FEATURE_KEY;
+import static org.eclipse.edc.sql.SqlPersistenceFeature.POSTGRES;
+
+@Extension(value = SqlHolderCredentialRequestStoreExtension.NAME, featureKey = FEATURE_KEY, featureValue = POSTGRES)
 public class SqlHolderCredentialRequestStoreExtension implements ServiceExtension {
     public static final String NAME = "Holder Credential Request SQL Store Extension";
 

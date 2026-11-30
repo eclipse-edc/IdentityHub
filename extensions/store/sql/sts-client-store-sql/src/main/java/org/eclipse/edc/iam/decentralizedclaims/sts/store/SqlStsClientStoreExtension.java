@@ -30,10 +30,12 @@ import org.eclipse.edc.sql.bootstrapper.SqlSchemaBootstrapper;
 import org.eclipse.edc.transaction.datasource.spi.DataSourceRegistry;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 
+import static org.eclipse.edc.sql.SqlPersistenceFeature.FEATURE_KEY;
+import static org.eclipse.edc.sql.SqlPersistenceFeature.POSTGRES;
 import static org.eclipse.edc.transaction.datasource.spi.DataSourceRegistry.DEFAULT_DATASOURCE;
 
 @Provides({ StsAccountStore.class })
-@Extension(value = "SQL sts accounts store")
+@Extension(value = "SQL sts accounts store", featureKey = FEATURE_KEY, featureValue = POSTGRES)
 public class SqlStsClientStoreExtension implements ServiceExtension {
 
     @Setting(description = "The datasource to be used", defaultValue = DEFAULT_DATASOURCE, key = "edc.sql.store.stsclient.datasource")

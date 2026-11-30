@@ -179,4 +179,67 @@ public class BomSmokeTests {
                             }
                         })));
     }
+
+    /**
+     * The SQL stores are on the classpath, but "edc.feature.persistence" is not configured: none of the SQL extensions is
+     * loaded, and the runtime starts with the in-memory stores and without a database.
+     */
+    @Nested
+    @EndToEndTest
+    class IdentityHubWithSqlNotSelected extends SmokeTest {
+
+        @RegisterExtension
+        protected RuntimeExtension runtime =
+                new RuntimePerMethodExtension(new EmbeddedRuntime("identityhub-sql-bom", ":dist:bom:identityhub-bom", ":dist:bom:identityhub-feature-sql-bom")
+                        .configurationProvider(() -> ConfigFactory.fromMap(new HashMap<>() {
+                            {
+                                put("web.http.port", DEFAULT_PORT);
+                                put("web.http.path", DEFAULT_PATH);
+                                put("edc.ih.iam.publickey.path", "/some/path/to/key.pem");
+                                put("web.http.credentials.port", valueOf(getFreePort()));
+                                put("web.http.credentials.path", "/api/credentials");
+                                put("web.http.identity.port", valueOf(getFreePort()));
+                                put("web.http.identity.path", "/api/identity");
+                                put("web.http.accounts.port", valueOf(getFreePort()));
+                                put("web.http.accounts.path", "/api/accounts");
+                                put("web.http.version.port", valueOf(getFreePort()));
+                                put("web.http.version.path", "/api/version");
+                                put("web.http.sts.port", valueOf(getFreePort()));
+                                put("web.http.sts.path", "/api/sts");
+                                put("web.http.did.port", valueOf(getFreePort()));
+                                put("web.http.did.path", "/api/did");
+                                // interaction with embedded STS
+                                put("edc.iam.sts.publickey.id", "test-public-key");
+                                put("edc.iam.sts.privatekey.alias", "test-private-key");
+                            }
+                        })));
+    }
+
+    /**
+     * The SQL stores and the database attestations are on the classpath, but "edc.feature.persistence" is not configured:
+     * none of the SQL extensions is loaded, and the runtime starts with the in-memory stores and without a database.
+     */
+    @Nested
+    @EndToEndTest
+    class IssuerServiceWithSqlNotSelected extends SmokeTest {
+        @RegisterExtension
+        protected RuntimeExtension runtime =
+                new RuntimePerMethodExtension(new EmbeddedRuntime("issuer-service-sql-bom", ":dist:bom:issuerservice-bom", ":dist:bom:issuerservice-feature-sql-bom")
+                        .configurationProvider(() -> ConfigFactory.fromMap(new HashMap<>() {
+                            {
+                                put("web.http.port", DEFAULT_PORT);
+                                put("web.http.path", DEFAULT_PATH);
+                                put("web.http.version.port", valueOf(getFreePort()));
+                                put("web.http.version.path", "/api/version");
+                                put("web.http.did.port", valueOf(getFreePort()));
+                                put("web.http.did.path", "/api/did");
+                                put("web.http.issuance.port", valueOf(getFreePort()));
+                                put("edc.sts.account.api.url", "https://sts.com/accounts");
+                                put("edc.sts.accounts.api.auth.header.value", "password");
+                                // interaction with embedded STS
+                                put("edc.iam.sts.publickey.id", "test-public-key");
+                                put("edc.iam.sts.privatekey.alias", "test-private-key");
+                            }
+                        })));
+    }
 }
