@@ -24,6 +24,8 @@ import org.eclipse.edc.iam.did.spi.document.VerificationMethod;
 import org.eclipse.edc.identityhub.spi.did.events.DidDocumentPublished;
 import org.eclipse.edc.identityhub.spi.did.model.DidState;
 import org.eclipse.edc.identityhub.spi.did.store.DidResourceStore;
+import org.eclipse.edc.identityhub.spi.keypair.KeyPairFeature;
+import org.eclipse.edc.identityhub.spi.keypair.KeyPairService;
 import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairActivated;
 import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairAdded;
 import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairRevoked;
@@ -1039,8 +1041,10 @@ public class KeyPairResourceApiEndToEndTest {
                 .configurationProvider(() -> {
                     var config = DefaultRuntimes.IdentityHub.config();
                     var vaultUrl = String.format("http://localhost:%d", VAULT.getMappedPort(8200));
-                    // the transit extension needs the HashiCorp Vault extensions, which are only loaded if the feature is selected
+                    // the transit extensions are only loaded if their feature is selected. They need the HashiCorp Vault
+                    // extensions, which are bound to a feature of their own
                     var additionalConfig = Map.of(
+                            KeyPairFeature.FEATURE_KEY, KeyPairFeature.TRANSIT,
                             "edc.feature.vault", "hashicorp",
                             "edc.vault.hashicorp.url", vaultUrl,
                             "edc.vault.hashicorp.token", VAULT_TOKEN);
@@ -1053,6 +1057,11 @@ public class KeyPairResourceApiEndToEndTest {
         @BeforeAll
         static void prepare() throws IOException, InterruptedException {
             VAULT.execInContainer("vault", "secrets", "enable", "transit");
+        }
+
+        @Test
+        void shouldUseTransitKeyPairService(KeyPairService keyPairService) {
+            assertThat(keyPairService.getClass().getSimpleName()).isEqualTo("TransitKeyPairService");
         }
 
         // we need to override this test and drop the validation of the secret being in the vault, because the Transit-based
