@@ -93,6 +93,15 @@ jobs:
           cache-provider: basic
           
           cache-read-only: true
+          # TEMPORARY, see the next step
+          cache-disabled: ${{ matrix.name == 'admin-sts-bom' }}
+
+      # TEMPORARY: the BOM smoke tests run without the Gradle cache. A restored cache can hold Connector snapshots that
+      # are older than the ones that are fetched fresh, and a runtime that mixes them fails to start. To be removed once
+      # the build is confirmed to pass without the cache.
+      - name: Discard cached dependencies
+        if: matrix.name == 'admin-sts-bom'
+        run: rm -rf ~/.gradle/caches/modules-2
 
       - name: Compile
         run: ./gradlew --parallel compileJava compileTestJava
