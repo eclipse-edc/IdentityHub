@@ -183,6 +183,7 @@ maven/mavencentral/org.apiguardian/apiguardian-api/1.1.2, Apache-2.0, approved, 
 maven/mavencentral/org.assertj/assertj-core/3.27.7, Apache-2.0, approved, #17980
 maven/mavencentral/org.awaitility/awaitility/4.2.2, Apache-2.0, approved, #14178
 maven/mavencentral/org.awaitility/awaitility/4.3.0, Apache-2.0, approved, clearlydefined
+maven/mavencentral/org.awaitility/awaitility/4.4.0, Apache-2.0, approved, #34354
 maven/mavencentral/org.bouncycastle/bcpkix-jdk18on/1.87, MIT, approved, #33207
 maven/mavencentral/org.bouncycastle/bcprov-jdk18on/1.87, MIT AND CC0-1.0, approved, #33208
 maven/mavencentral/org.bouncycastle/bcutil-jdk18on/1.87, MIT, approved, #33209
@@ -329,7 +330,6 @@ maven/mavencentral/org.mockito/mockito-core/5.24.0, (Apache-2.0 AND MIT), approv
 maven/mavencentral/org.mockito/mockito-core/5.25.0, (Apache-2.0 AND MIT), approved, #34324
 maven/mavencentral/org.objenesis/objenesis/3.3, Apache-2.0, approved, #19727
 maven/mavencentral/org.opentest4j/opentest4j/1.3.0, Apache-2.0, approved, #9713
-maven/mavencentral/org.postgresql/postgresql/42.7.14, BSD-2-Clause AND Apache-2.0, approved, #11681
 maven/mavencentral/org.postgresql/postgresql/42.7.15, BSD-2-Clause AND Apache-2.0, approved, #11681
 maven/mavencentral/org.reflections/reflections/0.10.2, Apache-2.0 AND WTFPL, approved, clearlydefined
 maven/mavencentral/org.rnorth.duct-tape/duct-tape/1.0.8, MIT, approved, clearlydefined
