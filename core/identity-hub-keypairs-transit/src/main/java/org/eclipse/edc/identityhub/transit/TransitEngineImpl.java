@@ -29,6 +29,11 @@ import java.io.IOException;
 import java.util.Base64;
 import java.util.Map;
 
+/**
+ * {@link TransitEngine} that calls the HTTP API of a Transit secrets engine that is mounted at {@code transit}.
+ * Requests are authenticated with a token from the {@link HashicorpVaultTokenProviderFactory} for the participant
+ * context. Keys are generated as non-exportable and deletable.
+ */
 public class TransitEngineImpl implements TransitEngine {
     private static final String VAULT_TOKEN_HEADER = "X-Vault-Token";
     private final HashicorpVaultTokenProviderFactory tokenProviderFactory;

@@ -27,6 +27,9 @@ import java.time.Clock;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+/**
+ * In-memory {@link IssuanceProcessStore}. A process whose version differs from the stored one is not saved.
+ */
 public class InMemoryIssuanceProcessStore extends InMemoryStatefulEntityStore<IssuanceProcess> implements IssuanceProcessStore {
 
     public InMemoryIssuanceProcessStore(Clock clock, CriterionOperatorRegistry criterionOperatorRegistry) {

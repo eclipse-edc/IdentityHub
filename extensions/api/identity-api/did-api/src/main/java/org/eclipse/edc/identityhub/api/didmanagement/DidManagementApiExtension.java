@@ -28,6 +28,10 @@ import org.eclipse.edc.web.spi.WebService;
 
 import static org.eclipse.edc.identityhub.api.didmanagement.DidManagementApiExtension.NAME;
 
+/**
+ * Registers the {@link DidManagementApiController} and the {@link GetAllDidsApiController} on the Identity API and the
+ * {@link DidResource} lookup function on the {@link AuthorizationService}.
+ */
 @Extension(value = NAME)
 public class DidManagementApiExtension implements ServiceExtension {
 

@@ -18,6 +18,10 @@ import org.eclipse.edc.spi.result.Result;
 
 import java.util.List;
 
+/**
+ * Manages asymmetric keys in the Transit secrets engine of HashiCorp Vault, and signs and verifies with them. Every
+ * operation uses a Vault token that is scoped to the participant context that owns the key.
+ */
 public interface TransitEngine {
     /**
      * List of key types supported by the Transit secret engine for creating asymmetric keys.

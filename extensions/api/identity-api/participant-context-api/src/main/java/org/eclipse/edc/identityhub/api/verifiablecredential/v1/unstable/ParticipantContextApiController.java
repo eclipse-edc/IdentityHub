@@ -44,6 +44,12 @@ import java.util.List;
 import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
 import static org.eclipse.edc.identityhub.spi.authorization.AuthorizationResultHandler.exceptionMapper;
 
+/**
+ * Serves the {@link ParticipantContextApi} under {@code /v1/participants}. Creating, activating, deactivating and
+ * listing participant contexts and updating their scopes require the {@code identity-api:admin} scope. The other
+ * endpoints require the {@code identity-api:participants:read} or {@code identity-api:participants:write} scope, and
+ * access to the participant context in the path is authorized by the {@link AuthorizationService}.
+ */
 @Consumes(APPLICATION_JSON)
 @Produces(APPLICATION_JSON)
 @Path(Versions.STABLE + "/participants")

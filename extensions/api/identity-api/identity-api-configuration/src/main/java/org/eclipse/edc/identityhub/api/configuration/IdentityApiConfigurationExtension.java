@@ -42,6 +42,11 @@ import java.util.stream.Stream;
 import static org.eclipse.edc.identityhub.api.configuration.IdentityApiConfigurationExtension.NAME;
 import static org.eclipse.edc.identityhub.spi.webcontext.IdentityHubApiContext.IDENTITY;
 
+/**
+ * Configures the web context of the Identity API: registers its port mapping, its API version records and an
+ * {@link ApiScopeFilter} that narrows the scopes of a principal to those of the {@code identity-api} namespace.
+ * Provides the {@link AllowAllAuthorizationService} as default {@link AuthorizationService}.
+ */
 @Extension(value = NAME)
 public class IdentityApiConfigurationExtension implements ServiceExtension {
 

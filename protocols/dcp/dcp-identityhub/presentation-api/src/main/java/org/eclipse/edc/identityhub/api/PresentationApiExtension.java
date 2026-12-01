@@ -42,6 +42,11 @@ import static org.eclipse.edc.identityhub.protocols.dcp.spi.DcpConstants.DCP_SCO
 import static org.eclipse.edc.identityhub.spi.webcontext.IdentityHubApiContext.CREDENTIALS;
 import static org.eclipse.edc.spi.constants.CoreConstants.JSON_LD;
 
+/**
+ * Registers the {@link PresentationApiController} in the {@code credentials} web context, the
+ * {@link PresentationQueryValidator} and the transformers that read a {@code PresentationQueryMessage} and write a
+ * {@code PresentationResponseMessage}.
+ */
 @Extension(value = NAME)
 public class PresentationApiExtension implements ServiceExtension {
 

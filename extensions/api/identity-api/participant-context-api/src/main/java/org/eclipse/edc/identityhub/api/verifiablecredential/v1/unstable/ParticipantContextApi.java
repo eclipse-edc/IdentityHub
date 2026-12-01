@@ -33,6 +33,10 @@ import org.eclipse.edc.web.spi.ApiErrorDetail;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * Identity API of IdentityHub for managing participant contexts, including their API tokens, STS client secrets and
+ * scopes.
+ */
 @OpenAPIDefinition(info = @Info(description = "This is the Identity API for manipulating ParticipantContexts", title = "ParticipantContext Management API", version = "1"))
 @Tag(name = "Participant Context")
 public interface ParticipantContextApi {

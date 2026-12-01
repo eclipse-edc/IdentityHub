@@ -55,6 +55,12 @@ import static org.eclipse.edc.iam.decentralizedclaims.spi.model.PresentationQuer
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.DcpConstants.DCP_SCOPE_V_1_0;
 import static org.eclipse.edc.identityhub.verification.AuthenticationFailures.idTokenVerificationFailed;
 
+/**
+ * Answers {@link PresentationQueryMessage}s on the Presentation API. The requester is authenticated with its
+ * Self-Issued ID token, and a query that exceeds the scopes of that token is rejected. The matching credentials are
+ * returned in a presentation whose audience is the requester. Queries with a presentation definition are answered
+ * with 501.
+ */
 @Consumes(APPLICATION_JSON)
 @Produces(APPLICATION_JSON)
 @Path("/v1/participants/{participantContextId}/presentations")

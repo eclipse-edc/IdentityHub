@@ -22,6 +22,11 @@ import java.util.List;
 
 import static java.util.Objects.requireNonNull;
 
+/**
+ * DCP {@code CredentialMessage}, which an Issuer sends to the Storage API of a Holder in response to a credential
+ * request. It either delivers the issued credentials ({@link #STATUS_ISSUED}) or reports that the request was rejected
+ * ({@link #STATUS_REJECTED}). {@code holderPid} and {@code issuerPid} identify the request on either side.
+ */
 public class CredentialMessage {
     public static final String TYPE_TERM = "type";
     public static final String CREDENTIALS_TERM = "credentials";

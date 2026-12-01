@@ -24,6 +24,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
+/**
+ * Map-backed {@link CredentialRuleDefinitionValidatorRegistry}. A definition whose rule type has no validator fails
+ * validation.
+ */
 public class CredentialRuleDefinitionValidatorRegistryImpl implements CredentialRuleDefinitionValidatorRegistry {
 
     private final Map<String, Validator<CredentialRuleDefinition>> validators = new HashMap<>();

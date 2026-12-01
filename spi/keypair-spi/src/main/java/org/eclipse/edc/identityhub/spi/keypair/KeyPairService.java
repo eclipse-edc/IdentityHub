@@ -25,6 +25,10 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 
+/**
+ * Manages the {@link KeyPairResource}s of participant contexts and the key material behind them: adds, activates,
+ * rotates and revokes key pairs and looks up the one to sign with.
+ */
 public interface KeyPairService {
 
     /**
@@ -82,6 +86,9 @@ public interface KeyPairService {
      */
     ServiceResult<Void> revokeKey(String id, @Nullable KeyDescriptor newKeySpec);
 
+    /**
+     * Finds all key pairs that match the given query.
+     */
     ServiceResult<Collection<KeyPairResource>> query(QuerySpec querySpec);
 
     /**

@@ -21,12 +21,32 @@ import org.eclipse.edc.spi.result.ServiceResult;
 import java.util.Collection;
 import java.util.Map;
 
+/**
+ * Manages the {@link Holder}s of the issuer service. Within a participant context, a holder ID and a holder DID are
+ * each used by at most one holder.
+ */
 public interface HolderService {
 
+    /**
+     * Creates a holder.
+     *
+     * @return success, or a conflict if the participant context already has a holder with the same ID or the same DID
+     */
     ServiceResult<Void> createHolder(Holder holder);
 
+    /**
+     * Deletes a holder.
+     *
+     * @return success, or not-found if the holder does not exist
+     */
     ServiceResult<Void> deleteHolder(String participantContextId, String holderId);
 
+    /**
+     * Replaces the stored holder that has the same participant context ID and holder ID with the given one.
+     *
+     * @return success, not-found if the holder does not exist, or a conflict if another holder of the participant
+     *         context has the same DID
+     */
     ServiceResult<Void> updateHolder(Holder holder);
 
     /**
@@ -44,7 +64,15 @@ public interface HolderService {
      */
     ServiceResult<Holder> patchHolder(String participantContextId, String holderId, String did, String name, Map<String, Object> properties, Collection<String> removedProperties);
 
+    /**
+     * Finds the holders that match the query, across all participant contexts unless the query restricts them.
+     */
     ServiceResult<Collection<Holder>> queryHolders(QuerySpec querySpec);
 
+    /**
+     * Finds a holder by its ID.
+     *
+     * @return the holder, or not-found if the participant context has no holder with that ID
+     */
     ServiceResult<Holder> findById(String participantContextId, String holderId);
 }

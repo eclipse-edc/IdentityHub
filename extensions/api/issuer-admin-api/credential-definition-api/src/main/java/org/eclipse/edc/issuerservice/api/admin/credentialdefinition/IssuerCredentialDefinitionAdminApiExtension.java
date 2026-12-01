@@ -31,6 +31,10 @@ import org.eclipse.edc.web.spi.WebService;
 
 import static org.eclipse.edc.issuerservice.api.admin.credentialdefinition.IssuerCredentialDefinitionAdminApiExtension.NAME;
 
+/**
+ * Registers the {@link IssuerCredentialDefinitionAdminApiController} on the Issuer Admin API and the
+ * {@link CredentialDefinition} lookup function on the {@link AuthorizationService}.
+ */
 @Extension(value = NAME)
 public class IssuerCredentialDefinitionAdminApiExtension implements ServiceExtension {
 

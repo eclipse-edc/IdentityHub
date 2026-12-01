@@ -25,6 +25,10 @@ import static org.eclipse.edc.validator.spi.ValidationResult.failure;
 import static org.eclipse.edc.validator.spi.ValidationResult.success;
 import static org.eclipse.edc.validator.spi.Violation.violation;
 
+/**
+ * Validates an expanded {@code CredentialObject}: it must have an {@code @id} and, unless that is its only entry, a
+ * {@code credentialType}.
+ */
 public class CredentialObjectValidator extends JsonValidator {
     private final JsonLdNamespace namespace = DSPACE_DCP_NAMESPACE_V_1_0;
 

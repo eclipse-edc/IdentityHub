@@ -27,6 +27,13 @@ import org.eclipse.edc.spi.result.ServiceResult;
 @ExtensionPoint
 public interface DcpHolderTokenVerifier {
 
+    /**
+     * Verifies the Self-Issued ID token that a Holder sent to the Issuer of the given participant context.
+     *
+     * @param issuerContext the participant context of the addressed Issuer
+     * @return the request context with the Holder that sent the token and the access token it carries, if any;
+     *         unauthorized if the token is not valid or its sender is not accepted as Holder
+     */
     ServiceResult<DcpRequestContext> verify(IdentityHubParticipantContext issuerContext, TokenRepresentation tokenRepresentation);
 
 }

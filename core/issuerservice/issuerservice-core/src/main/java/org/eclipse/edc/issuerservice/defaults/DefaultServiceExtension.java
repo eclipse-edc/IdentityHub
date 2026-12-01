@@ -32,6 +32,10 @@ import java.time.Clock;
 
 import static org.eclipse.edc.issuerservice.defaults.DefaultServiceExtension.NAME;
 
+/**
+ * Provides the in-memory default stores of the IssuerService: {@link HolderStore}, {@link AttestationDefinitionStore},
+ * {@link CredentialDefinitionStore} and {@link IssuanceProcessStore}.
+ */
 @Extension(value = NAME)
 public class DefaultServiceExtension implements ServiceExtension {
     public static final String NAME = "IssuerService Default Services Extension";

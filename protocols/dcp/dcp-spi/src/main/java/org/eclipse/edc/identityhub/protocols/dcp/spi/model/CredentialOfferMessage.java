@@ -17,6 +17,10 @@ package org.eclipse.edc.identityhub.protocols.dcp.spi.model;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * DCP {@code CredentialOfferMessage}, with which an Issuer notifies a Holder of credentials that are available for
+ * issuance.
+ */
 public class CredentialOfferMessage {
     public static final String CREDENTIAL_OFFER_MESSAGE_TERM = "CredentialOfferMessage";
     public static final String CREDENTIAL_ISSUER_TERM = "issuer";

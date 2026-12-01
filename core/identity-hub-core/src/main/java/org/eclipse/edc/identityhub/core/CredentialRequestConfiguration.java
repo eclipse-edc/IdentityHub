@@ -17,6 +17,11 @@ package org.eclipse.edc.identityhub.core;
 import org.eclipse.edc.runtime.metamodel.annotation.Setting;
 import org.eclipse.edc.runtime.metamodel.annotation.Settings;
 
+/**
+ * Settings for credential requests to an Issuer: how the Issuer is polled about the status of requests that await their
+ * credentials, and when those time out. Poll intervals and the minimum age are in milliseconds, timeouts in seconds. A
+ * timeout of 0 falls back to its default.
+ */
 @Settings
 public record CredentialRequestConfiguration(
         @Setting(

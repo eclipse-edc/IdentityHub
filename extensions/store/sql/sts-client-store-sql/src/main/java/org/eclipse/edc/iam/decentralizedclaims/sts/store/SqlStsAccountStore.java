@@ -36,6 +36,11 @@ import java.util.stream.Stream;
 
 import static java.lang.String.format;
 
+/**
+ * SQL-backed {@link StsAccountStore}. Table and column names are taken from the {@link StsClientStatements}. Creating an
+ * account whose ID or client ID is taken, or that otherwise conflicts with an existing row, yields an already-exists
+ * result.
+ */
 public class SqlStsAccountStore extends AbstractSqlStore implements StsAccountStore {
 
     private final StsClientStatements statements;

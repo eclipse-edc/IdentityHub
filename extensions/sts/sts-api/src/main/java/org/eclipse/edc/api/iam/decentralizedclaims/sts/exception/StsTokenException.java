@@ -41,6 +41,10 @@ public class StsTokenException extends EdcException {
         return (serviceFailure -> new StsTokenException(serviceFailure, clientId));
     }
 
+    /**
+     * Creates a function that converts a {@link ValidationFailure} to an {@link StsTokenException} with the reason
+     * {@code BAD_REQUEST}.
+     */
     public static Function<ValidationFailure, StsTokenException> validationException(@Nullable String clientId) {
         return (failure -> new StsTokenException(new ServiceFailure(failure.getMessages(), ServiceFailure.Reason.BAD_REQUEST), clientId));
     }

@@ -29,6 +29,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.json.JsonObject;
 import jakarta.ws.rs.core.Response;
 
+/**
+ * DCP Presentation API: answers presentation queries with Verifiable Presentations of a participant's credentials.
+ */
 @OpenAPIDefinition(
         info = @Info(description = "This represents the Presentation API as per DCP specification. It serves endpoints to query for specific VerifiablePresentations.", title = "Presentation API",
                 version = "1"))

@@ -27,6 +27,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.json.JsonObject;
 import org.eclipse.edc.identityhub.protocols.dcp.issuer.api.v1.ApiSchema;
 
+/**
+ * DCP Credential Request Status API: reports the status of a credential request to the Holder that made it.
+ */
 @OpenAPIDefinition(
         info = @Info(description = "This represents the Credential Request Status API as per DCP specification. " +
                 "It serves endpoints to query the status of a credential issuance request from an issuer.",

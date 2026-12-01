@@ -34,6 +34,11 @@ import static org.eclipse.edc.issuerservice.store.sql.credentialdefinition.SqlCr
 import static org.eclipse.edc.sql.SqlPersistenceFeature.FEATURE_KEY;
 import static org.eclipse.edc.sql.SqlPersistenceFeature.POSTGRES;
 
+/**
+ * Provides the SQL-backed {@link CredentialDefinitionStore} and registers its schema with the
+ * {@link SqlSchemaBootstrapper}. Falls back to the {@link PostgresDialectStatements} if no
+ * {@link CredentialDefinitionStoreStatements} are provided. Bound to {@code edc.feature.persistence=postgres}.
+ */
 @Extension(value = NAME, featureKey = FEATURE_KEY, featureValue = POSTGRES)
 public class SqlCredentialDefinitionStoreExtension implements ServiceExtension {
     public static final String NAME = "IssuerService Credential definition SQL Store Extension";

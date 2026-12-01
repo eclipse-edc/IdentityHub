@@ -28,6 +28,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.time.Clock;
 
+/**
+ * Publishes key pair state changes as {@link KeyPairEvent}s on the {@link EventRouter}.
+ */
 public class KeyPairEventPublisher implements KeyPairEventListener {
     private final Clock clock;
     private final EventRouter eventRouter;

@@ -21,6 +21,10 @@ import tools.jackson.databind.annotation.JsonDeserialize;
 import tools.jackson.databind.annotation.JsonPOJOBuilder;
 
 
+/**
+ * Request body of the {@code keys/<name>/config} endpoint of the Vault Transit secrets engine. Properties that are
+ * {@code null} are not serialized.
+ */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonDeserialize(builder = TransitKeyConfig.Builder.class)
 public class TransitKeyConfig {

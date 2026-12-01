@@ -37,6 +37,12 @@ import static java.util.Optional.ofNullable;
 import static org.eclipse.edc.spi.constants.CoreConstants.JSON_LD;
 
 
+/**
+ * Registers the {@link StatusListCredentialController} on the {@code statuslist} web context and provides the
+ * {@link LocalCredentialPublisher} as default {@link StatusListCredentialPublisher}. The base URL of the status list
+ * credentials is {@code edc.statuslist.callback.address} if set, otherwise it is built from the host name and the port
+ * and path of the web context.
+ */
 @Extension(value = LocalStatusListCredentialPublisherExtension.NAME)
 public class LocalStatusListCredentialPublisherExtension implements ServiceExtension {
     public static final String NAME = "IssuerService Default Services Extension";

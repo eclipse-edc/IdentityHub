@@ -61,6 +61,13 @@ import static org.eclipse.edc.spi.result.ServiceResult.success;
 import static org.eclipse.edc.spi.result.StoreFailure.Reason.ALREADY_EXISTS;
 
 
+/**
+ * {@link CredentialWriter} that stores delivered credentials in the {@link CredentialStore} and moves their
+ * {@link HolderCredentialRequest} to {@link HolderRequestState#ISSUED}, or to {@link HolderRequestState#ERROR} if the
+ * Issuer rejected the request. A delivery is only accepted from the Issuer the request was sent to, and is rolled back as
+ * a whole if it fails. A stored credential supersedes the earlier ones from the same Issuer for the same credential
+ * object and format, which are set to {@link VcStatus#EXPIRED}.
+ */
 public class CredentialWriterImpl implements CredentialWriter {
 
     private static final List<HolderRequestState> ALLOWED_STATES = List.of(REQUESTED, ISSUED);

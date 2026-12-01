@@ -70,10 +70,16 @@ public interface CredentialDefinitionStore {
      */
     StoreResult<Void> deleteById(String participantContextId, String credentialDefinitionId);
 
+    /**
+     * Failure detail that implementations report when a credential definition with the given ID already exists.
+     */
     default String alreadyExistsErrorMessage(String id) {
         return "A Credential definition with ID '%s' already exists.".formatted(id);
     }
 
+    /**
+     * Failure detail that implementations report when no credential definition with the given ID exists.
+     */
     default String notFoundErrorMessage(String id) {
         return "A Credential definition ID '%s' does not exist.".formatted(id);
     }

@@ -45,6 +45,11 @@ import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
 import static org.eclipse.edc.identityhub.spi.authorization.AuthorizationResultHandler.exceptionMapper;
 import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.filterByParticipantContextId;
 
+/**
+ * Serves the {@link DidManagementApi} under {@code /v1/participants/{participantContextId}/dids}. The endpoints require
+ * the {@code identity-api:dids:read} or {@code identity-api:dids:write} scope, and access to the DID documents of that
+ * participant context is authorized by the {@link AuthorizationService}.
+ */
 @Consumes(APPLICATION_JSON)
 @Produces(APPLICATION_JSON)
 @Path(Versions.STABLE + "/participants/{participantContextId}/dids")

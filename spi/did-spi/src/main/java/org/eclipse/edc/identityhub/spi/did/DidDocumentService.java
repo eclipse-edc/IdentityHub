@@ -75,6 +75,11 @@ public interface DidDocumentService {
         return "No publisher was found for DID '%s'".formatted(did);
     }
 
+    /**
+     * Finds the {@link DidResource} of a DID.
+     *
+     * @return the resource, or {@code null} if there is none for that DID
+     */
     DidResource findById(String did);
 
     /**

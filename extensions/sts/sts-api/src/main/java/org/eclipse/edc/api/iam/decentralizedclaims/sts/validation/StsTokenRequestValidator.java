@@ -23,6 +23,10 @@ import java.util.ArrayList;
 import java.util.Map;
 import java.util.function.Function;
 
+/**
+ * Checks that an {@link StsTokenRequest} has a {@code grant_type}, {@code client_id}, {@code client_secret} and
+ * {@code audience}. Their values are not checked.
+ */
 public class StsTokenRequestValidator implements Validator<StsTokenRequest> {
 
     public static final String GRANT_TYPE = "grant_type";

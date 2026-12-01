@@ -38,6 +38,11 @@ import static java.util.stream.Collectors.toList;
 import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.filterByParticipantContextId;
 import static org.eclipse.edc.web.spi.exception.ServiceResultHandler.exceptionMapper;
 
+/**
+ * Serves the {@link IssuanceProcessAdminApi} under {@code /v1/participants/{participantContextId}/issuanceprocesses}.
+ * The endpoints require the {@code issuer-admin-api:issuanceprocesses:read} scope, and access to the issuance processes
+ * of that participant context is authorized by the {@link AuthorizationService}.
+ */
 @Consumes(APPLICATION_JSON)
 @Produces(APPLICATION_JSON)
 @Path(Versions.STABLE + "/participants/{participantContextId}/issuanceprocesses")

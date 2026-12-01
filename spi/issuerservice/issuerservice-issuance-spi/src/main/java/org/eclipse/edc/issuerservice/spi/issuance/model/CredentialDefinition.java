@@ -56,6 +56,11 @@ public class CredentialDefinition extends AbstractParticipantResource {
         return credentialType;
     }
 
+    /**
+     * Resolves the format to a {@link CredentialFormat}, ignoring case.
+     *
+     * @throws IllegalArgumentException if the format is not the name of a {@link CredentialFormat}
+     */
     @JsonIgnore
     public CredentialFormat getFormatAsEnum() {
         return CredentialFormat.valueOf(format.toUpperCase());
@@ -73,6 +78,9 @@ public class CredentialDefinition extends AbstractParticipantResource {
         return jsonSchemaUrl;
     }
 
+    /**
+     * The validity period of the credentials that are issued from this definition, in seconds.
+     */
     public long getValidity() {
         return validity;
     }

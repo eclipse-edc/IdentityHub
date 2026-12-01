@@ -18,6 +18,9 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+/**
+ * Response of the {@code sign} endpoint of the Vault Transit secrets engine.
+ */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class SignResult {
 
@@ -38,6 +41,9 @@ public class SignResult {
         return mountType;
     }
 
+    /**
+     * Returns the signature in the format of Vault: {@code vault:v<key version>:<Base64-encoded signature>}.
+     */
     @JsonIgnore
     public String getSignature() {
         return getData().getSignature();

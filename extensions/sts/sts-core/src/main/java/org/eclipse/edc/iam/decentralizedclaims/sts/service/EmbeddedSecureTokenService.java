@@ -44,6 +44,12 @@ import static org.eclipse.edc.jwt.spi.JwtRegisteredClaimNames.SUBJECT;
 import static org.eclipse.edc.spi.result.Result.failure;
 import static org.eclipse.edc.spi.result.Result.success;
 
+/**
+ * {@link ParticipantSecureTokenService} that creates Self-Issued ID tokens in this runtime and signs them with the
+ * active {@code TOKEN_SIGNING} key pair of the participant context. Fails for a deactivated participant context. If a
+ * bearer access scope is given, an access token with that scope is created first, signed with the same key, and added
+ * to the ID token as {@code token} claim.
+ */
 public class EmbeddedSecureTokenService implements ParticipantSecureTokenService {
     public static final String PRESENTATION_TOKEN_CLAIM = "token";
     public static final String BEARER_ACCESS_SCOPE = "bearer_access_scope";

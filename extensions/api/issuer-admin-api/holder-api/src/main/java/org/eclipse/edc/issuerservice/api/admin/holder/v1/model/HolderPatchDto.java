@@ -41,6 +41,11 @@ public record HolderPatchDto(@JsonProperty(value = "did", required = true) Strin
         removed = removed != null ? removed : Set.of();
     }
 
+    /**
+     * Checks that the DID is set, that no property value is null and that no key is both set and removed.
+     *
+     * @return success, or a failure with one message per violation
+     */
     public Result<Void> validate() {
         var errors = new ArrayList<String>();
         if (did == null || did.isBlank()) {

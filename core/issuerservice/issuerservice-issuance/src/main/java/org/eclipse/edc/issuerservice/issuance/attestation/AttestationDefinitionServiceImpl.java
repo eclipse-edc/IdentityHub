@@ -28,6 +28,11 @@ import java.util.Collection;
 import static java.util.Optional.ofNullable;
 import static org.eclipse.edc.spi.result.ServiceResult.from;
 
+/**
+ * {@link AttestationDefinitionService} that keeps attestation definitions in the {@link AttestationDefinitionStore} and
+ * runs every operation in a transaction. A definition is only created if it passes the validator that the
+ * {@link AttestationDefinitionValidatorRegistry} holds for its attestation type.
+ */
 public class AttestationDefinitionServiceImpl implements AttestationDefinitionService {
 
     private final TransactionContext transactionContext;

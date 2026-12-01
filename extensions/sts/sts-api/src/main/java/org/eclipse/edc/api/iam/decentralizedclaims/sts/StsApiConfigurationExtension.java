@@ -35,6 +35,11 @@ import tools.jackson.databind.DeserializationFeature;
 import java.io.IOException;
 import java.util.stream.Stream;
 
+/**
+ * Configures the {@link IdentityHubApiContext#STS} web context from the {@code web.http.sts.*} settings: registers its
+ * port mapping, binds it to the configured host, if any, and registers the versions of the STS API with the
+ * {@link ApiVersionService}.
+ */
 @Extension(value = StsApiConfigurationExtension.NAME)
 public class StsApiConfigurationExtension implements ServiceExtension {
 

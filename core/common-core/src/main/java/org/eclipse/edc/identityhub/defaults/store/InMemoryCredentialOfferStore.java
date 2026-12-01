@@ -26,6 +26,9 @@ import java.time.Clock;
 import java.util.Collection;
 import java.util.UUID;
 
+/**
+ * In-memory {@link CredentialOfferStore}. An offer whose version differs from the stored one is not saved.
+ */
 public class InMemoryCredentialOfferStore extends InMemoryStatefulEntityStore<CredentialOffer> implements CredentialOfferStore {
     public InMemoryCredentialOfferStore(Clock clock, CriterionOperatorRegistry criterionOperatorRegistry) {
         this(UUID.randomUUID().toString(), clock, criterionOperatorRegistry);

@@ -23,6 +23,9 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 
 import static org.eclipse.edc.identityhub.did.defaults.DidDefaultServicesExtension.NAME;
 
+/**
+ * Provides the {@link InMemoryDidResourceStore} as default {@link DidResourceStore}.
+ */
 @Extension(value = NAME)
 public class DidDefaultServicesExtension implements ServiceExtension {
     public static final String NAME = "DID Default Services Extension";

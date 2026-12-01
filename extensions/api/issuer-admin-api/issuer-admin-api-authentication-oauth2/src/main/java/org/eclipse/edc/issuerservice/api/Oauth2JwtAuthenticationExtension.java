@@ -41,6 +41,12 @@ import java.time.Clock;
 
 import static org.eclipse.edc.issuerservice.api.Oauth2JwtAuthenticationExtension.NAME;
 
+/**
+ * Registers the OAuth2 authentication of the Issuer Admin API. Bearer tokens are verified against the JWKS of the OAuth2
+ * server and the {@link Oauth2TokenRules}. The principal is taken from the {@code sub} claim, its scopes from the
+ * {@code scope} claim. Unless the scopes satisfy {@link IssuerAdminApiScopes#ADMIN}, {@code sub} must reference a
+ * participant context that exists and is not deactivated.
+ */
 @Extension(NAME)
 public class Oauth2JwtAuthenticationExtension implements ServiceExtension {
     public static final String NAME = "Issuer Admin API OAuth2/JWT Authentication Extension";

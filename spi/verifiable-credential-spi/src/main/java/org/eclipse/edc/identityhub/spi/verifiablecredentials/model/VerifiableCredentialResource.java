@@ -142,14 +142,23 @@ public class VerifiableCredentialResource extends IdentityResource {
         return metadata != null && metadata.containsKey(METADATA_SUPERSEDED_BY);
     }
 
+    /**
+     * Sets the state to {@link VcStatus#SUSPENDED}, see {@link #setCredentialStatus}.
+     */
     public void suspend() {
         setCredentialStatus(SUSPENDED);
     }
 
+    /**
+     * Sets the state to {@link VcStatus#EXPIRED}, see {@link #setCredentialStatus}.
+     */
     public void setExpired() {
         setCredentialStatus(EXPIRED);
     }
 
+    /**
+     * Sets the state to {@link VcStatus#REVOKED}, see {@link #setCredentialStatus}.
+     */
     public void revoke() {
         setCredentialStatus(REVOKED);
     }
@@ -163,11 +172,18 @@ public class VerifiableCredentialResource extends IdentityResource {
     }
 
 
+    /**
+     * Sets the state to the given status and records the current system time as the time of the last status update. The
+     * current state is not checked, any status can be set.
+     */
     public void setCredentialStatus(VcStatus status) {
         state = status.code();
         timeOfLastStatusUpdate = Instant.now();
     }
 
+    /**
+     * Returns a builder that wraps this instance, not a copy: everything set on the builder changes this resource.
+     */
     public Builder toBuilder() {
         return new Builder(this);
     }

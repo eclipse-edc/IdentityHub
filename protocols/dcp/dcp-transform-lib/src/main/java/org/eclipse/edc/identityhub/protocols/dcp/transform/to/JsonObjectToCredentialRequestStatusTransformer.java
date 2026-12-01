@@ -28,6 +28,10 @@ import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialRequ
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialRequestStatus.CREDENTIAL_REQUEST_ISSUER_PID_TERM;
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialRequestStatus.CREDENTIAL_REQUEST_STATUS_TERM;
 
+/**
+ * Transforms an expanded JSON-LD {@code CredentialStatus} into a {@link CredentialRequestStatus}. The namespace is
+ * stripped from the status value before it is mapped to a {@link CredentialRequestStatus.Status}.
+ */
 public class JsonObjectToCredentialRequestStatusTransformer extends NamespacedJsonLdToModelTransformer<JsonObject, CredentialRequestStatus> {
 
     private final String ns;

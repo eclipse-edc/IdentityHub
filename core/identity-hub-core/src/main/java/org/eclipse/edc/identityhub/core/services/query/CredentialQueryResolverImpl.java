@@ -43,6 +43,13 @@ import static org.eclipse.edc.spi.result.Result.failure;
 import static org.eclipse.edc.spi.result.Result.success;
 
 
+/**
+ * {@link CredentialQueryResolver} that converts scopes to query criteria with the {@link ScopeToCriterionTransformer}
+ * and looks up the matching holder credentials in the {@link CredentialStore}. Returns the credentials that match the
+ * requested scopes and are granted by the access token scopes, or all granted ones if no scopes are requested.
+ * Credentials that are superseded, not yet valid, expired, revoked or suspended are left out. Presentation definitions
+ * are not supported.
+ */
 public class CredentialQueryResolverImpl implements CredentialQueryResolver {
 
     private final CredentialStore credentialStore;

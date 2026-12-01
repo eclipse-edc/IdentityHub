@@ -18,6 +18,10 @@ import org.eclipse.edc.spi.event.Event;
 
 import java.util.Objects;
 
+/**
+ * Base class for events about the {@code CredentialOffer}s a holder received. Carries the ID of the offer, the issuer
+ * that sent it and the participant context that received it.
+ */
 public abstract class CredentialOfferEvent extends Event {
     protected String participantContextId;
     protected String issuer;

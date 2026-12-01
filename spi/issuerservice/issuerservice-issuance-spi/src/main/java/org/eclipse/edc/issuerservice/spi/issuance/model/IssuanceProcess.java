@@ -93,6 +93,10 @@ public class IssuanceProcess extends StatefulEntity<IssuanceProcess> implements 
         return credentialFormats;
     }
 
+    /**
+     * Returns a builder that operates on this instance: changes are applied in place, and {@code build()} returns this
+     * instance, not a copy.
+     */
     public Builder toBuilder() {
         return new Builder(this);
     }
@@ -105,18 +109,41 @@ public class IssuanceProcess extends StatefulEntity<IssuanceProcess> implements 
         transition(DELIVERING, APPROVED, DELIVERING);
     }
 
+    /**
+     * The credentials were delivered to the Holder. Only possible from {@code DELIVERING}.
+     *
+     * @throws IllegalStateException if the process is in any other state
+     */
     public void transitionToDelivered() {
         transition(DELIVERED, DELIVERING);
     }
 
+    /**
+     * Re-enters {@code APPROVED}, which counts another attempt to generate and record the credentials. Only possible
+     * from {@code APPROVED}.
+     *
+     * @throws IllegalStateException if the process is in any other state
+     */
     public void transitionToApproved() {
         transition(APPROVED, APPROVED);
     }
 
+    /**
+     * The process has failed, and the Holder is about to be notified of that. Possible from {@code APPROVED} and
+     * {@code DELIVERING}. Repeated notification attempts stay in this state.
+     *
+     * @throws IllegalStateException if the process is in any other state
+     */
     public void transitionToRejecting() {
         transition(REJECTING, APPROVED, DELIVERING, REJECTING);
     }
 
+    /**
+     * The process has failed for good: the Holder was notified, or notifying it was given up. Only possible from
+     * {@code REJECTING}.
+     *
+     * @throws IllegalStateException if the process is in any other state
+     */
     public void transitionToError() {
         transition(ERRORED, REJECTING);
     }

@@ -57,6 +57,13 @@ import java.time.Clock;
 
 import static org.eclipse.edc.issuerservice.issuance.IssuanceServicesExtension.NAME;
 
+/**
+ * Provides the issuance services: the {@link CredentialDefinitionService}, the {@link AttestationDefinitionService},
+ * the {@link AttestationPipeline}, the {@link CredentialRuleDefinitionEvaluator}, the {@link IssuanceClaimsMapper} and
+ * the registries they rely on. The {@link CredentialGeneratorRegistry} comes with generators for
+ * {@link CredentialFormat#VC1_0_JWT} and {@link CredentialFormat#VC2_0_JOSE}, and the {@link IssuanceObservable} with a
+ * listener that publishes issuance events on the {@link EventRouter}.
+ */
 @Extension(value = NAME)
 public class IssuanceServicesExtension implements ServiceExtension {
 

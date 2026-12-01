@@ -40,6 +40,12 @@ import static org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialForm
 import static org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat.VC2_0_JOSE;
 import static org.eclipse.edc.identityhub.core.services.verifiablepresentation.generators.LdpPresentationGenerator.TYPE_ADDITIONAL_DATA;
 
+/**
+ * {@link VerifiablePresentationService} that groups the credentials by format and creates one presentation per format
+ * with the {@link PresentationCreatorRegistry}, for {@link CredentialFormat#VC1_0_JWT},
+ * {@link CredentialFormat#VC1_0_LD} and {@link CredentialFormat#VC2_0_JOSE}. Credentials in other formats are left out
+ * with a warning.
+ */
 public class VerifiablePresentationServiceImpl implements VerifiablePresentationService {
     private static final List<CredentialFormat> PRESENTED_FORMATS = List.of(VC1_0_JWT, VC1_0_LD, VC2_0_JOSE);
     private final PresentationCreatorRegistry registry;

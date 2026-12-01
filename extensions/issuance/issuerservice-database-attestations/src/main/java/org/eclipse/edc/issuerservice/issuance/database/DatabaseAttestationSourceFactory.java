@@ -31,6 +31,11 @@ import static org.eclipse.edc.issuerservice.issuance.database.DatabaseAttestatio
 import static org.eclipse.edc.issuerservice.issuance.database.DatabaseAttestationSource.REQUIRED;
 import static org.eclipse.edc.issuerservice.issuance.database.DatabaseAttestationSource.TABLE_NAME;
 
+/**
+ * Creates {@link DatabaseAttestationSource}s from the configuration of an {@link AttestationDefinition}:
+ * {@code dataSourceName}, {@code tableName}, {@code idColumn} (default {@code holder_id}) and {@code required} (default
+ * {@code false}).
+ */
 public class DatabaseAttestationSourceFactory implements AttestationSourceFactory {
 
     private final TransactionContext transactionContext;

@@ -26,6 +26,10 @@ import org.eclipse.edc.api.iam.decentralizedclaims.sts.model.StsTokenErrorRespon
 import org.eclipse.edc.api.iam.decentralizedclaims.sts.model.StsTokenRequest;
 import org.eclipse.edc.api.iam.decentralizedclaims.sts.model.StsTokenResponse;
 
+/**
+ * Token endpoint of the Secure Token Service. Issues Self-Issued ID tokens to clients that authenticate with their
+ * client ID and client secret.
+ */
 @OpenAPIDefinition
 @Tag(name = "Secure Token Service Api")
 public interface SecureTokenServiceApi {

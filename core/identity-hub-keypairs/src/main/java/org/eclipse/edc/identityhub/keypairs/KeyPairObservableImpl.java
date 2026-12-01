@@ -18,5 +18,8 @@ import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairEventListener;
 import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairObservable;
 import org.eclipse.edc.spi.observe.ObservableImpl;
 
+/**
+ * Default {@link KeyPairObservable}.
+ */
 public class KeyPairObservableImpl extends ObservableImpl<KeyPairEventListener> implements KeyPairObservable {
 }

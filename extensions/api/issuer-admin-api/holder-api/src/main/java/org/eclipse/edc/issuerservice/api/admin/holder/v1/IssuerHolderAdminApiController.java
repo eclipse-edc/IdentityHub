@@ -44,6 +44,11 @@ import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
 import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.filterByParticipantContextId;
 import static org.eclipse.edc.web.spi.exception.ServiceResultHandler.exceptionMapper;
 
+/**
+ * Serves the {@link IssuerHolderAdminApi} under {@code /v1/participants/{participantContextId}/holders}. The endpoints
+ * require the {@code issuer-admin-api:holders:read} or {@code issuer-admin-api:holders:write} scope, and access to the
+ * holders of that participant context is authorized by the {@link AuthorizationService}.
+ */
 @Consumes(APPLICATION_JSON)
 @Produces(APPLICATION_JSON)
 @Path(Versions.STABLE + "/participants/{participantContextId}/holders")

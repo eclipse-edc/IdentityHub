@@ -20,6 +20,10 @@ import org.eclipse.edc.issuerservice.spi.issuance.model.CredentialDefinition;
 import org.eclipse.edc.spi.query.QueryResolver;
 import org.eclipse.edc.store.ReflectionBasedQueryResolver;
 
+/**
+ * In-memory {@link CredentialDefinitionStore}, keyed by participant context ID and credential definition ID. Queries
+ * resolve properties through the {@link CredentialDefinitionLookup}.
+ */
 public class InMemoryCredentialDefinitionStore extends InMemoryParticipantResourceStore<CredentialDefinition> implements CredentialDefinitionStore {
 
     @Override

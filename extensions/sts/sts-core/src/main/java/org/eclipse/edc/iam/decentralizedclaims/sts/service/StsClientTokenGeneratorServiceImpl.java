@@ -32,6 +32,11 @@ import static org.eclipse.edc.jwt.spi.JwtRegisteredClaimNames.AUDIENCE;
 import static org.eclipse.edc.jwt.spi.JwtRegisteredClaimNames.ISSUER;
 import static org.eclipse.edc.jwt.spi.JwtRegisteredClaimNames.SUBJECT;
 
+/**
+ * {@link StsClientTokenGeneratorService} that creates the token with the {@link ParticipantSecureTokenService}. The DID
+ * of the account is the {@code iss} and {@code sub} of the token, and the access token of the request, if any, becomes
+ * its {@code token} claim. The configured validity is reported as {@code expiresIn} of the token.
+ */
 public class StsClientTokenGeneratorServiceImpl implements StsClientTokenGeneratorService {
 
     private static final Map<String, Function<StsAccountTokenAdditionalParams, String>> CLAIM_MAPPERS = Map.of(

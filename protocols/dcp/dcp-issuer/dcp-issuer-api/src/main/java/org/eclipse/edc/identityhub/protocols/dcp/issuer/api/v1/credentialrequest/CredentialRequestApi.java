@@ -30,6 +30,9 @@ import jakarta.json.JsonObject;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.edc.identityhub.protocols.dcp.issuer.api.v1.ApiSchema;
 
+/**
+ * DCP Credential Request API: accepts the requests of Holders for the issuance of credentials.
+ */
 @OpenAPIDefinition(
         info = @Info(description = "This represents the Credential Request API as per DCP specification. It serves endpoints to request the issuance of Verifiable Credentials from an issuer.", title = "Credential Request API",
                 version = "v1"))

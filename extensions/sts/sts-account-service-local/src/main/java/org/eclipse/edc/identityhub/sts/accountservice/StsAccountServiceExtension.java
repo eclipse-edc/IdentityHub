@@ -29,6 +29,10 @@ import static java.util.Optional.ofNullable;
 import static org.eclipse.edc.identityhub.sts.accountservice.StsAccountServiceExtension.NAME;
 
 
+/**
+ * Provides the {@link StsAccountService} of the embedded STS, which keeps the accounts in the {@link StsAccountStore}
+ * and their client secrets in the {@link Vault}.
+ */
 @Extension(value = NAME)
 public class StsAccountServiceExtension implements ServiceExtension {
     public static final String NAME = "Local (embedded) STS Account Service Extension";

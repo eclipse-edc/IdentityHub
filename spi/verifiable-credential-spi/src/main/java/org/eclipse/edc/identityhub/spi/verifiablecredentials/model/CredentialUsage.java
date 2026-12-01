@@ -14,6 +14,9 @@
 
 package org.eclipse.edc.identityhub.spi.verifiablecredentials.model;
 
+/**
+ * Purpose a {@link VerifiableCredentialResource} is stored for.
+ */
 public enum CredentialUsage {
     /**
      * Credentials that are used by a holder for DCP requests.

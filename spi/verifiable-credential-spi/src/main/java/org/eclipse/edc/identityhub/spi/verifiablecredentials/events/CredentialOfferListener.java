@@ -22,6 +22,9 @@ import org.eclipse.edc.spi.observe.Observable;
  * The listener must be called after the CredentialOffer has been persisted.
  */
 public interface CredentialOfferListener {
+    /**
+     * A {@link CredentialOffer} was received from an issuer and stored.
+     */
     default void received(CredentialOffer credentialOffer) {
 
     }

@@ -19,6 +19,9 @@ import java.util.List;
 
 import static org.eclipse.edc.iam.verifiablecredentials.spi.VcConstants.VC_PREFIX;
 
+/**
+ * DCP {@code IssuerMetadata}: identifies an Issuer and lists the {@link CredentialObject}s it supports.
+ */
 public class IssuerMetadata {
 
     public static final String ISSUER_METADATA_TERM = "IssuerMetadata";

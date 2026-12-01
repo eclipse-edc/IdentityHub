@@ -59,6 +59,10 @@ import static org.eclipse.edc.participantcontext.spi.types.ParticipantContextSta
 import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.queryByParticipantContextId;
 import static org.eclipse.edc.spi.result.ServiceResult.success;
 
+/**
+ * {@link KeyPairService} that keeps key pairs in the {@link KeyPairResourceStore} and the private keys it generates in
+ * the {@link Vault}. Deletes the key pairs of a participant context on {@link ParticipantContextDeleted}.
+ */
 public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
     private final KeyPairResourceStore keyPairResourceStore;
     private final Vault vault;

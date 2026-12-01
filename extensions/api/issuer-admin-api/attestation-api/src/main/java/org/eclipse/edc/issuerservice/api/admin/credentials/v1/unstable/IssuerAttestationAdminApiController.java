@@ -40,6 +40,12 @@ import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
 import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.filterByParticipantContextId;
 import static org.eclipse.edc.web.spi.exception.ServiceResultHandler.exceptionMapper;
 
+/**
+ * Serves the {@link IssuerAttestationAdminApi} under {@code /v1/participants/{participantContextId}/attestations}. The
+ * endpoints require the {@code issuer-admin-api:attestations:read} or {@code issuer-admin-api:attestations:write}
+ * scope, and access to the attestation definitions of that participant context is authorized by the
+ * {@link AuthorizationService}.
+ */
 @Consumes(APPLICATION_JSON)
 @Produces(APPLICATION_JSON)
 @Path(Versions.STABLE + "/participants/{participantContextId}/attestations")

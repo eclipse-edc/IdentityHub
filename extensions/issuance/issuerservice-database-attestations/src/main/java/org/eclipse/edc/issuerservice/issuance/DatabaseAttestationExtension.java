@@ -31,6 +31,10 @@ import static org.eclipse.edc.issuerservice.issuance.DatabaseAttestationExtensio
 import static org.eclipse.edc.sql.SqlPersistenceFeature.FEATURE_KEY;
 import static org.eclipse.edc.sql.SqlPersistenceFeature.POSTGRES;
 
+/**
+ * Registers the {@link DatabaseAttestationSourceFactory} and the {@link DatabaseAttestationSourceValidator} for
+ * attestations of type {@code database}. Bound to {@code edc.feature.persistence=postgres}.
+ */
 @Extension(value = NAME, featureKey = FEATURE_KEY, featureValue = POSTGRES)
 public class DatabaseAttestationExtension implements ServiceExtension {
 

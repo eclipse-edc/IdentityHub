@@ -27,6 +27,10 @@ import static org.eclipse.edc.validator.spi.ValidationResult.failure;
 import static org.eclipse.edc.validator.spi.ValidationResult.success;
 import static org.eclipse.edc.validator.spi.Violation.violation;
 
+/**
+ * Validates a {@link ParticipantManifest}: the participant context ID must be set, the DID must be syntactically valid
+ * and there must be at least one key descriptor, each of which must pass the {@link KeyDescriptorValidator}.
+ */
 public class ParticipantManifestValidator implements Validator<ParticipantManifest> {
     private static final String ID_CHARS = "(?:[A-Za-z0-9._-]|%[0-9A-Fa-f]{2})";
     /**

@@ -33,6 +33,10 @@ import org.eclipse.edc.web.spi.ApiErrorDetail;
 
 import java.util.Collection;
 
+/**
+ * Admin API of the IssuerService for querying and revoking the credentials of a participant context, checking their
+ * status and sending credential offers to holders.
+ */
 @OpenAPIDefinition(info = @Info(description = "This API is used to manipulate VerifiableCredentials for participants in an Issuer Service", title = "Issuer Service Credentials Admin API", version = "1"))
 @Tag(name = "Issuer Service Credentials Admin API")
 public interface IssuerCredentialsAdminApi {

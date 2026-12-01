@@ -34,6 +34,10 @@ import static org.eclipse.edc.identityhub.keypairs.TransitKeyPairServiceExtensio
 import static org.eclipse.edc.identityhub.spi.keypair.KeyPairFeature.FEATURE_KEY;
 import static org.eclipse.edc.identityhub.spi.keypair.KeyPairFeature.TRANSIT;
 
+/**
+ * Provides the {@link TransitKeyPairService} as {@link KeyPairService} and subscribes it to
+ * {@link ParticipantContextDeleted} events. Only loaded if {@code edc.feature.keypairs} is set to {@code transit}.
+ */
 @Extension(value = NAME, featureKey = FEATURE_KEY, featureValue = TRANSIT)
 public class TransitKeyPairServiceExtension implements ServiceExtension {
     public static final String NAME = "Hashicorp Transit KeyPair Service Extension";

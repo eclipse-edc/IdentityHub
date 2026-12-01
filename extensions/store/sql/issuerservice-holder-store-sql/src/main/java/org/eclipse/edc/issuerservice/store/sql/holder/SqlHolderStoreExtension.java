@@ -32,6 +32,11 @@ import static org.eclipse.edc.issuerservice.store.sql.holder.SqlHolderStoreExten
 import static org.eclipse.edc.sql.SqlPersistenceFeature.FEATURE_KEY;
 import static org.eclipse.edc.sql.SqlPersistenceFeature.POSTGRES;
 
+/**
+ * Provides the SQL-backed {@link HolderStore} and registers its schema with the {@link SqlSchemaBootstrapper}. Falls back
+ * to the {@link PostgresDialectStatements} if no {@link HolderStoreStatements} are provided. Bound to
+ * {@code edc.feature.persistence=postgres}.
+ */
 @Extension(value = NAME, featureKey = FEATURE_KEY, featureValue = POSTGRES)
 public class SqlHolderStoreExtension implements ServiceExtension {
     public static final String NAME = "IssuerService Holder SQL Store Extension";

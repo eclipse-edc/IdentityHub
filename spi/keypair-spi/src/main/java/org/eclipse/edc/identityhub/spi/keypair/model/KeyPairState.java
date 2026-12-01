@@ -44,6 +44,9 @@ public enum KeyPairState {
         this.code = code;
     }
 
+    /**
+     * Returns the state with the given code, or {@code null} if there is none.
+     */
     public static KeyPairState from(int code) {
         return Arrays.stream(values()).filter(tps -> tps.code == code).findFirst().orElse(null);
     }

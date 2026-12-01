@@ -24,6 +24,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.json.JsonObject;
 import org.eclipse.edc.identityhub.protocols.dcp.issuer.api.v1.ApiSchema;
 
+/**
+ * DCP Issuer Metadata API: describes the credentials an Issuer supports. Callers are not authenticated.
+ */
 @OpenAPIDefinition(
         info = @Info(description = "This API provides information about the capabilities of this issuer. " +
                 "Specifically, it provides information about supported credentials, profiles and binding methods." +

@@ -19,6 +19,9 @@ import org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationSourceF
 import org.eclipse.edc.issuerservice.spi.issuance.model.AttestationDefinition;
 import org.eclipse.edc.spi.result.Result;
 
+/**
+ * Creates {@link AttestationSource}s that return the properties of the requesting {@code Holder} as claims.
+ */
 class HolderAttestationFactory implements AttestationSourceFactory {
     @Override
     public AttestationSource createSource(AttestationDefinition definition) {

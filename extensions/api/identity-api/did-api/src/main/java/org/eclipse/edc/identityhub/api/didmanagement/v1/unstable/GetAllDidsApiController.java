@@ -33,6 +33,9 @@ import java.util.Collection;
 
 import static org.eclipse.edc.identityhub.spi.authorization.AuthorizationResultHandler.exceptionMapper;
 
+/**
+ * Serves the {@link GetAllDidsApi} under {@code /v1/dids}, which requires the {@code identity-api:admin} scope.
+ */
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 @Path(Versions.STABLE + "/dids")

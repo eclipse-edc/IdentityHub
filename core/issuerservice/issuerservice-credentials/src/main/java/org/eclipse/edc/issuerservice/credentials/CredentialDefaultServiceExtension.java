@@ -41,6 +41,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
+/**
+ * Provides the {@link StatusListInfoFactoryRegistry} and, as the default {@link StatusListManager}, a
+ * {@link BitstringStatusListManager} for the status list type of the issuer's DCP profile. While that default is in
+ * use, status list credentials that are about to expire are renewed periodically, unless the configured renewal period
+ * is 0 or less.
+ */
 @Extension(CredentialDefaultServiceExtension.NAME)
 public class CredentialDefaultServiceExtension implements ServiceExtension {
 

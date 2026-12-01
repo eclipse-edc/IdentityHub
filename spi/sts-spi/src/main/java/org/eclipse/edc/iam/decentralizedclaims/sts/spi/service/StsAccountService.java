@@ -28,6 +28,13 @@ import java.util.Collection;
  */
 @ExtensionPoint
 public interface StsAccountService {
+    /**
+     * Creates the {@link StsAccount} of a participant context: the participant context ID becomes the ID and the name
+     * of the account, the DID its client ID. The client secret is not stored, only the alias it is expected under.
+     *
+     * @param secretAlias the alias of the client secret in the vault
+     * @return a failure if the account could not be stored, e.g. a conflict if one with the same client ID exists
+     */
     ServiceResult<Void> createAccount(ParticipantManifest manifest, String secretAlias);
 
     /**

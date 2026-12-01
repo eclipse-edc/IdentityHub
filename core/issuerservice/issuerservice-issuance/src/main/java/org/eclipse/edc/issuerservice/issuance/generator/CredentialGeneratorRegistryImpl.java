@@ -39,6 +39,12 @@ import static java.util.Optional.ofNullable;
 import static org.eclipse.edc.identityhub.spi.participantcontext.model.KeyPairUsage.CREDENTIAL_SIGNING;
 import static org.eclipse.edc.spi.result.Result.success;
 
+/**
+ * {@link CredentialGeneratorRegistry} that delegates to the {@link CredentialGenerator} added for the requested format.
+ * Credentials are signed with the active {@code CREDENTIAL_SIGNING} key pair of the participant context. When a
+ * credential is generated, the claims are first mapped with the {@link IssuanceClaimsMapper}, and the DID of the given
+ * holder becomes the subject, or the DID of the issuer if no holder is given.
+ */
 public class CredentialGeneratorRegistryImpl implements CredentialGeneratorRegistry {
 
 

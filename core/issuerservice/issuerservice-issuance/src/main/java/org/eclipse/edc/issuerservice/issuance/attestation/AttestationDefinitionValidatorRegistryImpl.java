@@ -24,6 +24,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
+/**
+ * Map-backed {@link AttestationDefinitionValidatorRegistry}. A definition whose attestation type has no validator fails
+ * validation.
+ */
 public class AttestationDefinitionValidatorRegistryImpl implements AttestationDefinitionValidatorRegistry {
 
     private final Map<String, Validator<AttestationDefinition>> validators = new HashMap<>();

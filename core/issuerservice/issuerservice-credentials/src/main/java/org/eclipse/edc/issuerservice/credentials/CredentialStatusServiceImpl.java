@@ -38,6 +38,12 @@ import static org.eclipse.edc.spi.result.ServiceResult.from;
 import static org.eclipse.edc.spi.result.ServiceResult.success;
 import static org.eclipse.edc.spi.result.ServiceResult.unexpected;
 
+/**
+ * {@link CredentialStatusService} that assigns issued credentials an entry on the active status list credential of the
+ * {@link StatusListManager}. It reads and changes the status of a credential through a {@link StatusListInfo}, created
+ * by the factory that the {@link StatusListInfoFactoryRegistry} holds for the type of its {@code credentialStatus}.
+ * Only revocation is supported: suspending and resuming throw an {@link UnsupportedOperationException}.
+ */
 public class CredentialStatusServiceImpl implements CredentialStatusService {
     private final CredentialStore credentialStore;
     private final TransactionContext transactionContext;

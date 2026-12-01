@@ -27,6 +27,10 @@ import static org.eclipse.edc.identityhub.protocols.dcp.spi.DcpConstants.CREDENT
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialOfferMessage.CREDENTIALS_TERM;
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialOfferMessage.CREDENTIAL_ISSUER_TERM;
 
+/**
+ * Transforms an expanded JSON-LD {@code CredentialOfferMessage} into a {@link CredentialOfferMessage}. Its
+ * {@link CredentialObject}s are transformed through the {@link TransformerContext}.
+ */
 public class JsonObjectToCredentialOfferMessageTransformer extends NamespacedJsonLdToModelTransformer<JsonObject, CredentialOfferMessage> {
     public JsonObjectToCredentialOfferMessageTransformer(JsonLdNamespace namespace) {
         super(JsonObject.class, CredentialOfferMessage.class, namespace);

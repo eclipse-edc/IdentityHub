@@ -54,6 +54,9 @@ public class KeyPairResource extends AbstractParticipantResource {
     private KeyPairResource() {
     }
 
+    /**
+     * Creates a query builder that is preset with a filter on the ID of a key pair resource.
+     */
     public static QuerySpec.Builder queryById(String id) {
         return QuerySpec.Builder.newInstance().filter(new Criterion("id", "=", id));
     }
@@ -138,6 +141,10 @@ public class KeyPairResource extends AbstractParticipantResource {
         return state;
     }
 
+    /**
+     * Sets the state to {@link KeyPairState#ROTATED}, stores the given duration as the rotation duration and clears the
+     * default flag. Changes only this object, not the key material or the DID document.
+     */
     @JsonIgnore
     public void rotate(long duration) {
         state = KeyPairState.ROTATED.code();
@@ -145,11 +152,17 @@ public class KeyPairResource extends AbstractParticipantResource {
         defaultPair = false;
     }
 
+    /**
+     * Sets the state to {@link KeyPairState#REVOKED} and clears the default flag.
+     */
     public void revoke() {
         state = KeyPairState.REVOKED.code();
         defaultPair = false;
     }
 
+    /**
+     * Sets the state to {@link KeyPairState#ACTIVATED}.
+     */
     public void activate() {
         state = KeyPairState.ACTIVATED.code();
     }

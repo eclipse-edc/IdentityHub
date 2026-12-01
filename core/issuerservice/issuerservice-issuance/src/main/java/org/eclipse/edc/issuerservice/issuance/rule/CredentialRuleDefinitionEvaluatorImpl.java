@@ -22,6 +22,11 @@ import org.eclipse.edc.spi.result.Result;
 
 import java.util.Collection;
 
+/**
+ * {@link CredentialRuleDefinitionEvaluator} that creates the rule of each definition with the factory that the
+ * {@link CredentialRuleFactoryRegistry} holds for its type. Evaluation stops at the first rule that fails, or at the
+ * first definition whose type has no factory.
+ */
 public class CredentialRuleDefinitionEvaluatorImpl implements CredentialRuleDefinitionEvaluator {
 
     private final CredentialRuleFactoryRegistry credentialRuleFactoryRegistry;

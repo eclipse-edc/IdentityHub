@@ -45,6 +45,11 @@ import static org.eclipse.edc.identityhub.spi.authorization.AuthorizationResultH
 import static org.eclipse.edc.identityhub.store.QueryPages.forEachPage;
 import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.queryByParticipantContextId;
 
+/**
+ * Serves the {@link KeyPairResourceApi} under {@code /v1/participants/{participantContextId}/keypairs}. The endpoints
+ * require the {@code identity-api:keypairs:read} or {@code identity-api:keypairs:write} scope, and access to the key
+ * pairs of that participant context is authorized by the {@link AuthorizationService}.
+ */
 @Consumes(APPLICATION_JSON)
 @Produces(APPLICATION_JSON)
 @Path(Versions.STABLE + "/participants/{participantContextId}/keypairs")

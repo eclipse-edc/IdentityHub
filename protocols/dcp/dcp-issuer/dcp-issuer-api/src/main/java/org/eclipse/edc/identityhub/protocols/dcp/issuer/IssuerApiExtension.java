@@ -66,6 +66,13 @@ import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialRequ
 import static org.eclipse.edc.identityhub.spi.webcontext.IdentityHubApiContext.ISSUANCE_API;
 import static org.eclipse.edc.spi.constants.CoreConstants.JSON_LD;
 
+/**
+ * Sets up the {@code issuance} web context with the DCP Issuer APIs: registers its port mapping, a
+ * {@link RequestBodySizeLimitFilter}, the JSON-LD providers and the controllers of the Credential Request, Credential
+ * Request Status and Issuer Metadata APIs. Also registers the DCP transformers these use, the
+ * {@link CredentialRequestMessageValidator}, the DCP v1.0 JSON-LD context for the {@code dcp-api:v1.0} scope and the
+ * version records from {@code issuer-api-version.json}.
+ */
 @Extension(value = NAME)
 public class IssuerApiExtension implements ServiceExtension {
     public static final String NAME = "Issuer API extension";

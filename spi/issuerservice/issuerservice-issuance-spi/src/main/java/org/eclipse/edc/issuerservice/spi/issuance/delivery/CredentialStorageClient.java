@@ -30,6 +30,12 @@ import java.util.concurrent.CompletableFuture;
 @ExtensionPoint
 public interface CredentialStorageClient {
 
+    /**
+     * Delivers the credentials that were issued in the given issuance process to the credential service of its Holder,
+     * blocking until the credential service has responded.
+     *
+     * @return a failure if the credentials could not be sent, or if the credential service did not accept them
+     */
     Result<Void> deliverCredentials(IssuanceProcess issuanceProcess, Collection<VerifiableCredentialContainer> credentials);
 
     /**

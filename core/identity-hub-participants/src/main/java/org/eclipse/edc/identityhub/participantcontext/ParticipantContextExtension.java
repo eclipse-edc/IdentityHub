@@ -34,6 +34,10 @@ import java.time.Clock;
 
 import static org.eclipse.edc.identityhub.participantcontext.ParticipantContextExtension.NAME;
 
+/**
+ * Provides the {@link IdentityHubParticipantContextService} and the {@link ParticipantContextObservable}. Participant
+ * context changes are published as events on the {@link EventRouter}.
+ */
 @Extension(NAME)
 public class ParticipantContextExtension implements ServiceExtension {
     public static final String NAME = "ParticipantContext Extension";

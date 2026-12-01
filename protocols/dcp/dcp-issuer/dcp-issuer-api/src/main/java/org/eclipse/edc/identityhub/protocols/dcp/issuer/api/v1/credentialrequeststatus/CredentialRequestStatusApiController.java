@@ -41,6 +41,12 @@ import static org.eclipse.edc.identityhub.verification.AuthenticationFailures.id
 import static org.eclipse.edc.issuerservice.spi.issuance.model.IssuanceProcessStates.from;
 import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.queryByParticipantContextId;
 
+/**
+ * Reports the {@link CredentialRequestStatus} of an {@link IssuanceProcess} on the Credential Request Status API. The
+ * Holder is authenticated with its Self-Issued ID token and only finds its own issuance processes. A process counts as
+ * {@code RECEIVED} until its credentials are delivered, then as {@code ISSUED}, and as {@code REJECTED} if it is being
+ * rejected or has errored.
+ */
 @Consumes(APPLICATION_JSON)
 @Produces(APPLICATION_JSON)
 @Path("/v1/participants/{participantContextId}/requests")

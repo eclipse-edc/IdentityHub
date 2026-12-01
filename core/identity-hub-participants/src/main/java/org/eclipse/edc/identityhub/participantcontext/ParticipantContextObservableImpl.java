@@ -18,5 +18,8 @@ import org.eclipse.edc.identityhub.spi.participantcontext.events.ParticipantCont
 import org.eclipse.edc.identityhub.spi.participantcontext.events.ParticipantContextObservable;
 import org.eclipse.edc.spi.observe.ObservableImpl;
 
+/**
+ * Default {@link ParticipantContextObservable}.
+ */
 public class ParticipantContextObservableImpl extends ObservableImpl<ParticipantContextListener> implements ParticipantContextObservable {
 }

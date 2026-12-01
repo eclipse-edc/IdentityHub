@@ -24,6 +24,11 @@ import java.time.Clock;
 
 import static java.lang.String.format;
 
+/**
+ * Builds the SQL templates of the {@link CredentialOfferStoreStatements} from its table and column names. The insert uses
+ * {@code ON CONFLICT DO NOTHING}, the update is guarded by the version and the lease of the row. Queries are translated
+ * with the {@link CredentialOfferMapping}.
+ */
 public class BaseSqlDialectStatements implements CredentialOfferStoreStatements {
 
     protected final SqlOperatorTranslator operatorTranslator;

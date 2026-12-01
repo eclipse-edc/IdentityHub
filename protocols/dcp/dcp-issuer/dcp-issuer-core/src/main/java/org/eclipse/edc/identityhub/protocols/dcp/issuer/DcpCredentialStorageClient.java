@@ -71,6 +71,12 @@ import static org.eclipse.edc.jwt.spi.JwtRegisteredClaimNames.ISSUER;
 import static org.eclipse.edc.jwt.spi.JwtRegisteredClaimNames.SUBJECT;
 import static org.eclipse.edc.spi.result.Result.failure;
 
+/**
+ * {@link CredentialStorageClient} that sends the credentials, or the rejection of the credential request, as DCP
+ * {@code CredentialMessage} to the Storage API of the Holder's Credential Service. The service URL is resolved from the
+ * Holder's DID. The request is authenticated with a Self-Issued ID token, which carries the Holder's access token if
+ * the {@link Vault} holds one for the issuance process.
+ */
 public class DcpCredentialStorageClient implements CredentialStorageClient {
     public static final String STORAGE_ENDPOINT = "/credentials";
     private static final String VERIFIABLE_CREDENTIAL = "VerifiableCredential";

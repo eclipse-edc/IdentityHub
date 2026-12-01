@@ -32,6 +32,10 @@ import org.eclipse.edc.web.spi.ApiErrorDetail;
 
 import java.util.Collection;
 
+/**
+ * Admin API of the IssuerService for creating, querying and deleting the attestation definitions of a participant
+ * context.
+ */
 @OpenAPIDefinition(info = @Info(description = "This API is used to manipulate attestations for holders in an Issuer Service", title = "Issuer Service Attestation Admin API", version = "1"))
 @Tag(name = "Issuer Service Attestation Admin API")
 public interface IssuerAttestationAdminApi {

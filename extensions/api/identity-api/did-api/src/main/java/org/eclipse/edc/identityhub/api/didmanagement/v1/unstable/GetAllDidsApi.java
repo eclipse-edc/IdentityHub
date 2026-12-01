@@ -28,6 +28,9 @@ import org.eclipse.edc.web.spi.ApiErrorDetail;
 
 import java.util.Collection;
 
+/**
+ * Identity API of IdentityHub for listing the DID documents of all participant contexts.
+ */
 @OpenAPIDefinition(
         info = @Info(description = "This is the Identity API for DID documents", title = "DID Identity API", version = "1"))
 @Tag(name = "DID")

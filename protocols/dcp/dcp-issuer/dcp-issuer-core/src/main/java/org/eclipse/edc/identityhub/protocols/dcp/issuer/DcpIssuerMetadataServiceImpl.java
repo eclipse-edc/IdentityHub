@@ -32,6 +32,10 @@ import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialObje
 import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.queryByParticipantContextId;
 
 
+/**
+ * {@link DcpIssuerMetadataService} that derives the metadata from the credential definitions of the participant
+ * context. The DID of the participant context is the issuer.
+ */
 public class DcpIssuerMetadataServiceImpl implements DcpIssuerMetadataService {
 
     private static final String BINDING_METHOD_DID_WEB = "did:web";
@@ -63,6 +67,10 @@ public class DcpIssuerMetadataServiceImpl implements DcpIssuerMetadataService {
         return ServiceResult.success(issuerMetadata.build());
     }
 
+    /**
+     * Creates one {@link CredentialObject} per DCP profile registered for the format of the credential definition, each
+     * with the ID of the definition. The list is empty if no profile is registered for the format.
+     */
     public ServiceResult<List<CredentialObject>> toCredentialObject(CredentialDefinition credentialDefinition) {
 
         var credentialObjects = profileRegistry.profilesFor(credentialDefinition.getFormatAsEnum()).stream()

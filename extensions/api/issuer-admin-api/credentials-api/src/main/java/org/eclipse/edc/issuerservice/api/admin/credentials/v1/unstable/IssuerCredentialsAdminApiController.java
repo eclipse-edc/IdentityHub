@@ -44,6 +44,12 @@ import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
 import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.filterByParticipantContextId;
 import static org.eclipse.edc.web.spi.exception.ServiceResultHandler.exceptionMapper;
 
+/**
+ * Serves the {@link IssuerCredentialsAdminApi} under {@code /v1/participants/{participantContextId}/credentials}. The
+ * endpoints require the {@code issuer-admin-api:credentials:read} or {@code issuer-admin-api:credentials:write} scope,
+ * and access to the credentials of that participant context, or to the holder of a credential offer, is authorized by
+ * the {@link AuthorizationService}. Suspending and resuming a credential are not implemented and answer with HTTP 501.
+ */
 @Consumes(APPLICATION_JSON)
 @Produces(APPLICATION_JSON)
 @Path(Versions.STABLE + "/participants/{participantContextId}/credentials")

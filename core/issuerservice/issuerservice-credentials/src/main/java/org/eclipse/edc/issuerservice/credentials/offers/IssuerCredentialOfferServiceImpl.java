@@ -54,6 +54,11 @@ import static org.eclipse.edc.jwt.spi.JwtRegisteredClaimNames.ISSUED_AT;
 import static org.eclipse.edc.jwt.spi.JwtRegisteredClaimNames.ISSUER;
 import static org.eclipse.edc.jwt.spi.JwtRegisteredClaimNames.SUBJECT;
 
+/**
+ * {@link IssuerCredentialOfferService} that sends a DCP {@link CredentialOfferMessage} to the Credential Service of the
+ * holder, which is resolved from the holder's DID. The offered {@link CredentialObject}s are taken from the issuer
+ * metadata, and the request is authenticated with a self-issued token.
+ */
 public class IssuerCredentialOfferServiceImpl implements IssuerCredentialOfferService {
 
     private final TransactionContext transactionContext;

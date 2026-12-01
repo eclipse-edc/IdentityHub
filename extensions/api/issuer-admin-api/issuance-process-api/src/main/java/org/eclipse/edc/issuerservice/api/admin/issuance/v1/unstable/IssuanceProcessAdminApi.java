@@ -30,6 +30,9 @@ import org.eclipse.edc.web.spi.ApiErrorDetail;
 
 import java.util.Collection;
 
+/**
+ * Admin API of the IssuerService for reading the issuance processes of a participant context.
+ */
 @OpenAPIDefinition(info = @Info(description = "This API is used to manage issuance processes in an Issuer Service", title = "Issuer Service Issuance Process Admin API", version = "1"))
 @Tag(name = "Issuer Service Issuance Process Admin API")
 public interface IssuanceProcessAdminApi {

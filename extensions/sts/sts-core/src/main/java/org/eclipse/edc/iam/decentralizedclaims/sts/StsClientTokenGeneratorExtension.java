@@ -25,6 +25,10 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 
 import java.util.concurrent.TimeUnit;
 
+/**
+ * Provides the {@link StsClientTokenGeneratorService}, which creates the tokens of STS accounts with the
+ * {@link ParticipantSecureTokenService}.
+ */
 @Extension(value = StsClientTokenGeneratorExtension.NAME)
 public class StsClientTokenGeneratorExtension implements ServiceExtension {
     public static final String NAME = "STS Client Token Generator Extension";

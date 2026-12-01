@@ -23,11 +23,21 @@ import org.eclipse.edc.spi.result.StoreResult;
  */
 public abstract class InMemoryParticipantResourceStore<T extends ParticipantResource> extends InMemoryEntityStore<T> {
 
+    /**
+     * Finds the entity with the given ID in the given participant context.
+     *
+     * @return the entity, or not-found if the participant context has no entity with that ID
+     */
     public StoreResult<T> findById(String participantContextId, String id) {
         var result = findById(participantScopedKey(participantContextId, id));
         return result.succeeded() ? result : StoreResult.notFound(notFoundMessage(id));
     }
 
+    /**
+     * Deletes the entity with the given ID in the given participant context.
+     *
+     * @return not-found if the participant context has no entity with that ID
+     */
     public StoreResult<Void> deleteById(String participantContextId, String id) {
         var result = deleteById(participantScopedKey(participantContextId, id));
         return result.succeeded() ? result : StoreResult.notFound(notFoundMessage(id));

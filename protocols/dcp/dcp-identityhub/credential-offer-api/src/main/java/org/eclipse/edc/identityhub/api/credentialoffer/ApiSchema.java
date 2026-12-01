@@ -16,6 +16,9 @@ package org.eclipse.edc.identityhub.api.credentialoffer;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Schema records for the OpenAPI documentation of the {@link CredentialOfferApi}.
+ */
 public interface ApiSchema {
     @Schema(name = "ApiErrorDetail", example = ApiErrorDetailSchema.API_ERROR_EXAMPLE)
     record ApiErrorDetailSchema(

@@ -24,6 +24,10 @@ import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import static org.eclipse.edc.test.e2e.tck.attestation.TckTestAttestationsExtension.NAME;
 
 
+/**
+ * Registers the {@code tck-test} attestation type for the DCP TCK, with a source that returns fixed attestation data and
+ * a validator that accepts every definition.
+ */
 @Extension(value = NAME)
 public class TckTestAttestationsExtension implements ServiceExtension {
 

@@ -22,8 +22,19 @@ import org.eclipse.edc.spi.result.ServiceResult;
  * and performs related actions such as creating, updating or deleting STS Accounts.
  */
 public interface StsAccountProvisioner {
+    /**
+     * Key of the additional property of a {@link ParticipantManifest} that holds the vault alias of the STS client
+     * secret, not the secret itself. See {@link ParticipantManifest#clientSecretAlias}.
+     */
     String CLIENT_SECRET_PROPERTY = "clientSecret";
 
+    /**
+     * Creates the STS account of a participant context, generates its client secret and stores the secret in the vault
+     * under {@link ParticipantManifest#clientSecretAlias}.
+     *
+     * @return the client ID, which is the DID of the manifest, and the client secret, or a failure if the account could
+     *         not be created or the secret could not be stored
+     */
     ServiceResult<AccountCredentials> create(ParticipantManifest manifest);
 
     /**

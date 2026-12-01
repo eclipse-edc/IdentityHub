@@ -30,6 +30,10 @@ import org.eclipse.edc.web.spi.WebService;
 
 import static org.eclipse.edc.issuerservice.api.admin.credentials.IssuerAttestationAdminApiExtension.NAME;
 
+/**
+ * Registers the {@link IssuerAttestationAdminApiController} on the Issuer Admin API and the
+ * {@link AttestationDefinition} lookup function on the {@link AuthorizationService}.
+ */
 @Extension(value = NAME)
 public class IssuerAttestationAdminApiExtension implements ServiceExtension {
 

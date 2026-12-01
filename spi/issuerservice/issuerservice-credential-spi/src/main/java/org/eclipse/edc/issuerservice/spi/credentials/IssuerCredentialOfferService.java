@@ -23,6 +23,9 @@ import java.util.Collection;
  * Service to be used on the issuer side to send credential offers to holders
  */
 public interface IssuerCredentialOfferService {
+    /**
+     * Path of the endpoint that credential offers are sent to, relative to the URL of the holder's Credential Service.
+     */
     String OFFER_ENDPOINT = "/offers";
 
     /**

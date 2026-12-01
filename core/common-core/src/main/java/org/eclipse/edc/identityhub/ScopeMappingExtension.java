@@ -29,6 +29,10 @@ import java.util.Map;
 import static org.eclipse.edc.identityhub.ScopeMappingExtension.NAME;
 
 
+/**
+ * Provides the default {@link ScopeMappingRegistry}, seeded with the regex-based scope mappings configured under
+ * {@link #CONFIG_PREFIX}.
+ */
 @Extension(NAME)
 public class ScopeMappingExtension implements ServiceExtension {
 

@@ -21,6 +21,9 @@ import tools.jackson.databind.annotation.JsonPOJOBuilder;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Published when a credential request was accepted and an issuance process was created for it.
+ */
 public class IssuanceRequested extends IssuanceEvent {
     private List<String> credentialDefinitionIds;
     private Map<String, CredentialFormat> credentialFormats;

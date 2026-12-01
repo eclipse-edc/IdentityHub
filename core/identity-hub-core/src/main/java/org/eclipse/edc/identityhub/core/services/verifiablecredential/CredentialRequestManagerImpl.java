@@ -99,6 +99,13 @@ import static org.eclipse.edc.spi.response.ResponseStatus.ERROR_RETRY;
 import static org.eclipse.edc.spi.response.ResponseStatus.FATAL_ERROR;
 import static org.eclipse.edc.spi.result.Result.failure;
 
+/**
+ * {@link CredentialRequestManager} that processes {@link HolderCredentialRequest}s in a state machine. A request in
+ * {@link HolderRequestState#CREATED} is moved to {@link HolderRequestState#REQUESTING} and sent to the Credential
+ * Request API of the Issuer, whose endpoint is taken from the Issuer's DID document. Once the Issuer accepted it, the
+ * request waits in {@link HolderRequestState#REQUESTED} for its credentials, while a poller asks the Issuer for its
+ * status. A request that fails for good, is rejected or times out ends in {@link HolderRequestState#ERROR}.
+ */
 public class CredentialRequestManagerImpl extends AbstractStateEntityManager<HolderCredentialRequest, HolderCredentialRequestStore>
         implements CredentialRequestManager {
     private static final int HTTP_CONFLICT = 409;

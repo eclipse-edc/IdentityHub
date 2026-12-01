@@ -41,6 +41,12 @@ import java.util.stream.Stream;
 import static org.eclipse.edc.identityhub.api.configuration.IssuerAdminApiConfigurationExtension.NAME;
 import static org.eclipse.edc.identityhub.spi.webcontext.IdentityHubApiContext.ISSUERADMIN;
 
+/**
+ * Configures the web context of the Issuer Admin API: registers its port mapping, its API version records, the
+ * {@link JsonMapperProvider} and an {@link ApiScopeFilter} that narrows the scopes of a principal to those of the
+ * {@code issuer-admin-api} namespace. Provides the {@link AllowAllAuthorizationService} as default
+ * {@link AuthorizationService}.
+ */
 @Extension(value = NAME)
 public class IssuerAdminApiConfigurationExtension implements ServiceExtension {
 

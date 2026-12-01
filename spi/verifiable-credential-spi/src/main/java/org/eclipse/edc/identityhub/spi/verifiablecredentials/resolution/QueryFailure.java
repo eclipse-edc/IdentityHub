@@ -18,6 +18,9 @@ import org.eclipse.edc.spi.result.Failure;
 
 import java.util.List;
 
+/**
+ * Failure of a credential query, qualified by a {@link Reason}.
+ */
 public class QueryFailure extends Failure {
     private final Reason reason;
 
@@ -30,6 +33,9 @@ public class QueryFailure extends Failure {
         return reason;
     }
 
+    /**
+     * Category of a {@link QueryFailure}, assigned by the factory methods of {@link QueryResult}.
+     */
     public enum Reason {
         INVALID_SCOPE,
         STORAGE_FAILURE,

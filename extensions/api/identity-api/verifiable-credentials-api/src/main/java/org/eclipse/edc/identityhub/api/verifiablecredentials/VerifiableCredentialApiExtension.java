@@ -37,6 +37,11 @@ import org.eclipse.edc.web.spi.WebService;
 
 import static org.eclipse.edc.identityhub.api.verifiablecredentials.VerifiableCredentialApiExtension.NAME;
 
+/**
+ * Registers the {@link VerifiableCredentialsApiController} and the {@link GetAllCredentialsApiController} on the
+ * Identity API, the {@link VerifiableCredentialResource} lookup function on the {@link AuthorizationService} and the
+ * {@link VerifiableCredentialManifestToVerifiableCredentialResourceTransformer}.
+ */
 @Extension(NAME)
 public class VerifiableCredentialApiExtension implements ServiceExtension {
     public static final String NAME = "VerifiableCredentials API Extension";

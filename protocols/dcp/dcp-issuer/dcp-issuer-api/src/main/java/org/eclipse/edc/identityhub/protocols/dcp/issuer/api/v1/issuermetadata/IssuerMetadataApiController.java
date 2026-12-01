@@ -30,6 +30,10 @@ import org.eclipse.edc.web.spi.exception.AuthenticationFailedException;
 import static jakarta.ws.rs.core.HttpHeaders.AUTHORIZATION;
 import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
 
+/**
+ * Serves the {@code IssuerMetadata} of a participant context on the Issuer Metadata API, as provided by the
+ * {@link DcpIssuerMetadataService}. The {@code Authorization} header is not evaluated.
+ */
 @Consumes(APPLICATION_JSON)
 @Produces(APPLICATION_JSON)
 @Path("/v1/participants/{participantContextId}/metadata")

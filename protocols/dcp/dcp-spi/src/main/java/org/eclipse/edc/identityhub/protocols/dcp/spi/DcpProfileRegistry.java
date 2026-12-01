@@ -25,10 +25,19 @@ import java.util.List;
  */
 public interface DcpProfileRegistry {
 
+    /**
+     * Registers a profile under its name. A profile registered under the same name is replaced.
+     */
     void registerProfile(DcpProfile profile);
 
+    /**
+     * Returns the profiles with the given credential format, or an empty list if there is none.
+     */
     List<DcpProfile> profilesFor(CredentialFormat format);
 
+    /**
+     * Returns the profile registered under the given name, or {@code null} if there is none.
+     */
     @Nullable
     DcpProfile getProfile(String name);
 }

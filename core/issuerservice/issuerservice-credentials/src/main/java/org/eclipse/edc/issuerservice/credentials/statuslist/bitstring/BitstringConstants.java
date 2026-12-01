@@ -14,6 +14,9 @@
 
 package org.eclipse.edc.issuerservice.credentials.statuslist.bitstring;
 
+/**
+ * Literals of status list credentials: the base credential type and the revocation status purpose.
+ */
 public interface BitstringConstants {
     String VERIFIABLE_CREDENTIAL = "VerifiableCredential";
     String REVOCATION = "revocation";

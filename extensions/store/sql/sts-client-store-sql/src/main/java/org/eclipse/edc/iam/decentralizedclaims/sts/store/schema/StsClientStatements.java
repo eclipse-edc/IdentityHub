@@ -58,10 +58,17 @@ public interface StsClientStatements extends SqlStatements {
 
     String getDeleteByIdTemplate();
 
+    /**
+     * Selects the STS account with a given ID.
+     */
     String getFindByTemplate();
 
     String getFindByClientIdTemplate();
 
+    /**
+     * Inserts an STS account. A row that conflicts with an existing one is not inserted: the statement then affects no
+     * row instead of failing.
+     */
     String getInsertTemplate();
 
     String getUpdateTemplate();

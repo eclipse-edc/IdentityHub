@@ -45,6 +45,9 @@ public enum CredentialOfferStatus {
         this.code = code;
     }
 
+    /**
+     * Returns the status with the given code, or {@code null} if there is none.
+     */
     public static CredentialOfferStatus from(int code) {
         return Arrays.stream(values()).filter(ips -> ips.code == code).findFirst().orElse(null);
     }

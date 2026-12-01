@@ -33,6 +33,9 @@ import java.time.Clock;
 import java.util.Collection;
 import java.util.Map;
 
+/**
+ * Publishes the state changes of credential issuance as {@link IssuanceEvent}s on the {@link EventRouter}.
+ */
 public class IssuanceEventPublisher implements IssuanceEventListener {
     private final Clock clock;
     private final EventRouter eventRouter;

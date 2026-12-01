@@ -21,6 +21,9 @@ import tools.jackson.databind.annotation.JsonPOJOBuilder;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * Published when the credentials of an issuance process were delivered to the holder.
+ */
 public class CredentialDelivered extends IssuanceEvent {
     private Collection<VerifiableCredential> credentials;
 

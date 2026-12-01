@@ -20,6 +20,9 @@ import org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListInfoFa
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * Map-backed {@link StatusListInfoFactoryRegistry}. Yields {@code null} for a type that no factory is registered for.
+ */
 public class StatusListInfoFactoryRegistryImpl implements StatusListInfoFactoryRegistry {
     private final Map<String, StatusListInfoFactory> registry = new HashMap<>();
 

@@ -26,6 +26,10 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.web.spi.WebService;
 
+/**
+ * Registers the {@link SecureTokenServiceApiController} and the {@link StsTokenExceptionMapper} in the
+ * {@link IdentityHubApiContext#STS} web context.
+ */
 @Extension(SecureTokenServiceApiExtension.NAME)
 public class SecureTokenServiceApiExtension implements ServiceExtension {
 

@@ -63,6 +63,12 @@ import static org.eclipse.edc.spi.constants.CoreConstants.JSON_LD;
 import static org.eclipse.edc.spi.result.Result.failure;
 import static org.eclipse.edc.spi.result.Result.success;
 
+/**
+ * Provides the Issuer-side DCP services: {@link DcpIssuerService}, {@link DcpIssuerMetadataService},
+ * {@link DcpHolderTokenVerifier}, {@link CredentialStorageClient}, {@link CredentialServiceUrlResolver} and the
+ * configured {@link DcpIssuerProfile}. Registers the validation rules for the Self-Issued ID tokens of Holders under
+ * {@link #DCP_ISSUER_SELF_ISSUED_TOKEN_CONTEXT}.
+ */
 @Extension("DCP Issuer Core Extension")
 public class DcpIssuerCoreExtension implements ServiceExtension {
 

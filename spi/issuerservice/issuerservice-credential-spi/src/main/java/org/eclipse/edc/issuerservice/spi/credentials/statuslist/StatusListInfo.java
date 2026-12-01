@@ -26,9 +26,25 @@ import org.eclipse.edc.spi.result.Result;
  * {@link StatusListInfo} objects are created by a {@link StatusListInfoFactory}.
  */
 public interface StatusListInfo {
+    /**
+     * Reads the status of the holder credential from the status list credential.
+     *
+     * @return the status purpose of the status list credential, e.g. {@code revocation}, if the status is set, null if
+     *         it is not set, or a failure if the status list cannot be decoded
+     */
     Result<String> getStatus();
 
+    /**
+     * Sets or clears the status of the holder credential in the status list credential. Only the object returned by
+     * {@link #statusListCredential} is changed: the status list credential is neither signed again nor stored.
+     *
+     * @param status true to set the status, false to clear it
+     * @return a failure if the status list cannot be decoded or encoded
+     */
     Result<Void> setStatus(boolean status);
 
+    /**
+     * The status list credential that holds the status, including the changes made by {@link #setStatus}.
+     */
     VerifiableCredentialResource statusListCredential();
 }

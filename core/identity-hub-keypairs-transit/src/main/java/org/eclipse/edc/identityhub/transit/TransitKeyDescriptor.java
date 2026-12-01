@@ -22,6 +22,10 @@ import org.eclipse.edc.spi.result.Result;
 import java.util.Comparator;
 import java.util.Map;
 
+/**
+ * Response of the {@code keys/<name>} endpoint of the Vault Transit secrets engine, which describes a key and its
+ * versions.
+ */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class TransitKeyDescriptor {
 
@@ -46,6 +50,11 @@ public class TransitKeyDescriptor {
         return mountType;
     }
 
+    /**
+     * Returns the key version with the highest version number.
+     *
+     * @return the key version, or a failure if the response contains no data or no key versions
+     */
     @JsonIgnore
     public Result<KeyVersion> getLatestVersion() {
         var data = getData();
@@ -69,6 +78,9 @@ public class TransitKeyDescriptor {
         return getData().getKeys().entrySet().stream().max(Map.Entry.comparingByKey()).orElse(null);
     }
 
+    /**
+     * Properties of a Transit key. {@link #getKeys} maps the version numbers to the key versions.
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class KeyData {
 
@@ -164,6 +176,10 @@ public class TransitKeyDescriptor {
         }
     }
 
+    /**
+     * A version of a Transit key. The public key is PEM-encoded for RSA and ECDSA keys, and the Base64-encoded raw key
+     * for Ed25519 keys.
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class KeyVersion {
 

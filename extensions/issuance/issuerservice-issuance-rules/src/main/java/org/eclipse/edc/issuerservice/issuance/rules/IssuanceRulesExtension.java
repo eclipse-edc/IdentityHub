@@ -26,6 +26,10 @@ import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import static org.eclipse.edc.issuerservice.issuance.rules.IssuanceRulesExtension.NAME;
 
 
+/**
+ * Registers the {@link ExpressionCredentialRuleFactory} and the {@link ExpressionCredentialRuleDefinitionValidator} for
+ * credential rules of type {@code expression}.
+ */
 @Extension(NAME)
 public class IssuanceRulesExtension implements ServiceExtension {
 

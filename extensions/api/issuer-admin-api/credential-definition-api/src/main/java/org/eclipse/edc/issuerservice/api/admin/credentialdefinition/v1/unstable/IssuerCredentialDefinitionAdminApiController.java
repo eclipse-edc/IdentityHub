@@ -42,6 +42,13 @@ import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
 import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.filterByParticipantContextId;
 import static org.eclipse.edc.web.spi.exception.ServiceResultHandler.exceptionMapper;
 
+/**
+ * Serves the {@link IssuerCredentialDefinitionAdminApi} under
+ * {@code /v1/participants/{participantContextId}/credentialdefinitions}. The endpoints require the
+ * {@code issuer-admin-api:credentialdefinitions:read} or {@code issuer-admin-api:credentialdefinitions:write} scope,
+ * and access to the credential definitions of that participant context is authorized by the
+ * {@link AuthorizationService}.
+ */
 @Consumes(APPLICATION_JSON)
 @Produces(APPLICATION_JSON)
 @Path(Versions.STABLE + "/participants/{participantContextId}/credentialdefinitions")

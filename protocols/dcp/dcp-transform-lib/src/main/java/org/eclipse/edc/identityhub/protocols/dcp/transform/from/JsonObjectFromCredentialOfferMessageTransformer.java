@@ -28,6 +28,10 @@ import static jakarta.json.stream.JsonCollectors.toJsonArray;
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.DcpConstants.CREDENTIALS_NAMESPACE_W3C;
 import static org.eclipse.edc.jsonld.spi.JsonLdKeywords.TYPE;
 
+/**
+ * Transforms a {@link CredentialOfferMessage} into an expanded JSON-LD {@code CredentialOfferMessage}. The credential
+ * objects are transformed through the {@link TransformerContext}.
+ */
 public class JsonObjectFromCredentialOfferMessageTransformer extends NamespacedJsonLdFromModelTransformer<CredentialOfferMessage, JsonObject> {
 
     private final JsonBuilderFactory factory;

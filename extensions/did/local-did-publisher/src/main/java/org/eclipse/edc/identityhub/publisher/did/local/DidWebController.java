@@ -37,6 +37,10 @@ import java.nio.charset.StandardCharsets;
 
 import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
 
+/**
+ * Serves the DID documents of published {@code did:web} DIDs. The request URL is converted to a DID with the
+ * {@link DidWebParser}, and the document is read from the {@link DidResourceStore}.
+ */
 @Consumes(APPLICATION_JSON)
 @Produces(APPLICATION_JSON)
 @Path("{any:.*}")

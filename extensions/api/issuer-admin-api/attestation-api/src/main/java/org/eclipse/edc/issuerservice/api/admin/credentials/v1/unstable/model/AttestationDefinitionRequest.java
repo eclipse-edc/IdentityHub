@@ -19,6 +19,10 @@ import java.util.Map;
 import static java.util.Objects.requireNonNull;
 import static java.util.Objects.requireNonNullElseGet;
 
+/**
+ * Request body for creating an attestation definition. All components are mandatory except {@code privateProperties},
+ * which defaults to an empty map.
+ */
 public record AttestationDefinitionRequest(String id, String attestationType, Map<String, Object> configuration,
                                            Map<String, Object> privateProperties) {
     public AttestationDefinitionRequest {

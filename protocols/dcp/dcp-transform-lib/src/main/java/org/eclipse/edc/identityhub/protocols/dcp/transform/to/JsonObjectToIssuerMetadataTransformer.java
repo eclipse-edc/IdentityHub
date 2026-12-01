@@ -25,6 +25,10 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
 
+/**
+ * Transforms an expanded JSON-LD {@code IssuerMetadata} object into {@link IssuerMetadata}. The supported
+ * {@link CredentialObject}s are transformed through the {@link TransformerContext}.
+ */
 public class JsonObjectToIssuerMetadataTransformer extends NamespacedJsonLdToModelTransformer<JsonObject, IssuerMetadata> {
 
 

@@ -48,6 +48,12 @@ import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialMess
 import static org.eclipse.edc.identityhub.spi.webcontext.IdentityHubApiContext.CREDENTIALS;
 import static org.eclipse.edc.spi.constants.CoreConstants.JSON_LD;
 
+/**
+ * Registers the {@link StorageApiController} in the {@code credentials} web context, the
+ * {@link CredentialMessageValidator} and the transformers that read and write a {@code CredentialMessage}, write a
+ * {@code CredentialRequestMessage} and read a {@code CredentialStatus}. Also registers the
+ * {@link JwtToVerifiableCredentialTransformer}.
+ */
 @Extension(value = NAME)
 public class StorageApiExtension implements ServiceExtension {
 

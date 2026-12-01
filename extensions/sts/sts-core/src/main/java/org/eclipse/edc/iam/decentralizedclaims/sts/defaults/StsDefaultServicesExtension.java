@@ -22,6 +22,9 @@ import org.eclipse.edc.runtime.metamodel.annotation.Provider;
 import org.eclipse.edc.spi.query.CriterionOperatorRegistry;
 import org.eclipse.edc.spi.system.ServiceExtension;
 
+/**
+ * Provides the {@link InMemoryStsAccountStore} as default {@link StsAccountStore}.
+ */
 @Extension(StsDefaultServicesExtension.NAME)
 public class StsDefaultServicesExtension implements ServiceExtension {
 

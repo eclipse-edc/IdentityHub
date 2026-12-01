@@ -44,6 +44,11 @@ public abstract class InMemoryEntityStore<T> {
     }
 
 
+    /**
+     * Finds the entity with the given ID.
+     *
+     * @return the entity, or not-found if no entity has that ID
+     */
     public StoreResult<T> findById(String id) {
         lock.readLock().lock();
         try {

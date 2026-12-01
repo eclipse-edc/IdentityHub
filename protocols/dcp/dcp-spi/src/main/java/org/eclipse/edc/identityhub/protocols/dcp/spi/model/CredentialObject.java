@@ -21,6 +21,10 @@ import java.util.List;
 
 import static java.util.Objects.requireNonNull;
 
+/**
+ * DCP {@code CredentialObject}: describes a credential that an Issuer offers in a {@link CredentialOfferMessage} or
+ * lists as supported in its {@link IssuerMetadata}. Only the ID is mandatory.
+ */
 public class CredentialObject {
 
     public static final String CREDENTIAL_OBJECT_TERM = "CredentialObject";

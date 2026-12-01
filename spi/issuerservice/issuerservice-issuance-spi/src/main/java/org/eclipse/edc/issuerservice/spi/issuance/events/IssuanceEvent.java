@@ -19,6 +19,9 @@ import org.eclipse.edc.spi.event.Event;
 
 import java.util.Objects;
 
+/**
+ * Base class of the events that the issuer service publishes while it handles a credential request.
+ */
 public abstract class IssuanceEvent extends Event {
 
     protected String holderId;

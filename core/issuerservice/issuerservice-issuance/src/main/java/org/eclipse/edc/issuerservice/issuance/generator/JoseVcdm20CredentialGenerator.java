@@ -52,6 +52,12 @@ import static org.eclipse.edc.issuerservice.issuance.generator.Constants.VERIFIA
 import static org.eclipse.edc.issuerservice.issuance.generator.Constants.W3C_CREDENTIALS_URL_V2;
 import static org.eclipse.edc.jwt.spi.JwtRegisteredClaimNames.EXPIRATION_TIME;
 
+/**
+ * {@link CredentialGenerator} for {@link CredentialFormat#VC2_0_JOSE}. Creates VCDM 2.0 credentials and signs them as
+ * JWTs whose {@code typ} header is {@link #VC_JWT_MEDIA_TYPE} and whose claims are the properties of the credential
+ * itself. The claims of the credential subject are taken from the {@code credentialSubject} entry of the given claims,
+ * which must be present.
+ */
 public class JoseVcdm20CredentialGenerator implements CredentialGenerator {
 
     /**

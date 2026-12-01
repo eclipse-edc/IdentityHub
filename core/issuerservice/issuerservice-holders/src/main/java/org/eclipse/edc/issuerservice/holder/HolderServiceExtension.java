@@ -24,6 +24,9 @@ import org.eclipse.edc.transaction.spi.TransactionContext;
 
 import static org.eclipse.edc.issuerservice.holder.HolderServiceExtension.NAME;
 
+/**
+ * Provides the {@link HolderService}, which is backed by the {@link HolderStore}.
+ */
 @Extension(value = NAME)
 public class HolderServiceExtension implements ServiceExtension {
     public static final String NAME = "IssuerService Holder Service Extension";
