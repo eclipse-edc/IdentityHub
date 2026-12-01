@@ -52,13 +52,15 @@ import static org.eclipse.edc.identityhub.spi.verifiablecredentials.model.Verifi
 import static org.eclipse.edc.identityhub.store.QueryPages.forEachPage;
 
 /**
- * This is a runnable task that is intended to be executed periodically to fetch all non-expired, non-revoked credentials from storage, check for their status,
- * and update their status. Each credential is checked and updated in a transaction of its own, so that a failure only affects that
+ * This is a runnable task that is intended to be executed periodically to fetch all holder credentials whose status may still change from storage,
+ * check for their status, and update their status. Each credential is checked and updated in a transaction of its own, so that a failure only affects that
  * credential. A failed execution does not keep later executions from running.
  * <p>
  * The credentials are fetched and checked page by page, so that all of them are checked, however many there are, without
  * holding all of them in memory at once. The watchdog only considers credentials in states {@link VcStatus#EXPIRED}, {@link VcStatus#ISSUED},
  * {@link VcStatus#SUSPENDED}, {@link VcStatus#NOT_YET_VALID}, {@link VcStatus#REQUESTED} and {@link VcStatus#ERROR}, c.f. {@link CredentialWatchdog#ALLOWED_STATES}.
+ * Expired credentials are included on purpose: a credential that expired by date may still be revoked afterwards, and that
+ * must be detected. {@link VcStatus#REVOKED} is final, so revoked credentials are never fetched again.
  *
  * <p>
  * Note also, that a credentials status will only be updated if it did in fact change, to avoid unnecessary database interactions.
@@ -103,7 +105,7 @@ public class CredentialWatchdog implements Runnable {
     public void run() {
         // the watchdog runs on a schedule, which stops for good once a run throws an exception, so none may escape
         try {
-            forEachPage(allExcludingExpiredAndRevoked(), PAGE_SIZE, this::fetchCredentials, VerifiableCredentialResource::getId, credentials -> {
+            forEachPage(holderCredentialsInAllowedStates(), PAGE_SIZE, this::fetchCredentials, VerifiableCredentialResource::getId, credentials -> {
                 monitor.debug("checking %d credentials".formatted(credentials.size()));
                 credentials.forEach(this::check);
             });
@@ -348,7 +350,7 @@ public class CredentialWatchdog implements Runnable {
                 .onFailure(f -> monitor.warning("Error sending re-issuance request: %s".formatted(f.getFailureDetail())));
     }
 
-    private QuerySpec allExcludingExpiredAndRevoked() {
+    private QuerySpec holderCredentialsInAllowedStates() {
         return QuerySpec.Builder.newInstance()
                 .filter(new Criterion("state", "in", ALLOWED_STATES))
                 .filter(new Criterion("usage", "=", CredentialUsage.Holder.toString()))
