@@ -105,6 +105,20 @@ class DidWebControllerTest extends RestControllerTestBase {
     }
 
     @Test
+    void getDidDocument_percentEncodedPathSegment() {
+        when(storeMock.query(any())).thenReturn(List.of(publishedDid("did:web:testdid1")));
+
+        baseRequest()
+                .urlEncodingEnabled(false)
+                .get("/participants/acme%28EU%29/did.json")
+                .then()
+                .log().ifValidationFails()
+                .statusCode(200);
+
+        verify(storeMock).query(argThat(qs -> qs.getFilterExpression().stream().anyMatch(c -> c.getOperandRight().equals("did:web:localhost%%3A%s:participants:acme%%28EU%%29".formatted(port)))));
+    }
+
+    @Test
     void getDidDocument_noResult() {
         baseRequest()
                 .get("/foo/bar")
