@@ -30,6 +30,10 @@ import org.eclipse.edc.web.spi.WebService;
 
 import static org.eclipse.edc.issuerservice.api.admin.issuance.IssuanceProcessAdminApiExtension.NAME;
 
+/**
+ * Registers the {@link IssuanceProcessAdminApiController} on the Issuer Admin API and the {@link IssuanceProcess}
+ * lookup function on the {@link AuthorizationService}.
+ */
 @Extension(value = NAME)
 public class IssuanceProcessAdminApiExtension implements ServiceExtension {
 

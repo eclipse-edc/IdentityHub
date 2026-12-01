@@ -24,6 +24,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+/**
+ * In-memory {@link DcpProfileRegistry} that keeps the profiles by name.
+ */
 public class DcpProfileRegistryImpl implements DcpProfileRegistry {
     private final Map<String, DcpProfile> profiles = new HashMap<>();
 

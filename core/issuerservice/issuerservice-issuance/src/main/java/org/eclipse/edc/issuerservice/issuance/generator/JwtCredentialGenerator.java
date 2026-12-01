@@ -54,6 +54,12 @@ import static org.eclipse.edc.jwt.spi.JwtRegisteredClaimNames.JWT_ID;
 import static org.eclipse.edc.jwt.spi.JwtRegisteredClaimNames.NOT_BEFORE;
 import static org.eclipse.edc.jwt.spi.JwtRegisteredClaimNames.SUBJECT;
 
+/**
+ * {@link CredentialGenerator} for {@link CredentialFormat#VC1_0_JWT}. Creates VCDM 1.1 credentials and signs them as
+ * JWTs that carry the credential in the {@code vc} claim. The claims of the credential subject are taken from the
+ * {@code credentialSubject} entry of the given claims, which must be present. Only credentials with a single subject
+ * can be signed.
+ */
 public class JwtCredentialGenerator implements CredentialGenerator {
 
 

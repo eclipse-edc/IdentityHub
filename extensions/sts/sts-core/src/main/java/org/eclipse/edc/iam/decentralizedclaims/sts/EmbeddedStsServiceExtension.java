@@ -31,6 +31,10 @@ import java.time.Clock;
 import java.util.concurrent.TimeUnit;
 
 
+/**
+ * Provides the {@link EmbeddedSecureTokenService} as default {@link ParticipantSecureTokenService}, so that Self-Issued
+ * ID tokens are created in this runtime. Their validity is configured with {@code edc.iam.sts.token.expiration}.
+ */
 @Extension(value = EmbeddedStsServiceExtension.NAME)
 public class EmbeddedStsServiceExtension implements ServiceExtension {
     public static final String NAME = "Local (embedded) STS Account Service Extension";

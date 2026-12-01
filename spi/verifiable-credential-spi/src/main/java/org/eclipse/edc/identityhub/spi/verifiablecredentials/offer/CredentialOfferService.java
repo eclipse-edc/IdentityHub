@@ -21,5 +21,10 @@ import org.eclipse.edc.spi.result.ServiceResult;
  * Service to manage holder-side credential offers that were received from an issuer.
  */
 public interface CredentialOfferService {
+    /**
+     * Stores a credential offer received from an issuer, then notifies the registered {@code CredentialOfferListener}s.
+     *
+     * @return a failure if the offer could not be stored, e.g. a conflict if an offer with the same ID exists
+     */
     ServiceResult<Void> create(CredentialOffer credentialOffer);
 }

@@ -22,6 +22,10 @@ import org.eclipse.edc.transform.spi.TypeTransformer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * Converts a {@link VerifiableCredentialManifest} into a holder {@link VerifiableCredentialResource} in state
+ * {@link VcStatus#ISSUED}. The issuer ID is taken from the credential, the holder ID from its first credential subject.
+ */
 public class VerifiableCredentialManifestToVerifiableCredentialResourceTransformer implements TypeTransformer<VerifiableCredentialManifest, VerifiableCredentialResource> {
 
     @Override

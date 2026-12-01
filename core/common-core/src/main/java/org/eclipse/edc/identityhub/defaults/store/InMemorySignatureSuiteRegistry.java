@@ -22,6 +22,9 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * Map-backed {@link SignatureSuiteRegistry}.
+ */
 public class InMemorySignatureSuiteRegistry implements SignatureSuiteRegistry {
     private final Map<String, SignatureSuite> registry = new HashMap<>();
 

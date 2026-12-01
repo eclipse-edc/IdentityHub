@@ -49,6 +49,11 @@ public enum HolderRequestState {
         this.code = code;
     }
 
+    /**
+     * Resolves the state with the given code.
+     *
+     * @return the state, or null if no state has that code
+     */
     public static HolderRequestState from(int code) {
         return Arrays.stream(values()).filter(ips -> ips.code == code).findFirst().orElse(null);
     }

@@ -16,6 +16,10 @@ package org.eclipse.edc.identityhub.spi.did;
 
 import java.util.regex.Pattern;
 
+/**
+ * Constants for the {@code did:web} method: the method name and pattern, and the path segments under which DID
+ * documents are served.
+ */
 public interface DidConstants {
     /**
      * Constant for the DID:WEB method

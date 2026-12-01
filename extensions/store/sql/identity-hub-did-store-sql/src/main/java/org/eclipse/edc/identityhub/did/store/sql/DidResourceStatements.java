@@ -51,6 +51,10 @@ public interface DidResourceStatements extends SqlStatements {
         return "participant_context_id";
     }
 
+    /**
+     * Inserts a DID resource. A row that conflicts with an existing one is not inserted: the statement then affects no
+     * row instead of failing.
+     */
     String getInsertTemplate();
 
     String getUpdateTemplate();

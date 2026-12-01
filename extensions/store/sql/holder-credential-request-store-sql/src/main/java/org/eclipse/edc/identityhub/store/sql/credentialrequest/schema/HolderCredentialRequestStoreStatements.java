@@ -64,6 +64,10 @@ public interface HolderCredentialRequestStoreStatements extends StatefulEntitySt
 
     SqlQueryStatement createQuery(QuerySpec query);
 
+    /**
+     * Creates a query for the requests that match the given spec and are not leased, or whose lease is expired. The
+     * selected rows are locked with {@code FOR UPDATE SKIP LOCKED}.
+     */
     SqlQueryStatement createNextNotLeaseQuery(QuerySpec querySpec);
 
     String getSelectStatement();

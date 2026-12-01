@@ -33,6 +33,10 @@ import org.eclipse.edc.web.spi.WebService;
 import static org.eclipse.edc.identityhub.api.keypair.KeyPairResourceManagementApiExtension.NAME;
 
 
+/**
+ * Registers the {@link KeyPairResourceApiController} and the {@link GetAllKeyPairsApiController} on the Identity API
+ * and the {@link KeyPairResource} lookup function on the {@link AuthorizationService}.
+ */
 @Extension(NAME)
 public class KeyPairResourceManagementApiExtension implements ServiceExtension {
     public static final String NAME = "KeyPairResource management Identity API Extension";

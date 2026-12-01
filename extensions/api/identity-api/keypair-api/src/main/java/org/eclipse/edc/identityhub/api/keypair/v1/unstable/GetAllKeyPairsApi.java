@@ -29,6 +29,9 @@ import org.eclipse.edc.web.spi.ApiErrorDetail;
 import java.util.Collection;
 
 
+/**
+ * Identity API of IdentityHub for listing the key pairs of all participant contexts.
+ */
 @OpenAPIDefinition(info = @Info(description = "This is the Identity API for manipulating KeyPairResources", title = "KeyPairResources Identity API", version = "1"))
 @Tag(name = "Key Pairs")
 public interface GetAllKeyPairsApi {

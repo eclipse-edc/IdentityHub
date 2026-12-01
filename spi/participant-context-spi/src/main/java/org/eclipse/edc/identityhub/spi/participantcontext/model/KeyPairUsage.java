@@ -16,11 +16,24 @@ package org.eclipse.edc.identityhub.spi.participantcontext.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+/**
+ * What a key pair is used for. The usages of a key pair decide under which verification relationships of the DID
+ * document its public key is listed.
+ */
 public enum KeyPairUsage {
+    /**
+     * Signs verifiable credentials. Listed under {@code assertionMethod}.
+     */
     @JsonProperty("sign_credentials")
     CREDENTIAL_SIGNING("sign_credentials", 100),
+    /**
+     * Signs verifiable presentations. Listed under {@code authentication}.
+     */
     @JsonProperty("sign_presentation")
     PRESENTATION_SIGNING("sign_presentation", 200),
+    /**
+     * Signs self-issued ID tokens and the access tokens they carry. Listed under {@code capabilityInvocation}.
+     */
     @JsonProperty("sign_token")
     TOKEN_SIGNING("sign_token", 300);
 

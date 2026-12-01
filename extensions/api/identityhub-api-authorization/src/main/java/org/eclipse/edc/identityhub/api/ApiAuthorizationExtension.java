@@ -24,6 +24,10 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 
 import static org.eclipse.edc.identityhub.api.ApiAuthorizationExtension.NAME;
 
+/**
+ * Provides an {@link AuthorizationService} that restricts a principal to the resources of its own participant context,
+ * unless its scopes satisfy {@link IdentityApiScopes#ADMIN} or {@link IssuerAdminApiScopes#ADMIN}.
+ */
 @Extension(NAME)
 public class ApiAuthorizationExtension implements ServiceExtension {
 

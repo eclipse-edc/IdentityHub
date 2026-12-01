@@ -18,5 +18,8 @@ import org.eclipse.edc.identityhub.spi.did.events.DidDocumentListener;
 import org.eclipse.edc.identityhub.spi.did.events.DidDocumentObservable;
 import org.eclipse.edc.spi.observe.ObservableImpl;
 
+/**
+ * Default {@link DidDocumentObservable}.
+ */
 public class DidDocumentObservableImpl extends ObservableImpl<DidDocumentListener> implements DidDocumentObservable {
 }

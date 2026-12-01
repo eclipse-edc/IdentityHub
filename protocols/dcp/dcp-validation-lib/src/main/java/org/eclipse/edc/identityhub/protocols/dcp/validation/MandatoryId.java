@@ -23,6 +23,9 @@ import org.eclipse.edc.validator.spi.Violation;
 
 import java.util.Optional;
 
+/**
+ * Validates that the property at the given path is present and that its first value has an {@code @id}.
+ */
 public class MandatoryId implements Validator<JsonObject> {
     private final JsonLdPath path;
 

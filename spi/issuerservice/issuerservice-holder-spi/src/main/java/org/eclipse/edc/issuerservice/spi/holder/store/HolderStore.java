@@ -68,10 +68,16 @@ public interface HolderStore {
      */
     StoreResult<Void> deleteById(String participantContextId, String holderId);
 
+    /**
+     * Failure detail that implementations report when a holder with the given ID already exists.
+     */
     default String alreadyExistsErrorMessage(String id) {
         return "A Holder with ID '%s' already exists.".formatted(id);
     }
 
+    /**
+     * Failure detail that implementations report when no holder with the given ID exists.
+     */
     default String notFoundErrorMessage(String id) {
         return "A Holder with ID '%s' does not exist.".formatted(id);
     }

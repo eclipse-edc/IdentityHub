@@ -23,6 +23,9 @@ import org.eclipse.edc.transaction.spi.TransactionContext;
 
 import java.util.List;
 
+/**
+ * {@link IssuanceProcessService} that reads issuance processes from the {@link IssuanceProcessStore} in a transaction.
+ */
 public class IssuanceProcessServiceImpl implements IssuanceProcessService {
 
     private final TransactionContext transactionContext;

@@ -32,6 +32,12 @@ import static org.eclipse.edc.spi.result.Result.failure;
 import static org.eclipse.edc.spi.result.Result.success;
 
 
+/**
+ * {@link CredentialStatusCheckService} that determines the status in this order: a superseded credential is
+ * {@link VcStatus#EXPIRED}. Otherwise, the status entries reported by the {@link RevocationServiceRegistry} make it
+ * {@link VcStatus#REVOKED} or {@link VcStatus#SUSPENDED}, revocation taking precedence. Otherwise, its validity period
+ * decides between {@link VcStatus#EXPIRED}, {@link VcStatus#NOT_YET_VALID} and {@link VcStatus#ISSUED}.
+ */
 public class CredentialStatusCheckServiceImpl implements CredentialStatusCheckService {
     private static final String SUSPENSION = "suspension";
     private static final String REVOCATION = "revocation";

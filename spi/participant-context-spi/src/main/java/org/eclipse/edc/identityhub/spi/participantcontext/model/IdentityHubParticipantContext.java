@@ -46,6 +46,10 @@ public class IdentityHubParticipantContext extends ParticipantContext {
     private IdentityHubParticipantContext() {
     }
 
+    /**
+     * Returns the vault alias of the STS client secret: the value of the {@code clientSecret} property if set,
+     * otherwise {@code <participantContextId>-sts-client-secret}.
+     */
     public String clientSecretAlias() {
         return ofNullable(properties.get("clientSecret")).map(Object::toString).orElseGet(() -> getParticipantContextId() + "-sts-client-secret");
     }

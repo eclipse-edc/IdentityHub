@@ -26,6 +26,9 @@ import java.util.Collection;
  */
 public interface HolderCredentialRequestStore extends StateEntityStore<HolderCredentialRequest> {
 
+    /**
+     * Finds the requests that match the query, whether they are leased or not.
+     */
     Collection<HolderCredentialRequest> query(QuerySpec query);
 
     /**

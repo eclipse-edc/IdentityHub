@@ -26,6 +26,9 @@ import java.time.Clock;
 import java.util.Collection;
 import java.util.UUID;
 
+/**
+ * In-memory {@link CredentialOfferStore}. An offer whose version differs from the stored one is not saved.
+ */
 public class InMemoryCredentialOfferStore extends InMemoryStatefulEntityStore<CredentialOffer> implements CredentialOfferStore {
     public InMemoryCredentialOfferStore(Clock clock, CriterionOperatorRegistry criterionOperatorRegistry) {
         this(UUID.randomUUID().toString(), clock, criterionOperatorRegistry);
@@ -42,14 +45,9 @@ public class InMemoryCredentialOfferStore extends InMemoryStatefulEntityStore<Cr
 
     @Override
     public StoreResult<Void> deleteById(String id) {
-        try {
-            if (findById(id) == null) {
-                return StoreResult.notFound("CredentialOffer with id '%s' not found".formatted(id));
-            }
-            delete(id);
-            return StoreResult.success();
-        } catch (IllegalStateException ex) {
-            return StoreResult.alreadyLeased(ex.getMessage());
+        if (findById(id) == null) {
+            return StoreResult.notFound("CredentialOffer with id '%s' not found".formatted(id));
         }
+        return delete(id);
     }
 }

@@ -21,6 +21,9 @@ import org.eclipse.edc.spi.query.QueryResolver;
 import org.eclipse.edc.store.ReflectionBasedQueryResolver;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * In-memory {@link AttestationDefinitionStore}, keyed by participant context ID and attestation definition ID.
+ */
 public class InMemoryAttestationDefinitionStore extends InMemoryParticipantResourceStore<AttestationDefinition> implements AttestationDefinitionStore {
 
     @Override

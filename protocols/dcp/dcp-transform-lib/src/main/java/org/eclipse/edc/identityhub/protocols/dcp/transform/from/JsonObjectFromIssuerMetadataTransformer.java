@@ -32,6 +32,10 @@ import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.IssuerMetadata
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.IssuerMetadata.ISSUER_METADATA_TERM;
 import static org.eclipse.edc.jsonld.spi.JsonLdKeywords.TYPE;
 
+/**
+ * Transforms {@link IssuerMetadata} into an expanded JSON-LD {@code IssuerMetadata} object. The supported credentials
+ * are transformed through the {@link TransformerContext}.
+ */
 public class JsonObjectFromIssuerMetadataTransformer extends NamespacedJsonLdFromModelTransformer<IssuerMetadata, JsonObject> {
 
 

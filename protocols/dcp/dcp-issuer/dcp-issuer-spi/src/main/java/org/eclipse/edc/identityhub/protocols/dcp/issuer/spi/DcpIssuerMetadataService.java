@@ -18,6 +18,9 @@ import org.eclipse.edc.identityhub.protocols.dcp.spi.model.IssuerMetadata;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
 import org.eclipse.edc.spi.result.ServiceResult;
 
+/**
+ * Assembles the {@link IssuerMetadata} that an Issuer publishes on the Issuer Metadata API.
+ */
 public interface DcpIssuerMetadataService {
 
     /**

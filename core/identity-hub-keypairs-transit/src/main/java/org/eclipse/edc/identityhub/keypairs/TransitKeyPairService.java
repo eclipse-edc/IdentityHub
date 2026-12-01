@@ -67,6 +67,12 @@ import static org.eclipse.edc.participantcontext.spi.types.ParticipantContextSta
 import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.queryByParticipantContextId;
 import static org.eclipse.edc.spi.result.ServiceResult.success;
 
+/**
+ * {@link KeyPairService} that generates and keeps the private keys in the Transit secrets engine of HashiCorp Vault,
+ * using the {@link TransitEngine}. Key pairs are stored in the {@link KeyPairResourceStore}, with the name of their
+ * Transit key as private key alias. Importing keys is not supported. Rotating or revoking a key pair rotates its
+ * Transit key and adds an active successor key pair for the new key version.
+ */
 public class TransitKeyPairService implements KeyPairService, EventSubscriber {
     public static final String DEFAULT_KEY_TYPE = "ed25519";
     private final KeyPairResourceStore keyPairResourceStore;

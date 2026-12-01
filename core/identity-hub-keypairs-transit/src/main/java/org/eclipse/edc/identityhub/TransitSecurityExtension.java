@@ -29,6 +29,11 @@ import org.eclipse.edc.vault.hashicorp.spi.auth.HashicorpVaultTokenProviderFacto
 import static org.eclipse.edc.identityhub.spi.keypair.KeyPairFeature.FEATURE_KEY;
 import static org.eclipse.edc.identityhub.spi.keypair.KeyPairFeature.TRANSIT;
 
+/**
+ * Provides the {@link TransitEngine} for the HashiCorp Vault at {@code edc.vault.hashicorp.url}, and a
+ * {@link JwsSignerProvider} that signs with the keys in it. Only loaded if {@code edc.feature.keypairs} is set to
+ * {@code transit}.
+ */
 @Extension(value = TransitSecurityExtension.NAME, featureKey = FEATURE_KEY, featureValue = TRANSIT)
 public class TransitSecurityExtension implements ServiceExtension {
 

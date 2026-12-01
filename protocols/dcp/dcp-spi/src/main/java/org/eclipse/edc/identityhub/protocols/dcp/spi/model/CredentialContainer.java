@@ -16,6 +16,10 @@ package org.eclipse.edc.identityhub.protocols.dcp.spi.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+/**
+ * Entry of the {@code credentials} array of a {@link CredentialMessage}: a credential in serialized form with its type
+ * and format.
+ */
 public record CredentialContainer(@JsonProperty(required = true) String credentialType,
                                   @JsonProperty(required = true) String format,
                                   @JsonProperty(required = true) String payload) {

@@ -36,6 +36,10 @@ import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialObje
 import static org.eclipse.edc.jsonld.spi.JsonLdKeywords.ID;
 import static org.eclipse.edc.jsonld.spi.JsonLdKeywords.TYPE;
 
+/**
+ * Transforms a {@link CredentialObject} into an expanded JSON-LD {@code CredentialObject}. The issuance policy is
+ * written as {@code @json} literal.
+ */
 public class JsonObjectFromCredentialObjectTransformer extends NamespacedJsonLdFromModelTransformer<CredentialObject, JsonObject> {
 
     private final TypeManager typeManager;

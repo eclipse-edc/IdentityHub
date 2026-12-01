@@ -85,6 +85,10 @@ public interface CredentialDefinitionStoreStatements extends SqlStatements {
     }
 
 
+    /**
+     * Inserts a credential definition. A row that conflicts with an existing one is not inserted: the statement then
+     * affects no row instead of failing.
+     */
     String getInsertTemplate();
 
     String getUpdateTemplate();

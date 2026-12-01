@@ -184,6 +184,23 @@ class PresentationApiControllerTest extends RestControllerTestBase {
 
     @ParameterizedTest
     @ArgumentsSource(ProtocolProvider.class)
+    void query_credentialStoreFails_shouldReturn500(JsonLdNamespace namespace, String scope) {
+        when(jsonLd.expand(isA(JsonObject.class))).thenReturn(Result.success(createExpandedPresentationQueryMessage(namespace)));
+        when(validatorRegistryMock.validate(eq(namespace.toIri(PRESENTATION_QUERY_MESSAGE_TERM)), any())).thenReturn(success());
+        var presentationQueryBuilder = createPresentationQueryBuilder().build();
+        when(typeTransformerRegistry.forContext(scope)).thenReturn(typeTransformerRegistry);
+        when(typeTransformerRegistry.transform(isA(JsonObject.class), eq(PresentationQueryMessage.class))).thenReturn(Result.success(presentationQueryBuilder));
+        when(selfIssuedTokenVerifier.verify(anyString(), anyString())).thenReturn(Result.success(List.of("test-scope1")));
+        when(queryResolver.query(anyString(), any(), eq(List.of("test-scope1")))).thenReturn(QueryResult.storageFailure(List.of("test-failure")));
+
+        assertThatThrownBy(() -> controller().queryPresentation(PARTICIPANT_ID, createObjectBuilder().build(), generateAuthToken()))
+                .isExactlyInstanceOf(EdcException.class)
+                .hasMessage("Error querying credentials: test-failure");
+        verifyNoInteractions(generator);
+    }
+
+    @ParameterizedTest
+    @ArgumentsSource(ProtocolProvider.class)
     void query_presentationGenerationFails_shouldReturn500(JsonLdNamespace namespace, String scope) {
         when(jsonLd.expand(isA(JsonObject.class))).thenReturn(Result.success(createExpandedPresentationQueryMessage(namespace)));
         when(validatorRegistryMock.validate(eq(namespace.toIri(PRESENTATION_QUERY_MESSAGE_TERM)), any())).thenReturn(success());

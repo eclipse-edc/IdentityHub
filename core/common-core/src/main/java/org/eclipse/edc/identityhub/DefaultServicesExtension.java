@@ -67,6 +67,12 @@ import static org.eclipse.edc.identityhub.spi.verification.SelfIssuedTokenConsta
 import static org.eclipse.edc.identityhub.spi.verification.SelfIssuedTokenConstants.DCP_PRESENTATION_SELF_ISSUED_TOKEN_CONTEXT;
 import static org.eclipse.edc.identityhub.spi.verification.SelfIssuedTokenConstants.TOKEN_CLAIM;
 
+/**
+ * Provides the in-memory default stores and the default {@link ScopeToCriterionTransformer},
+ * {@link SignatureSuiteRegistry} and {@link JwsSignerProvider}. Registers the validation rules for the self-issued
+ * tokens and the access tokens of DCP presentation requests, and caches the JSON-LD context documents that are bundled
+ * on the classpath.
+ */
 @Extension(NAME)
 public class DefaultServicesExtension implements ServiceExtension {
 

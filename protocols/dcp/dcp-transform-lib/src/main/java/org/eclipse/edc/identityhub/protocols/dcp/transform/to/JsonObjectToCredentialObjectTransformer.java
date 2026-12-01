@@ -39,6 +39,10 @@ import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialObje
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialObject.CREDENTIAL_OBJECT_OFFER_REASON_TERM;
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialObject.CREDENTIAL_OBJECT_PROFILE_TERM;
 
+/**
+ * Transforms an expanded JSON-LD {@code CredentialObject} into a {@link CredentialObject}. Apart from the {@code @id},
+ * properties are only read if present. The issuance policy is read from a {@code @json} literal.
+ */
 public class JsonObjectToCredentialObjectTransformer extends NamespacedJsonLdToModelTransformer<JsonObject, CredentialObject> {
 
     private final TypeManager typeManager;

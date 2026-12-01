@@ -46,6 +46,12 @@ import java.util.stream.Collectors;
 
 import static java.util.Optional.ofNullable;
 
+/**
+ * {@link DcpIssuerService} that looks up the requested credential definitions in the participant context, evaluates
+ * their attestations and rules for the Holder and, if they pass, saves an {@link IssuanceProcess} in state
+ * {@link IssuanceProcessStates#APPROVED}. A request whose {@code holderPid} the same Holder used before is answered
+ * with the existing process. The Holder's access token is kept in the {@link Vault} under the ID of the process.
+ */
 public class DcpIssuerServiceImpl implements DcpIssuerService {
 
     private final TransactionContext transactionContext;

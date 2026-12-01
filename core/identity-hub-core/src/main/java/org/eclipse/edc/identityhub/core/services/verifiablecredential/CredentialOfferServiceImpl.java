@@ -22,6 +22,10 @@ import org.eclipse.edc.spi.EdcException;
 import org.eclipse.edc.spi.result.ServiceResult;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 
+/**
+ * {@link CredentialOfferService} that saves credential offers in the {@link CredentialOfferStore} and then notifies the
+ * listeners of the {@link CredentialOfferObservable}.
+ */
 public class CredentialOfferServiceImpl implements CredentialOfferService {
 
     private final CredentialOfferStore credentialOfferStore;

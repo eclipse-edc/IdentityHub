@@ -31,6 +31,9 @@ import jakarta.json.JsonObject;
 
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.DcpConstants.DCP_SPECIFICATION_URL;
 
+/**
+ * DCP Credential Offer API: lets an Issuer notify a Holder of credentials that are available for issuance.
+ */
 @OpenAPIDefinition(
         info = @Info(description = "This implements the Credential Offer API as per DCP specification. It serves as notification facility for a holder.", title = "Credential Offer API",
                 version = "1"))

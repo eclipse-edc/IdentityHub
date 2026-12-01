@@ -89,6 +89,10 @@ public interface CredentialStatusService {
      */
     ServiceResult<String> getCredentialStatus(String participantContextId, String credentialId);
 
+    /**
+     * Finds the credential resources that match the query, across all participant contexts unless the query restricts
+     * them.
+     */
     ServiceResult<Collection<VerifiableCredentialResource>> queryCredentials(QuerySpec query);
 
     /**

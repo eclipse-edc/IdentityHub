@@ -28,8 +28,14 @@ import org.eclipse.edc.spi.telemetry.Telemetry;
 
 import java.time.Clock;
 
-import static org.eclipse.edc.identityhub.participantcontext.ParticipantContextExtension.NAME;
+import static org.eclipse.edc.identityhub.participantcontext.ParticipantContextCoordinatorExtension.NAME;
 
+/**
+ * Subscribes the {@link ParticipantContextEventCoordinator} to {@link ParticipantContextCreated} and
+ * {@link ParticipantContextDeleting} events. The coordinator creates the DID document and the key pairs of a
+ * participant context that is created, and deletes the DID document and revokes the key pairs of one that is about to be
+ * deleted.
+ */
 @Extension(NAME)
 public class ParticipantContextCoordinatorExtension implements ServiceExtension {
     public static final String NAME = "ParticipantContext Coordinator Extension";

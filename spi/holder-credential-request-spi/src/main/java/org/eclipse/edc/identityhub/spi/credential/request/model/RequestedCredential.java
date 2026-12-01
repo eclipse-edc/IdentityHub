@@ -14,5 +14,11 @@
 
 package org.eclipse.edc.identityhub.spi.credential.request.model;
 
+/**
+ * A credential that is requested from an issuer as part of a {@link HolderCredentialRequest}.
+ *
+ * @param id the ID of the {@code CredentialObject} with which the issuer describes the credential. It identifies the
+ *           credential in the request that is sent to the issuer.
+ */
 public record RequestedCredential(String id, String credentialType, String format) {
 }

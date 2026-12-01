@@ -19,9 +19,15 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 
 import static java.util.Objects.requireNonNull;
 
+/**
+ * DCP {@code CredentialMessage}, which an Issuer sends to the Storage API of a Holder in response to a credential
+ * request. It either delivers the issued credentials ({@link #STATUS_ISSUED}) or reports that the request was rejected
+ * ({@link #STATUS_REJECTED}). {@code holderPid} and {@code issuerPid} identify the request on either side.
+ */
 public class CredentialMessage {
     public static final String TYPE_TERM = "type";
     public static final String CREDENTIALS_TERM = "credentials";
@@ -111,9 +117,12 @@ public class CredentialMessage {
             requireNonNull(credentialMessage.holderPid, "holderPid");
             requireNonNull(credentialMessage.status, "status");
 
-            if (!ALLOWED_STATUS.contains(credentialMessage.status.toUpperCase())) {
+            // the status is accepted in any case, but kept in the form of the constants, so that it can be compared with them
+            var status = credentialMessage.status.toUpperCase(Locale.ROOT);
+            if (!ALLOWED_STATUS.contains(status)) {
                 throw new IllegalArgumentException("Invalid status value! Expected %s but got %s".formatted(ALLOWED_STATUS, credentialMessage.status));
             }
+            credentialMessage.status = status;
             return credentialMessage;
         }
     }

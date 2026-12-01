@@ -28,6 +28,10 @@ import org.eclipse.edc.spi.telemetry.Telemetry;
 
 import java.time.Clock;
 
+/**
+ * Publishes participant context changes as {@link ParticipantContextEvent}s on the {@link EventRouter}. The events
+ * carry the current trace context.
+ */
 public class ParticipantContextEventPublisher implements ParticipantContextListener {
     private final Clock clock;
     private final EventRouter eventRouter;

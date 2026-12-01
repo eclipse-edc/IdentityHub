@@ -49,6 +49,12 @@ import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialMess
 import static org.eclipse.edc.identityhub.verification.AuthenticationFailures.idTokenVerificationFailed;
 import static org.eclipse.edc.web.spi.exception.ServiceResultHandler.exceptionMapper;
 
+/**
+ * Receives {@link CredentialMessage}s on the Storage API. A message is only accepted from the Issuer that the
+ * credential request it refers to was sent to, authenticated with its Self-Issued ID token. Delivered credentials are
+ * stored through the {@link CredentialWriter}. A message with status {@link CredentialMessage#STATUS_REJECTED} fails
+ * the credential request instead.
+ */
 @Consumes(APPLICATION_JSON)
 @Produces(APPLICATION_JSON)
 @Path("/v1/participants/{participantContextId}/credentials")

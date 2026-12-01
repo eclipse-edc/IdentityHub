@@ -28,6 +28,9 @@ import org.eclipse.edc.web.spi.ApiErrorDetail;
 
 import java.util.Collection;
 
+/**
+ * Identity API of IdentityHub for listing the verifiable credentials of all participant contexts.
+ */
 @OpenAPIDefinition(info = @Info(description = "This is the Identity Identity API for VerifiableCredentials", title = "VerifiableCredentials Identity API", version = "1"))
 @Tag(name = "Verifiable Credentials")
 public interface GetAllCredentialsApi {

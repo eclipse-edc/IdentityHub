@@ -318,6 +318,32 @@ class StorageApiControllerTest extends RestControllerTestBase {
     }
 
     @Test
+    @DisplayName("CS-STOR-05: a credential message whose REJECTED status is in lower case is not taken for a delivery")
+    void storeCredential_statusRejectedInLowerCase_shouldRejectRequestAndNotStore() {
+        when(validatorRegistry.validate(any(), any())).thenReturn(ValidationResult.success());
+        var issuerPid = UUID.randomUUID().toString();
+        var holderPid = UUID.randomUUID().toString();
+        when(transformerRegistry.transform(isA(JsonObject.class), eq(CredentialMessage.class)))
+                .thenReturn(Result.success(CredentialMessage.Builder.newInstance()
+                        .issuerPid(issuerPid)
+                        .holderPid(holderPid)
+                        .status("rejected")
+                        .build()));
+        when(credentialWriter.reject(anyString(), anyString(), anyString(), any(), anyString())).thenReturn(ServiceResult.success());
+
+        baseRequest()
+                .header("Authorization", "Bearer " + generateJwt())
+                .body(credentialMessageJson())
+                .post()
+                .then()
+                .log().ifValidationFails()
+                .statusCode(200);
+
+        verify(credentialWriter, never()).write(anyString(), anyString(), anyString(), anyString(), anyCollection(), anyString());
+        verify(credentialWriter).reject(eq(holderPid), eq(issuerPid), anyString(), any(), anyString());
+    }
+
+    @Test
     @DisplayName("CS-STOR-05: a rejection the writer refuses is surfaced as an error, not acknowledged")
     void storeCredential_statusRejected_whenWriterFails_shouldReturn403() {
         when(validatorRegistry.validate(any(), any())).thenReturn(ValidationResult.success());

@@ -33,6 +33,10 @@ import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialMess
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialMessage.ISSUER_PID_TERM;
 import static org.eclipse.edc.jsonld.spi.JsonLdKeywords.TYPE;
 
+/**
+ * Transforms a {@link CredentialMessage} into an expanded JSON-LD {@code CredentialMessage} with {@code holderPid},
+ * {@code issuerPid} and the credentials as {@code @json} literal. Status and rejection reason are not written.
+ */
 public class JsonObjectFromCredentialMessageTransformer extends NamespacedJsonLdFromModelTransformer<CredentialMessage, JsonObject> {
 
     private final TypeManager typeManager;

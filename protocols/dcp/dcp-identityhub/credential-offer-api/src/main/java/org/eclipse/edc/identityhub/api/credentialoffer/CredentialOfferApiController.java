@@ -48,6 +48,12 @@ import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialOffe
 import static org.eclipse.edc.identityhub.verification.AuthenticationFailures.idTokenVerificationFailed;
 import static org.eclipse.edc.web.spi.exception.ServiceResultHandler.exceptionMapper;
 
+/**
+ * Receives {@link CredentialOfferMessage}s on the Credential Offer API. The sender is authenticated with its
+ * Self-Issued ID token and must be the Issuer named in the offer. Sparse credential objects are completed by the
+ * {@link CredentialObjectResolver}, then the offer is passed to the {@link CredentialOfferService} as
+ * {@link CredentialOffer} in state {@link CredentialOfferStatus#RECEIVED}.
+ */
 @Consumes(APPLICATION_JSON)
 @Produces(APPLICATION_JSON)
 @Path("/v1/participants/{participantContextId}/offers")

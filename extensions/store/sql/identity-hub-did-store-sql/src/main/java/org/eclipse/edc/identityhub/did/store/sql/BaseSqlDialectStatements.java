@@ -22,6 +22,10 @@ import org.eclipse.edc.sql.translation.SqlQueryStatement;
 import static java.lang.String.format;
 import static org.eclipse.edc.sql.statement.SqlExecuteStatement.equalTo;
 
+/**
+ * Builds the SQL templates of the {@link DidResourceStatements} from its table and column names. The insert uses
+ * {@code ON CONFLICT DO NOTHING}. Queries are translated with the {@link DidResourceMapping}.
+ */
 public class BaseSqlDialectStatements implements DidResourceStatements {
     @Override
     public String getInsertTemplate() {

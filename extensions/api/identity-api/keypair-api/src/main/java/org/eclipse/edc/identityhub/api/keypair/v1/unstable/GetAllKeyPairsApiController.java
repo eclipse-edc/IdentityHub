@@ -32,6 +32,9 @@ import java.util.Collection;
 import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
 import static org.eclipse.edc.identityhub.spi.authorization.AuthorizationResultHandler.exceptionMapper;
 
+/**
+ * Serves the {@link GetAllKeyPairsApi} under {@code /v1/keypairs}, which requires the {@code identity-api:admin} scope.
+ */
 @Consumes(APPLICATION_JSON)
 @Produces(APPLICATION_JSON)
 @Path(Versions.STABLE + "/keypairs")

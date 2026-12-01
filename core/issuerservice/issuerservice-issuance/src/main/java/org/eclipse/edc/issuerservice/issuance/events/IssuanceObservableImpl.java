@@ -18,5 +18,8 @@ import org.eclipse.edc.issuerservice.spi.issuance.events.IssuanceEventListener;
 import org.eclipse.edc.issuerservice.spi.issuance.events.IssuanceObservable;
 import org.eclipse.edc.spi.observe.ObservableImpl;
 
+/**
+ * Default {@link IssuanceObservable}.
+ */
 public class IssuanceObservableImpl extends ObservableImpl<IssuanceEventListener> implements IssuanceObservable {
 }

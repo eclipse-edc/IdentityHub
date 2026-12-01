@@ -60,6 +60,9 @@ public class DidResource extends AbstractParticipantResource {
         return document;
     }
 
+    /**
+     * Sets the state to the given one. The state timestamp is left unchanged.
+     */
     public void transitionState(DidState newState) {
         this.state = newState.code();
     }

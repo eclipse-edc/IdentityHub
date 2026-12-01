@@ -22,6 +22,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 
+/**
+ * Map-backed {@link CredentialRuleFactoryRegistry}.
+ */
 public class CredentialRuleFactoryRegistryImpl implements CredentialRuleFactoryRegistry {
     private final Map<String, CredentialRuleFactory> factories = new HashMap<>();
 

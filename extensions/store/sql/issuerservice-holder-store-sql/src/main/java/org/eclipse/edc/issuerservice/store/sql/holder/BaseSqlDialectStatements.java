@@ -22,6 +22,10 @@ import org.eclipse.edc.sql.translation.SqlQueryStatement;
 import static java.lang.String.format;
 import static org.eclipse.edc.sql.statement.SqlExecuteStatement.equalTo;
 
+/**
+ * Builds the SQL templates of the {@link HolderStoreStatements} from its table and column names. The insert uses
+ * {@code ON CONFLICT DO NOTHING}. Queries are translated with the {@link HolderMapping}.
+ */
 public class BaseSqlDialectStatements implements HolderStoreStatements {
     @Override
     public String getInsertTemplate() {

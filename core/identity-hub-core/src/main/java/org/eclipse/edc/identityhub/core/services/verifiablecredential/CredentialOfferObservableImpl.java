@@ -18,5 +18,8 @@ import org.eclipse.edc.identityhub.spi.verifiablecredentials.events.CredentialOf
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.events.CredentialOfferObservable;
 import org.eclipse.edc.spi.observe.ObservableImpl;
 
+/**
+ * Default {@link CredentialOfferObservable}.
+ */
 public class CredentialOfferObservableImpl extends ObservableImpl<CredentialOfferListener> implements CredentialOfferObservable {
 }

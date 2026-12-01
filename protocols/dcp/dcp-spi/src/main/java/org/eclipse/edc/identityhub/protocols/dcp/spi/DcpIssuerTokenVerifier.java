@@ -27,8 +27,17 @@ import org.eclipse.edc.spi.result.Result;
 @ExtensionPoint
 public interface DcpIssuerTokenVerifier {
 
+    /**
+     * Verifies the Self-Issued ID token that an Issuer sent to the Holder of the given participant context.
+     *
+     * @param participantContext the participant context of the addressed Holder
+     * @return the claims of the verified token
+     */
     Result<ClaimToken> verify(IdentityHubParticipantContext participantContext, TokenRepresentation tokenRepresentation);
 
+    /**
+     * Wraps the serialized token in a {@link TokenRepresentation} and verifies it.
+     */
     default Result<ClaimToken> verify(IdentityHubParticipantContext participantContext, String token) {
         return verify(participantContext, TokenRepresentation.Builder.newInstance().token(token).build());
     }

@@ -31,6 +31,10 @@ import org.eclipse.edc.web.spi.ApiErrorDetail;
 
 import java.util.Collection;
 
+/**
+ * Identity API of IdentityHub for reading, adding, activating, rotating and revoking the key pairs of a participant
+ * context.
+ */
 @OpenAPIDefinition(info = @Info(description = "This is the Identity API for manipulating KeyPairResources", title = "KeyPairResources Identity API", version = "1"))
 @Tag(name = "Key Pairs")
 public interface KeyPairResourceApi {

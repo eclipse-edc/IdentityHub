@@ -30,6 +30,10 @@ import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialRequ
  */
 public class CredentialRequestMessageValidator {
 
+    /**
+     * Creates a validator that requires the type {@code CredentialRequestMessage}, a {@code credentials} object and a
+     * {@code holderPid} with an {@code @id}, all in the given namespace.
+     */
     public static Validator<JsonObject> instance(JsonLdNamespace namespace) {
         return JsonObjectValidator.newValidator()
                 .verify(path -> new TypeIs(path, namespace.toIri(CREDENTIAL_REQUEST_MESSAGE_TERM)))

@@ -63,6 +63,11 @@ import static org.eclipse.edc.identityhub.store.QueryPages.forEachPage;
 import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.queryByParticipantContextId;
 import static org.eclipse.edc.spi.result.ServiceResult.badRequest;
 
+/**
+ * Serves the {@link VerifiableCredentialsApi} under {@code /v1/participants/{participantContextId}/credentials}. The
+ * endpoints require the {@code identity-api:credentials:read} or {@code identity-api:credentials:write} scope, and
+ * access to the credentials of that participant context is authorized by the {@link AuthorizationService}.
+ */
 @Consumes(APPLICATION_JSON)
 @Produces(APPLICATION_JSON)
 @Path(Versions.STABLE + "/participants/{participantContextId}/credentials")

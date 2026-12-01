@@ -57,6 +57,10 @@ public interface AttestationDefinitionStoreStatements extends SqlStatements {
     }
 
 
+    /**
+     * Inserts an attestation definition. A row that conflicts with an existing one is not inserted: the statement then
+     * affects no row instead of failing.
+     */
     String getInsertTemplate();
 
     String getUpdateTemplate();

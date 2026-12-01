@@ -32,6 +32,10 @@ import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialRequ
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialRequestMessage.CREDENTIAL_REQUEST_MESSAGE_TERM;
 import static org.eclipse.edc.jsonld.spi.JsonLdKeywords.TYPE;
 
+/**
+ * Transforms a {@link CredentialRequestMessage} into an expanded JSON-LD {@code CredentialRequestMessage} with
+ * {@code holderPid} and the requested credentials as {@code @json} literal.
+ */
 public class JsonObjectFromCredentialRequestMessageTransformer extends NamespacedJsonLdFromModelTransformer<CredentialRequestMessage, JsonObject> {
 
     private final JsonBuilderFactory factory;

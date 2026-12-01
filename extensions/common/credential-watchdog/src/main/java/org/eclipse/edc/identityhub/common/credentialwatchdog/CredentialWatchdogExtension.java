@@ -36,11 +36,18 @@ import java.util.concurrent.TimeUnit;
 import static java.util.Optional.ofNullable;
 import static org.eclipse.edc.identityhub.common.credentialwatchdog.CredentialWatchdogExtension.NAME;
 
+/**
+ * Schedules the {@link CredentialWatchdog} on a single thread, with {@code edc.iam.credential.status.check.period}
+ * seconds between two runs and an initial delay that is random unless configured. A period of 0 disables the watchdog.
+ */
 @Extension(value = NAME)
 public class CredentialWatchdogExtension implements ServiceExtension {
     public static final String NAME = "VerifiableCredential Watchdog Extension";
 
     public static final int DEFAULT_WATCHDOG_PERIOD = 60;
+    /**
+     * Exclusive upper bound, in seconds, of the random initial delay that is used if none is configured.
+     */
     public static final int DEFAULT_WATCHDOG_INITIAL_DELAY = 5;
     public static final int DEFAULT_GRACE_PERIOD_SECONDS = 7 * 24 * 3600; // 1 week
     public static final String CREDENTIAL_WATCHDOG = "CredentialWatchdog";

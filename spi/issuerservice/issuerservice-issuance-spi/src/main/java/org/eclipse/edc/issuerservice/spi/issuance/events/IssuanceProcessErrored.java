@@ -17,6 +17,9 @@ package org.eclipse.edc.issuerservice.spi.issuance.events;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import tools.jackson.databind.annotation.JsonPOJOBuilder;
 
+/**
+ * Published when an issuance process has failed for good, i.e. its credentials could not be generated or delivered.
+ */
 public class IssuanceProcessErrored extends IssuanceEvent {
     private String errorMessage;
 

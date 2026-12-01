@@ -14,6 +14,9 @@
 
 package org.eclipse.edc.identityhub.api;
 
+/**
+ * Version prefixes of the Identity API resource paths.
+ */
 public interface Versions {
     String STABLE = "/v1";
     // Once /v1 has become stable, there will be a String STABLE = "/v1"

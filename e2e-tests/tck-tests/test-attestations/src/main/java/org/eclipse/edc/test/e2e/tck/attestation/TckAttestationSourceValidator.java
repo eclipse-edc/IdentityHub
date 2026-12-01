@@ -18,6 +18,9 @@ import org.eclipse.edc.issuerservice.spi.issuance.model.AttestationDefinition;
 import org.eclipse.edc.validator.spi.ValidationResult;
 import org.eclipse.edc.validator.spi.Validator;
 
+/**
+ * Validator for the DCP TCK that accepts every {@link AttestationDefinition}.
+ */
 public class TckAttestationSourceValidator implements Validator<AttestationDefinition> {
     @Override
     public ValidationResult validate(AttestationDefinition attestationDefinition) {

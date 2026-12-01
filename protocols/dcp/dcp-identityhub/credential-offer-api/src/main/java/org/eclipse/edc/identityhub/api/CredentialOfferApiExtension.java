@@ -50,6 +50,12 @@ import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialOffe
 import static org.eclipse.edc.identityhub.spi.webcontext.IdentityHubApiContext.CREDENTIALS;
 import static org.eclipse.edc.spi.constants.CoreConstants.JSON_LD;
 
+/**
+ * Registers the {@link CredentialOfferApiController} in the {@code credentials} web context, the
+ * {@link CredentialOfferMessageValidator} and the transformers that read a {@code CredentialOfferMessage}, its
+ * credential objects and the Issuer's metadata. If {@link IssuerEndpoints#RESTRICT_SETTING} is enabled, the Issuer's
+ * metadata is fetched with an HTTP client restricted by {@link IssuerEndpoints}.
+ */
 @Extension(value = NAME)
 public class CredentialOfferApiExtension implements ServiceExtension {
 

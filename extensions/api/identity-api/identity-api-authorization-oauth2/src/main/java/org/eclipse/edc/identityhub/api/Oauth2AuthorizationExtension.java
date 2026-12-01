@@ -28,6 +28,11 @@ import org.eclipse.edc.web.spi.WebService;
 
 import static org.eclipse.edc.identityhub.api.Oauth2AuthorizationExtension.NAME;
 
+/**
+ * Registers the {@link ScopeBasedAccessFeature} on the Identity API and provides an {@link AuthorizationService} that
+ * restricts a principal to the resources of its own participant context, unless its scopes satisfy
+ * {@link IdentityApiScopes#ADMIN}.
+ */
 @Extension(NAME)
 public class Oauth2AuthorizationExtension implements ServiceExtension {
 

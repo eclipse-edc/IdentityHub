@@ -38,6 +38,11 @@ import java.util.Map;
 import static org.eclipse.edc.iam.decentralizedclaims.spi.DcpConstants.DSPACE_DCP_NAMESPACE_V_1_0;
 import static org.eclipse.edc.issuerservice.api.admin.credentials.IssuerCredentialsAdminApiExtension.NAME;
 
+/**
+ * Registers the {@link IssuerCredentialsAdminApiController} on the Issuer Admin API, the
+ * {@link VerifiableCredentialResource} lookup function on the {@link AuthorizationService} and the
+ * {@link JsonObjectFromCredentialOfferMessageTransformer} for the credential offers that are sent to holders.
+ */
 @Extension(value = NAME)
 public class IssuerCredentialsAdminApiExtension implements ServiceExtension {
 

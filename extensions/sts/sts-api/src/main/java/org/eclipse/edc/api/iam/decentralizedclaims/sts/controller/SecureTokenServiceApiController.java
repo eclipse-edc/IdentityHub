@@ -30,6 +30,11 @@ import org.eclipse.edc.iam.decentralizedclaims.sts.spi.service.StsClientTokenGen
 import org.eclipse.edc.spi.iam.TokenRepresentation;
 import org.eclipse.edc.validator.spi.Validator;
 
+/**
+ * {@link SecureTokenServiceApi} that validates the request, authenticates the client with the {@link StsAccountService}
+ * and creates the token with the {@link StsClientTokenGeneratorService}. Failures are thrown as
+ * {@link StsTokenException}.
+ */
 @Path("/")
 public class SecureTokenServiceApiController implements SecureTokenServiceApi {
 

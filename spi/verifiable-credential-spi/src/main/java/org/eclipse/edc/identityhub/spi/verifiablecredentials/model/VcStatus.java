@@ -37,6 +37,9 @@ public enum VcStatus {
         this.code = code;
     }
 
+    /**
+     * Returns the status with the given code, or {@code null} if there is none.
+     */
     public static VcStatus from(int code) {
         return Arrays.stream(values()).filter(tps -> tps.code == code).findFirst().orElse(null);
     }

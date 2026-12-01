@@ -40,6 +40,11 @@ import static org.eclipse.edc.identityhub.api.CredentialsApiConfigurationExtensi
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.DcpConstants.DCP_SCOPE_V_1_0;
 import static org.eclipse.edc.identityhub.spi.webcontext.IdentityHubApiContext.CREDENTIALS;
 
+/**
+ * Configures the {@code credentials} web context: registers its port mapping and a {@link RequestBodySizeLimitFilter},
+ * registers the DCP v1.0 JSON-LD context for the {@code dcp-api:v1.0} scope and adds the version records from
+ * {@code credentials-api-version.json} to the {@link ApiVersionService}.
+ */
 @Extension(value = NAME)
 public class CredentialsApiConfigurationExtension implements ServiceExtension {
 

@@ -20,6 +20,9 @@ import org.eclipse.edc.identityhub.store.InMemoryEntityStore;
 import org.eclipse.edc.spi.query.QueryResolver;
 import org.eclipse.edc.store.ReflectionBasedQueryResolver;
 
+/**
+ * In-memory {@link KeyPairResourceStore}, keyed by the ID of the key pair resource.
+ */
 public class InMemoryKeyPairResourceStore extends InMemoryEntityStore<KeyPairResource> implements KeyPairResourceStore {
     @Override
     protected String getId(KeyPairResource newObject) {

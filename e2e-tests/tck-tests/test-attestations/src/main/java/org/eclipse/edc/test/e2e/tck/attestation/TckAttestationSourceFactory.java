@@ -18,6 +18,10 @@ import org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationSource;
 import org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationSourceFactory;
 import org.eclipse.edc.issuerservice.spi.issuance.model.AttestationDefinition;
 
+/**
+ * {@link AttestationSourceFactory} for the DCP TCK that creates a {@link TckAttestationSource} for every attestation
+ * definition.
+ */
 public class TckAttestationSourceFactory implements AttestationSourceFactory {
     @Override
     public AttestationSource createSource(AttestationDefinition definition) {

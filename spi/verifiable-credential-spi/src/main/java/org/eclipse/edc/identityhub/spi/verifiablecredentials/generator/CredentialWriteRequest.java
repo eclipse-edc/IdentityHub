@@ -16,6 +16,12 @@ package org.eclipse.edc.identityhub.spi.verifiablecredentials.generator;
 
 import org.jetbrains.annotations.NotNull;
 
+/**
+ * A credential delivered by an issuer, to be stored by the {@link CredentialWriter}.
+ *
+ * @param credentialFormat a DCP profile or the name of a {@code CredentialFormat}, as resolved by
+ *                         {@code CredentialProfile#formatForProfile}
+ */
 public record CredentialWriteRequest(@NotNull String rawCredential,
                                      @NotNull String credentialFormat) {
 }

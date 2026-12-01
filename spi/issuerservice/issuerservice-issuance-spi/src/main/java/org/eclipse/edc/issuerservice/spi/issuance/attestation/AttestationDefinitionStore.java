@@ -57,10 +57,16 @@ public interface AttestationDefinitionStore {
     StoreResult<Collection<AttestationDefinition>> query(QuerySpec querySpec);
 
 
+    /**
+     * Failure detail that implementations report when an attestation definition with the given ID already exists.
+     */
     default String alreadyExistsErrorMessage(String id) {
         return "An Attestation definition with ID '%s' already exists.".formatted(id);
     }
 
+    /**
+     * Failure detail that implementations report when no attestation definition with the given ID exists.
+     */
     default String notFoundErrorMessage(String id) {
         return "An Attestation definition with ID '%s' does not exist.".formatted(id);
     }

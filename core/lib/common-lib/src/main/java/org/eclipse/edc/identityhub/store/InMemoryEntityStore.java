@@ -44,6 +44,11 @@ public abstract class InMemoryEntityStore<T> {
     }
 
 
+    /**
+     * Finds the entity with the given ID.
+     *
+     * @return the entity, or not-found if no entity has that ID
+     */
     public StoreResult<T> findById(String id) {
         lock.readLock().lock();
         try {
@@ -62,8 +67,8 @@ public abstract class InMemoryEntityStore<T> {
      */
     public StoreResult<Void> create(T newObject) {
         lock.writeLock().lock();
-        var id = getId(newObject);
         try {
+            var id = getId(newObject);
             if (store.containsKey(id)) {
                 return alreadyExists("An entity with ID %s already exists".formatted(id));
             }

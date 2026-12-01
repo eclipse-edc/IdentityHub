@@ -39,6 +39,11 @@ import java.util.function.Supplier;
 
 import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
 
+/**
+ * Serves published status list credentials from the {@link CredentialStore}. A credential is looked up by its public URL,
+ * which is the configured base URL plus the last path segment of the request. It is returned as
+ * {@code application/vc+jwt}, or as JSON if the {@code Accept} header is {@code application/json}.
+ */
 @Path("{any:.*}")
 public class StatusListCredentialController {
     private static final List<String> SUPPORTED_TYPES = List.of(APPLICATION_JSON, "application/vc+jwt", MediaType.WILDCARD);

@@ -32,6 +32,10 @@ import java.time.Clock;
 
 import static org.eclipse.edc.identityhub.keypairs.KeyPairServiceExtension.NAME;
 
+/**
+ * Provides the default {@link KeyPairService} and the {@link KeyPairObservable}. Key pair changes are published as events
+ * on the {@link EventRouter}.
+ */
 @Extension(NAME)
 public class KeyPairServiceExtension implements ServiceExtension {
     public static final String NAME = "KeyPair Service Extension";

@@ -20,6 +20,9 @@ import org.eclipse.edc.spi.result.Result;
 
 import java.util.Map;
 
+/**
+ * {@link AttestationSource} for the DCP TCK that returns fixed attestation data.
+ */
 public class TckAttestationSource implements AttestationSource {
     @Override
     public Result<Map<String, Object>> execute(AttestationContext attestationContext) {

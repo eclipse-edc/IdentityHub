@@ -14,5 +14,9 @@
 
 package org.eclipse.edc.identityhub.spi.participantcontext;
 
+/**
+ * Client ID and client secret of an STS account, as returned by {@link StsAccountProvisioner#create} when the account
+ * is provisioned.
+ */
 public record AccountCredentials(String clientId, String clientSecret) {
 }

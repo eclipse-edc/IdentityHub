@@ -25,6 +25,11 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 
 import static org.eclipse.edc.identityhub.protocols.dcp.DcpCoreExtension.NAME;
 
+/**
+ * Provides the {@link DcpProfileRegistry} and registers the DCP profiles {@link #VC_20_BSSL_JWT}
+ * ({@link CredentialFormat#VC2_0_JOSE} with {@link BitstringStatusListStatus}) and {@link #VC_11_SL_2021_JWT}
+ * ({@link CredentialFormat#VC1_0_JWT} with {@link StatusList2021Status}).
+ */
 @Extension(NAME)
 public class DcpCoreExtension implements ServiceExtension {
 

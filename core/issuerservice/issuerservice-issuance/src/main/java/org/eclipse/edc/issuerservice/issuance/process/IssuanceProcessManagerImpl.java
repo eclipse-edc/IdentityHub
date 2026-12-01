@@ -61,6 +61,12 @@ import static org.eclipse.edc.spi.persistence.StateEntityStore.isNotPending;
 import static org.eclipse.edc.statemachine.retry.processor.Process.futureResult;
 import static org.eclipse.edc.statemachine.retry.processor.Process.result;
 
+/**
+ * {@link IssuanceProcessManager} whose state machine processes {@link IssuanceProcess}es in three states. For an
+ * {@link IssuanceProcessStates#APPROVED} process, the credentials are generated, given a status list entry and
+ * recorded. For a {@link IssuanceProcessStates#DELIVERING} one, the recorded credentials are signed and delivered to
+ * the Holder. For a {@link IssuanceProcessStates#REJECTING} one, the Holder is told that the issuance has failed.
+ */
 public class IssuanceProcessManagerImpl extends AbstractStateEntityManager<IssuanceProcess, IssuanceProcessStore> implements IssuanceProcessManager {
 
     /**

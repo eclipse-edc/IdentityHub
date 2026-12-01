@@ -16,5 +16,8 @@ package org.eclipse.edc.issuerservice.spi.issuance.events;
 
 import org.eclipse.edc.spi.observe.Observable;
 
+/**
+ * Notifies registered {@link IssuanceEventListener}s about the progress of credential requests and issuance processes.
+ */
 public interface IssuanceObservable extends Observable<IssuanceEventListener> {
 }

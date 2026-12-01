@@ -38,6 +38,13 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Provides the {@link DcpIssuerTokenVerifier}, with which the Holder-side DCP APIs authenticate Issuers. A token is
+ * verified with the key its {@code kid} header names, which must be a key of the DID in {@code iss}. {@code iss} must
+ * equal {@code sub}, the token must be valid at the current time and its audience must be the DID of the participant
+ * context. If {@code edc.iam.accesstoken.jti.validation} is enabled, a token must carry a {@code jti} and is accepted
+ * only once.
+ */
 @Extension("DCP Holder Core Extension")
 public class DcpHolderCoreExtension implements ServiceExtension {
 

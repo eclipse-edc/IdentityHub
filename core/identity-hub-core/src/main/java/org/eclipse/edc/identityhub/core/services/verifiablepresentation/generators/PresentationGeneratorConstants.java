@@ -19,6 +19,10 @@ package org.eclipse.edc.identityhub.core.services.verifiablepresentation.generat
  */
 public interface PresentationGeneratorConstants {
 
+    /**
+     * Key of the additional data entry that holds the DID controlling the signing key. Key IDs that do not start with
+     * that DID are prefixed with it, separated by {@code #}.
+     */
     String CONTROLLER_ADDITIONAL_DATA = "controller";
 
     String VP_TYPE_PROPERTY = "type";

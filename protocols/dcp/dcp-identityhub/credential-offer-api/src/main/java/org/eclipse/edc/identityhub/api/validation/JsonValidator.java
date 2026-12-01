@@ -22,6 +22,9 @@ import org.eclipse.edc.validator.spi.Validator;
 
 import static java.util.Optional.ofNullable;
 
+/**
+ * Base class for validators of expanded JSON-LD objects.
+ */
 public abstract class JsonValidator implements Validator<JsonObject> {
     /**
      * Checks if the given JsonValue object is the Null-Object. Due to JSON-LD expansion, a {@code "key": null}

@@ -17,5 +17,8 @@ package org.eclipse.edc.identityhub.spi.model;
 
 import org.eclipse.edc.iam.verifiablecredentials.spi.VcConstants;
 
+/**
+ * Constants of IdentityHub. Declares none of its own, it only exposes those of {@link VcConstants}.
+ */
 public interface IdentityHubConstants extends VcConstants {
 }

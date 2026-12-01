@@ -14,6 +14,9 @@
 
 package org.eclipse.edc.issuerservice.issuance.generator;
 
+/**
+ * Claim names, property names and literals that the credential generators use for signed credentials.
+ */
 public interface Constants {
     String VERIFIABLE_CREDENTIAL_CLAIM = "vc";
     String CREDENTIAL_SUBJECT = "credentialSubject";

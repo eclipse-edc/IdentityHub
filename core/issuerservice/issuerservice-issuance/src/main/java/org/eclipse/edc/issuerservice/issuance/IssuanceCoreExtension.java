@@ -42,6 +42,10 @@ import java.time.Clock;
 
 import static org.eclipse.edc.issuerservice.issuance.IssuanceCoreExtension.NAME;
 
+/**
+ * Provides the {@link IssuanceProcessService} and the {@link IssuanceProcessManager}, and starts and stops the latter's
+ * state machine with the runtime. The state machine is configured under {@code edc.issuer.issuance}.
+ */
 @Extension(NAME)
 public class IssuanceCoreExtension implements ServiceExtension {
 

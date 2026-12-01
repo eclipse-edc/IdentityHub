@@ -29,6 +29,11 @@ import java.util.Objects;
 import static org.eclipse.edc.spi.result.ServiceResult.from;
 import static org.eclipse.edc.spi.result.ServiceResult.success;
 
+/**
+ * {@link HolderService} that keeps holders in the {@link HolderStore} and runs every operation in a transaction.
+ * Creating or updating a holder fails with a conflict if another holder of the same participant context has the same
+ * DID.
+ */
 public class HolderServiceImpl implements HolderService {
     private final TransactionContext transactionContext;
     private final HolderStore holderStore;

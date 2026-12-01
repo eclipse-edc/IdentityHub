@@ -17,6 +17,9 @@ package org.eclipse.edc.identityhub.store.sql.keypair.schema.postgres;
 import org.eclipse.edc.identityhub.store.sql.keypair.BaseSqlDialectStatements;
 import org.eclipse.edc.sql.translation.TranslationMapping;
 
+/**
+ * Maps the queryable fields of a {@code KeyPairResource} to their SQL column names, for translating queries.
+ */
 public class KeyPairResourceMapping extends TranslationMapping {
     public KeyPairResourceMapping(BaseSqlDialectStatements stmt) {
         add("id", stmt.getIdColumn());

@@ -22,6 +22,10 @@ import org.eclipse.edc.validator.spi.Validator;
 import static org.eclipse.edc.validator.spi.ValidationResult.failure;
 import static org.eclipse.edc.validator.spi.Violation.violation;
 
+/**
+ * Validates a {@link VerifiableCredentialManifest}: the participant context ID, the credential container and its
+ * credential must be present, and the container must pass the credential format validator.
+ */
 public class VerifiableCredentialManifestValidator implements Validator<VerifiableCredentialManifest> {
     private final Validator<VerifiableCredentialContainer> credentialFormatValidator;
 

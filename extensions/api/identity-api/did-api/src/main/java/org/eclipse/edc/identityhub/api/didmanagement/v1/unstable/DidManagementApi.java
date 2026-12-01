@@ -33,6 +33,10 @@ import org.eclipse.edc.web.spi.ApiErrorDetail;
 
 import java.util.Collection;
 
+/**
+ * Identity API of IdentityHub for publishing and querying the DID documents of a participant context and for managing
+ * their service endpoints.
+ */
 @OpenAPIDefinition(
         info = @Info(description = "This is the Identity API for manipulating DID documents", title = "DID Identity API", version = "1"))
 @Tag(name = "DID")

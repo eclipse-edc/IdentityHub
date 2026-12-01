@@ -23,6 +23,11 @@ import java.util.Map;
 
 import static org.eclipse.edc.issuerservice.issuance.common.JsonNavigator.navigateProperty;
 
+/**
+ * {@link IssuanceClaimsMapper} that copies the value at the dot-separated input path of a {@link MappingDefinition} to
+ * its dot-separated output path, creating nested maps as needed. A missing input value is a failure if the mapping is
+ * required, otherwise nothing is mapped.
+ */
 public class IssuanceClaimsMapperImpl implements IssuanceClaimsMapper {
 
     @Override

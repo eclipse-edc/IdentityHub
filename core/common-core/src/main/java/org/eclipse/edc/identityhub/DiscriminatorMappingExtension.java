@@ -28,6 +28,10 @@ import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import static org.eclipse.edc.identityhub.DiscriminatorMappingExtension.NAME;
 
 
+/**
+ * Provides the default {@link DiscriminatorMappingRegistry}, seeded with the alias-to-discriminator mappings configured
+ * under {@link #CONFIG_PREFIX}. The mappings of a participant context are removed on {@link ParticipantContextDeleted}.
+ */
 @Extension(NAME)
 public class DiscriminatorMappingExtension implements ServiceExtension {
 

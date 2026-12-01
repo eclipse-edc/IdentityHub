@@ -34,6 +34,11 @@ import java.util.Set;
 import static java.util.stream.Collectors.toSet;
 import static org.eclipse.edc.identityhub.credential.offer.handler.CredentialOfferHandlerExtension.NAME;
 
+/**
+ * Registers the {@link CredentialOfferHandler} as synchronous subscriber for {@link CredentialOfferReceived} events. Its
+ * trusted issuers are read from {@code edc.iam.credential.offer.trusted.issuers}; if none are set, every issuer is
+ * trusted.
+ */
 @Extension(value = NAME)
 public class CredentialOfferHandlerExtension implements ServiceExtension {
     public static final String NAME = "CredentialOfferHandlerExtension";

@@ -27,6 +27,13 @@ import org.eclipse.edc.web.spi.WebService;
 
 import static org.eclipse.edc.identityhub.api.IssuerAdminApiAuthenticationExtension.NAME;
 
+/**
+ * Registers the API key authentication of the Issuer Admin API: a {@link ServicePrincipalAuthenticationFilter} that
+ * reads the participant context ID from the key in the {@code x-api-key} header and compares the key with the API token
+ * that the {@link Vault} holds for that participant context, and the {@link ScopeBasedAccessFeature} that enforces the
+ * scope each endpoint requires. The principal gets the scopes of its participant context; deactivated participant
+ * contexts cannot authenticate.
+ */
 @Extension(NAME)
 public class IssuerAdminApiAuthenticationExtension implements ServiceExtension {
 

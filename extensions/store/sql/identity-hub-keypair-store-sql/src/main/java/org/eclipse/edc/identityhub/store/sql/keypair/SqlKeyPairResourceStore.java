@@ -40,6 +40,11 @@ import static org.eclipse.edc.spi.result.StoreResult.alreadyExists;
 import static org.eclipse.edc.spi.result.StoreResult.notFound;
 import static org.eclipse.edc.spi.result.StoreResult.success;
 
+/**
+ * SQL-backed {@link KeyPairResourceStore}. Table and column names are taken from the
+ * {@link KeyPairResourceStoreStatements}, the usages of a key pair are stored as JSON in one column. Creating a key pair
+ * that conflicts with an existing row yields an already-exists result.
+ */
 public class SqlKeyPairResourceStore extends AbstractSqlStore implements KeyPairResourceStore {
 
     private static final TypeReference<Set<KeyPairUsage>> LIST_TYPE = new TypeReference<>() {

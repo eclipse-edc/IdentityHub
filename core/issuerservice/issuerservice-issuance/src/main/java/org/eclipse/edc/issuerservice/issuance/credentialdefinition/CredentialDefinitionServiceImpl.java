@@ -33,6 +33,12 @@ import java.util.stream.Collectors;
 
 import static org.eclipse.edc.spi.result.ServiceResult.from;
 
+/**
+ * {@link CredentialDefinitionService} that keeps credential definitions in the {@link CredentialDefinitionStore} and
+ * runs every operation in a transaction. A definition is only created or updated if its mappings do not write to
+ * properties that the issuer sets itself, its attestation definitions exist in the same participant context, and its
+ * rules pass the {@link CredentialRuleDefinitionValidatorRegistry}.
+ */
 public class CredentialDefinitionServiceImpl implements CredentialDefinitionService {
     /**
      * Properties of the credential that the issuer sets itself, which mappings may not write to.

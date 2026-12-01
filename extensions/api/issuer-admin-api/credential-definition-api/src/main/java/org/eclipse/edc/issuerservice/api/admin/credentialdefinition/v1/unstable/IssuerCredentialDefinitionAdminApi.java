@@ -32,6 +32,9 @@ import org.eclipse.edc.web.spi.ApiErrorDetail;
 
 import java.util.Collection;
 
+/**
+ * Admin API of the IssuerService for managing the credential definitions of a participant context.
+ */
 @OpenAPIDefinition(info = @Info(description = "This API is used to manipulate credential definitions in an Issuer Service", title = "Issuer Service Credential Definitions Admin API", version = "1"))
 @Tag(name = "Issuer Service Credential Definition Admin API")
 public interface IssuerCredentialDefinitionAdminApi {

@@ -33,6 +33,11 @@ import static java.util.Optional.ofNullable;
 import static org.eclipse.edc.identityhub.core.services.verifiablepresentation.generators.PresentationGeneratorConstants.CONTROLLER_ADDITIONAL_DATA;
 import static org.eclipse.edc.identityhub.spi.participantcontext.model.KeyPairUsage.PRESENTATION_SIGNING;
 
+/**
+ * {@link PresentationCreatorRegistry} that keeps one {@link PresentationGenerator} per {@link CredentialFormat}.
+ * Presentations are signed with the active {@code PRESENTATION_SIGNING} key pair of the participant context. The DID of
+ * the participant context is passed to the generator as issuer and as {@code controller} additional data.
+ */
 public class PresentationCreatorRegistryImpl implements PresentationCreatorRegistry {
 
     private final Map<CredentialFormat, PresentationGenerator<?>> creators = new HashMap<>();

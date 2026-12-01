@@ -36,6 +36,12 @@ import static org.eclipse.edc.issuerservice.store.sql.issuanceprocess.SqlIssuanc
 import static org.eclipse.edc.sql.SqlPersistenceFeature.FEATURE_KEY;
 import static org.eclipse.edc.sql.SqlPersistenceFeature.POSTGRES;
 
+/**
+ * Provides the SQL-backed {@link IssuanceProcessStore} and registers its schema with the {@link SqlSchemaBootstrapper}.
+ * Falls back to the {@link PostgresDialectStatements} if no {@link IssuanceProcessStoreStatements} are provided. The
+ * store leases processes in the name of the runtime ID, for the duration set by
+ * {@code edc.issuer.issuance.state-machine.lease-duration-millis}. Bound to {@code edc.feature.persistence=postgres}.
+ */
 @Extension(value = NAME, featureKey = FEATURE_KEY, featureValue = POSTGRES)
 public class SqlIssuanceProcessStoreExtension implements ServiceExtension {
     public static final String NAME = "Issuance Process SQL Store Extension";

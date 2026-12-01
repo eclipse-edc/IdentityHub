@@ -43,6 +43,10 @@ import java.time.Clock;
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.DcpConstants.DCP_SCOPE_V_1_0;
 import static org.eclipse.edc.issuerservice.credentials.CredentialServiceExtension.NAME;
 
+/**
+ * Provides the {@link CredentialStatusService} and the {@link IssuerCredentialOfferService}, and registers a
+ * {@link BitstringStatusListFactory} for the entry type of every {@link StatusListType}.
+ */
 @Extension(value = NAME)
 public class CredentialServiceExtension implements ServiceExtension {
 

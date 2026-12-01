@@ -20,6 +20,9 @@ import tools.jackson.databind.annotation.JsonPOJOBuilder;
 
 import java.util.Objects;
 
+/**
+ * DCP {@code CredentialStatus} message, with which an Issuer reports the status of a credential request to the Holder.
+ */
 @JsonDeserialize(builder = CredentialRequestStatus.Builder.class)
 public class CredentialRequestStatus {
 

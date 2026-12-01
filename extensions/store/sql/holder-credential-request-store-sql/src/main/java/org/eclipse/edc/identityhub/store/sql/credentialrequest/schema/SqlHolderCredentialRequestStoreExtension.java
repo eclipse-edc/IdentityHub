@@ -35,6 +35,13 @@ import java.time.Clock;
 import static org.eclipse.edc.sql.SqlPersistenceFeature.FEATURE_KEY;
 import static org.eclipse.edc.sql.SqlPersistenceFeature.POSTGRES;
 
+/**
+ * Provides the SQL-backed {@link HolderCredentialRequestStore} and registers its schema with the
+ * {@link SqlSchemaBootstrapper}. Falls back to the {@link PostgresDialectStatements} if no
+ * {@link HolderCredentialRequestStoreStatements} are provided. The store leases requests in the name of the runtime ID,
+ * for the duration set by {@code edc.iam.credential.request.state-machine.lease-duration-millis}. Bound to
+ * {@code edc.feature.persistence=postgres}.
+ */
 @Extension(value = SqlHolderCredentialRequestStoreExtension.NAME, featureKey = FEATURE_KEY, featureValue = POSTGRES)
 public class SqlHolderCredentialRequestStoreExtension implements ServiceExtension {
     public static final String NAME = "Holder Credential Request SQL Store Extension";

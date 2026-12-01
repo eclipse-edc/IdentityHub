@@ -22,6 +22,10 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.validator.spi.ValidationResult;
 
+/**
+ * Registers the {@link HolderAttestationFactory} for attestations of type {@code holder}, together with a validator that
+ * accepts every definition of that type.
+ */
 @Extension(HolderAttestationExtension.NAME)
 public class HolderAttestationExtension implements ServiceExtension {
 

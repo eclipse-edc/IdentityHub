@@ -20,6 +20,9 @@ import org.eclipse.edc.issuerservice.spi.holder.model.Holder;
 
 import java.util.Map;
 
+/**
+ * DTO for a {@link Holder}, used as request body for creating and updating holders.
+ */
 public record HolderDto(@JsonProperty(value = "holderId", required = true) String id,
                         @JsonProperty(value = "did", required = true) String did,
                         @JsonProperty("name") String name,

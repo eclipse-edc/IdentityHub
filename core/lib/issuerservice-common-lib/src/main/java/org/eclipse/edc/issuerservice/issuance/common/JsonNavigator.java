@@ -31,6 +31,12 @@ public class JsonNavigator {
     private JsonNavigator() {
     }
 
+    /**
+     * Resolves the value at a path of property names by descending through nested maps.
+     *
+     * @return the value, {@code null} if the property is missing and not required, or a failure if it is missing and
+     *         required, or if a value on the way is not a map
+     */
     public static Result<Object> navigateProperty(String[] path, Map<String, Object> input, boolean required) {
         Object result = input;
         for (var property : path) {

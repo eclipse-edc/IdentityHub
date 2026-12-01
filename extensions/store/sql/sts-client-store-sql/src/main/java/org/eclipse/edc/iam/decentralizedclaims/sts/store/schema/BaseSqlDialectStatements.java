@@ -22,6 +22,10 @@ import org.eclipse.edc.sql.translation.SqlQueryStatement;
 import static java.lang.String.format;
 import static org.eclipse.edc.sql.statement.SqlExecuteStatement.equalTo;
 
+/**
+ * Builds the SQL templates of the {@link StsClientStatements} from its table and column names. The insert uses
+ * {@code ON CONFLICT DO NOTHING}. Queries are translated with the {@link StsClientMapping}.
+ */
 public class BaseSqlDialectStatements implements StsClientStatements {
 
     protected final SqlOperatorTranslator operatorTranslator;

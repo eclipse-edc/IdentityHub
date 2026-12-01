@@ -35,6 +35,10 @@ import org.eclipse.edc.web.spi.ApiErrorDetail;
 import java.util.Collection;
 import java.util.Map;
 
+/**
+ * Identity API of IdentityHub for the verifiable credentials of a participant context, for requesting credentials from
+ * an issuer and for defining scope discriminator mappings.
+ */
 @OpenAPIDefinition(info = @Info(description = "This is the Identity API for manipulating VerifiableCredentials", title = "VerifiableCredentials Identity API", version = "1"))
 @Tag(name = "Verifiable Credentials")
 public interface VerifiableCredentialsApi {

@@ -34,6 +34,11 @@ import static org.eclipse.edc.sql.SqlPersistenceFeature.FEATURE_KEY;
 import static org.eclipse.edc.sql.SqlPersistenceFeature.POSTGRES;
 import static org.eclipse.edc.transaction.datasource.spi.DataSourceRegistry.DEFAULT_DATASOURCE;
 
+/**
+ * Registers the SQL-backed {@link StsAccountStore} and adds its schema to the {@link SqlSchemaBootstrapper}. Falls back
+ * to the {@link PostgresDialectStatements} if no {@link StsClientStatements} are provided. Bound to
+ * {@code edc.feature.persistence=postgres}.
+ */
 @Provides({ StsAccountStore.class })
 @Extension(value = "SQL sts accounts store", featureKey = FEATURE_KEY, featureValue = POSTGRES)
 public class SqlStsClientStoreExtension implements ServiceExtension {

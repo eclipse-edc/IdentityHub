@@ -40,6 +40,13 @@ import java.util.UUID;
 import static org.eclipse.edc.identityhub.protocols.dcp.issuer.DcpIssuerCoreExtension.DCP_ISSUER_SELF_ISSUED_TOKEN_CONTEXT;
 import static org.eclipse.edc.identityhub.spi.verification.SelfIssuedTokenConstants.TOKEN_CLAIM;
 
+/**
+ * {@link DcpHolderTokenVerifier} that looks up the sender among the {@link Holder}s of the addressed participant
+ * context before it resolves the sender's DID to validate the token. The token must pass the rules registered under
+ * {@link DcpIssuerCoreExtension#DCP_ISSUER_SELF_ISSUED_TOKEN_CONTEXT} and name the DID of the participant context as
+ * audience. An unknown sender is rejected, unless anonymous Holders are allowed: it is then stored as anonymous
+ * {@link Holder} once its token is validated.
+ */
 public class DcpHolderTokenVerifierImpl implements DcpHolderTokenVerifier {
 
     private final TokenValidationRulesRegistry rulesRegistry;

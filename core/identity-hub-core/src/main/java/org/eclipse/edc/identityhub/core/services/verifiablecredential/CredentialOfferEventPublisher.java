@@ -22,6 +22,9 @@ import org.eclipse.edc.spi.event.EventRouter;
 
 import java.time.Clock;
 
+/**
+ * Publishes received credential offers as {@link CredentialOfferReceived} events on the {@link EventRouter}.
+ */
 public class CredentialOfferEventPublisher implements CredentialOfferListener {
     private final Clock clock;
     private final EventRouter eventRouter;

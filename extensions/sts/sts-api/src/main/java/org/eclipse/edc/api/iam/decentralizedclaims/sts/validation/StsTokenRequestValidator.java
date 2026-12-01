@@ -23,9 +23,14 @@ import java.util.ArrayList;
 import java.util.Map;
 import java.util.function.Function;
 
+/**
+ * Checks that an {@link StsTokenRequest} has a {@code client_id}, {@code client_secret} and {@code audience}, and that
+ * its {@code grant_type} is {@code client_credentials}.
+ */
 public class StsTokenRequestValidator implements Validator<StsTokenRequest> {
 
     public static final String GRANT_TYPE = "grant_type";
+    public static final String CLIENT_CREDENTIALS = "client_credentials";
     public static final String CLIENT_ID = "client_id";
     public static final String CLIENT_SECRET = "client_secret";
     public static final String AUDIENCE = "audience";
@@ -44,6 +49,10 @@ public class StsTokenRequestValidator implements Validator<StsTokenRequest> {
                 violations.add(Violation.violation(fieldName + " cannot be null", fieldName));
             }
         });
+        var grantType = request.getGrantType();
+        if (!CLIENT_CREDENTIALS.equals(grantType)) {
+            violations.add(Violation.violation("%s must be %s".formatted(GRANT_TYPE, CLIENT_CREDENTIALS), GRANT_TYPE));
+        }
         if (violations.isEmpty()) {
             return ValidationResult.success();
         } else {

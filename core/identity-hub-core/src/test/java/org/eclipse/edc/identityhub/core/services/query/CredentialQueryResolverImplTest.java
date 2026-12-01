@@ -60,6 +60,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class CredentialQueryResolverImplTest {
@@ -135,13 +136,13 @@ class CredentialQueryResolverImplTest {
 
     @Test
     void query_noAccessTokenScope_withQueryScope_shouldReturnFailure() {
-        var credential = createCredentialResource("AnotherCredential");
-        when(storeMock.query(any()))
-                .thenReturn(success(List.of(credential)));
-
         var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID, createPresentationQuery("org.eclipse.dspace.dcp.vc.type:AnotherCredential:read"), List.of());
-        assertThat(res).isSucceeded();
-        assertThat(res.getContent()).isEmpty();
+
+        assertThat(res).isFailed();
+        assertThat(res.reason()).isEqualTo(QueryFailure.Reason.UNAUTHORIZED_SCOPE);
+        assertThat(res.getFailureDetail()).contains("Permission was not granted on any credentials");
+        // the query is rejected without looking up any credentials
+        verifyNoInteractions(storeMock);
     }
 
     @Test

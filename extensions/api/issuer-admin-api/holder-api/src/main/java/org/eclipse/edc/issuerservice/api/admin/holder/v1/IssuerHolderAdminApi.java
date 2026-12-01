@@ -33,6 +33,9 @@ import org.eclipse.edc.web.spi.ApiErrorDetail;
 
 import java.util.Collection;
 
+/**
+ * Admin API of the IssuerService for managing the holders of a participant context.
+ */
 @OpenAPIDefinition(info = @Info(description = "This API is used to manipulate holders in an Issuer Service", title = "Issuer Service Holder Admin API", version = "1"))
 @Tag(name = "Issuer Service Holder Admin API")
 public interface IssuerHolderAdminApi {

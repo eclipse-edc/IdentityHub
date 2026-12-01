@@ -21,8 +21,20 @@ import org.eclipse.edc.spi.result.StoreResult;
 
 import java.util.Collection;
 
+/**
+ * Persists the {@link CredentialOffer}s a holder received from issuers.
+ */
 public interface CredentialOfferStore extends StateEntityStore<CredentialOffer> {
+    /**
+     * Finds all credential offers that match the given query.
+     */
     Collection<CredentialOffer> query(QuerySpec querySpec);
 
+    /**
+     * Deletes the credential offer with the given ID.
+     *
+     * @return a not-found failure if no offer with that ID exists, an already-leased failure if a lease prevents the
+     *         deletion
+     */
     StoreResult<Void> deleteById(String id);
 }

@@ -24,6 +24,9 @@ import org.eclipse.edc.spi.event.EventRouter;
 
 import java.time.Clock;
 
+/**
+ * Publishes {@link DidDocumentPublished} and {@link DidDocumentUnpublished} events on the {@link EventRouter}.
+ */
 public class DidDocumentListenerImpl implements DidDocumentListener {
 
     private final Clock clock;

@@ -53,6 +53,10 @@ public class ParticipantManifest {
         return additionalProperties;
     }
 
+    /**
+     * Returns the vault alias of the STS client secret: the value of the additional property {@code clientSecret} if
+     * set, otherwise {@code <participantContextId>-sts-client-secret}.
+     */
     public String clientSecretAlias() {
         return ofNullable(additionalProperties.get("clientSecret")).map(Object::toString).orElseGet(() -> participantContextId + "-sts-client-secret");
     }

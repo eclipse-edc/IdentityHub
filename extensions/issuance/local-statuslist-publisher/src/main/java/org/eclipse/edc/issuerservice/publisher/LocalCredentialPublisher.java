@@ -20,6 +20,11 @@ import org.eclipse.edc.spi.result.Result;
 
 import static org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListCredentialUrl.createUrl;
 
+/**
+ * {@link StatusListCredentialPublisher} for status list credentials that this runtime serves itself, through the
+ * {@code StatusListCredentialController}. Publishing does not copy the credential anywhere: it is served from the
+ * {@code CredentialStore}, at the URL that identifies it.
+ */
 public class LocalCredentialPublisher implements StatusListCredentialPublisher {
     private final String baseUrl;
 

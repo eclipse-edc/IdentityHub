@@ -38,6 +38,11 @@ import java.time.Clock;
 import static org.eclipse.edc.identityhub.publisher.did.local.LocalDidPublisherExtension.NAME;
 import static org.eclipse.edc.identityhub.spi.webcontext.IdentityHubApiContext.IH_DID;
 
+/**
+ * Registers the {@link LocalDidPublisher} for {@code did:web} DIDs, and the {@link DidWebController} that serves their
+ * documents on the {@code did} web context. Provides the {@link DidDocumentObservable}, whose notifications are published
+ * as events on the {@link EventRouter}.
+ */
 @Extension(value = NAME)
 public class LocalDidPublisherExtension implements ServiceExtension {
 

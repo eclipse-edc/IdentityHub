@@ -29,6 +29,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.json.JsonObject;
 import jakarta.ws.rs.core.Response;
 
+/**
+ * DCP Storage API: receives the {@code CredentialMessage} with which an Issuer delivers credentials to a Holder.
+ */
 @OpenAPIDefinition(
         info = @Info(description = "This represents the Storage API as per DCP specification. It serves endpoints to write VerifiableCredentials into storage.", title = "Storage API",
                 version = "1"))

@@ -16,6 +16,11 @@ package org.eclipse.edc.identityhub.api.verifiablecredentials.v1.unstable.model;
 
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat;
 
+/**
+ * A credential that is requested from an issuer.
+ *
+ * @param id the credential object ID that the DCP credential request sends to the issuer
+ */
 public record CredentialDescriptor(String format, String type, String id) {
     public CredentialDescriptor(CredentialFormat format, String type, String id) {
         this(format.name(), type, id);

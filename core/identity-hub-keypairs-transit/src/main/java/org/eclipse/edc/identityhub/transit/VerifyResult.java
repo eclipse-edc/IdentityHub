@@ -18,6 +18,9 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+/**
+ * Response of the {@code verify} endpoint of the Vault Transit secrets engine.
+ */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class VerifyResult {
 

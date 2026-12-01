@@ -16,8 +16,15 @@ package org.eclipse.edc.identityhub.protocols.dcp.spi.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+/**
+ * Entry of the {@code credentials} array of a {@link CredentialRequestMessage}: identifies a requested credential by
+ * the ID of its {@link CredentialObject}, which is serialized as {@code id}.
+ */
 public record CredentialRequestSpecifier(@JsonProperty(value = "id", required = true) String credentialObjectId) {
 
+    /**
+     * Checks that the credential object ID is set.
+     */
     public boolean validate() {
         return credentialObjectId != null;
     }

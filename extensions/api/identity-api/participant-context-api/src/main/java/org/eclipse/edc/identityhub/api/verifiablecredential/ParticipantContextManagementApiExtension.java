@@ -31,6 +31,10 @@ import org.eclipse.edc.web.spi.WebService;
 import static org.eclipse.edc.identityhub.api.verifiablecredential.ParticipantContextManagementApiExtension.NAME;
 import static org.eclipse.edc.identityhub.spi.authorization.AuthorizationResultHandler.exceptionMapper;
 
+/**
+ * Registers the {@link ParticipantContextApiController} on the Identity API and the
+ * {@link IdentityHubParticipantContext} lookup function on the {@link AuthorizationService}.
+ */
 @Extension(value = NAME)
 public class ParticipantContextManagementApiExtension implements ServiceExtension {
 

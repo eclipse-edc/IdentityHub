@@ -32,8 +32,15 @@ import java.util.stream.Stream;
 @ExtensionPoint
 public interface IssuanceProcessStore extends StateEntityStore<IssuanceProcess> {
 
+    /**
+     * Finds the issuance processes that match the query, whether they are leased or not.
+     */
     Stream<IssuanceProcess> query(QuerySpec querySpec);
 
+    /**
+     * Failure detail that implementations report when the holderPid of a new process is already used by another process
+     * of the same participant context.
+     */
     default String holderPidConflictMessage(IssuanceProcess process) {
         return "An issuance process with holderPid '%s' already exists for participant context '%s'."
                 .formatted(process.getHolderPid(), process.getParticipantContextId());

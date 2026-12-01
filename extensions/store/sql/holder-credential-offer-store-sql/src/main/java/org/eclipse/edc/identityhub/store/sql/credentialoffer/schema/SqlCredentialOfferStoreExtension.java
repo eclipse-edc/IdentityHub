@@ -33,6 +33,11 @@ import java.time.Clock;
 import static org.eclipse.edc.sql.SqlPersistenceFeature.FEATURE_KEY;
 import static org.eclipse.edc.sql.SqlPersistenceFeature.POSTGRES;
 
+/**
+ * Provides the SQL-backed {@link CredentialOfferStore} and registers its schema with the {@link SqlSchemaBootstrapper}.
+ * Falls back to the {@link PostgresDialectStatements} if no {@link CredentialOfferStoreStatements} are provided. The
+ * store leases offers in the name of the runtime ID. Bound to {@code edc.feature.persistence=postgres}.
+ */
 @Extension(value = SqlCredentialOfferStoreExtension.NAME, featureKey = FEATURE_KEY, featureValue = POSTGRES)
 public class SqlCredentialOfferStoreExtension implements ServiceExtension {
     public static final String NAME = "Holder Credential Offer SQL Store Extension";

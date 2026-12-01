@@ -20,6 +20,9 @@ import org.eclipse.edc.spi.result.ServiceResult;
 
 import java.util.Collection;
 
+/**
+ * Manages the {@link AttestationDefinition}s of the issuer service.
+ */
 public interface AttestationDefinitionService {
 
     /**

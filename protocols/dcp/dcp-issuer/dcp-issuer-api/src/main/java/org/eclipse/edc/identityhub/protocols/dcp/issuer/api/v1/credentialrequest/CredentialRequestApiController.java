@@ -43,6 +43,11 @@ import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialRequ
 import static org.eclipse.edc.identityhub.verification.AuthenticationFailures.idTokenVerificationFailed;
 import static org.eclipse.edc.web.spi.exception.ServiceResultHandler.exceptionMapper;
 
+/**
+ * Accepts {@link CredentialRequestMessage}s on the Credential Request API. The Holder is authenticated with its
+ * Self-Issued ID token, then the issuance is initiated through the {@link DcpIssuerService}. Answers 201 with the
+ * location of the request status, or 409 with that location if the request was received before.
+ */
 @Consumes(APPLICATION_JSON)
 @Produces(APPLICATION_JSON)
 @Path("/v1/participants/{participantContextId}/credentials")
