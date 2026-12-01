@@ -101,6 +101,9 @@ class SelfIssuedTokenPrecheckTest {
             "did:web:localhost%3A8080",
             "did:web:localhost%3a8080:participants:alice",
             "did:web:example.com:user_1:alice.bob",
+            "did:web:example.com%3A8443:participants:acme%28EU%29",
+            "did:web:example.com:path%3A8080",
+            "did:web:example.com:a%2Fb:c%3fd:e%23f:g%25h",
             "did:example:123%2F456" // other methods are not checked
     })
     void checkDid_wellFormed_succeeds(String did) {
@@ -122,10 +125,20 @@ class SelfIssuedTokenPrecheckTest {
             "did:web:example.com::path",
             "did:web:example.com:",
             "did:web:exa mple.com",
-            "did:web:example.com:path%3A8080"
+            "did:web:example.com:path%",
+            "did:web:example.com:path%3",
+            "did:web:example.com:path%zz"
     })
     void checkDid_malformed_fails(String did) {
         assertThat(SelfIssuedTokenPrecheck.checkDid(did)).isFailed().detail().startsWith("Malformed did:web identifier");
+    }
+
+    @Test
+    void check_percentEncodedDidWebIssuer_succeeds() {
+        var issuer = "did:web:example.com%3A8443:participants:acme%28EU%29";
+        var token = token(issuer + "#key-1", issuer);
+
+        assertThat(SelfIssuedTokenPrecheck.check(token)).isSucceeded();
     }
 
     @Test
