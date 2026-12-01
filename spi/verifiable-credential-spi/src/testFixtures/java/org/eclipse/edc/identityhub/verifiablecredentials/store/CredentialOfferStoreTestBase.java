@@ -615,6 +615,17 @@ public abstract class CredentialOfferStoreTestBase {
         void deleteById_notFound() {
             assertThat(getStore().deleteById("not-existing-id")).isFailed();
         }
+
+        @Test
+        void deleteById_whenLeasedBySomeoneElse_expectAlreadyLeased() {
+            getStore().save(createOffer("test-delete-leased"));
+            leaseEntity("test-delete-leased", "someone-else");
+
+            assertThat(getStore().deleteById("test-delete-leased")).isFailed()
+                    .extracting(StoreFailure::getReason)
+                    .isEqualTo(StoreFailure.Reason.ALREADY_LEASED);
+            assertThat(getStore().findById("test-delete-leased")).isNotNull();
+        }
     }
 
 }

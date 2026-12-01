@@ -478,6 +478,20 @@ class IdentityHubParticipantContextServiceImplTest {
     }
 
     @Test
+    void deleteParticipantContext_whenNotFound_shouldNameParticipantContext() {
+        when(participantContextStore.findById(anyString())).thenReturn(StoreResult.notFound("foo bar"));
+
+        assertThat(participantContextService.deleteParticipantContext("test-id"))
+                .isFailed()
+                .satisfies(f -> {
+                    assertThat(f.getReason()).isEqualTo(ServiceFailure.Reason.NOT_FOUND);
+                    assertThat(f.getFailureDetail()).isEqualTo("A ParticipantContext with ID 'test-id' does not exist.");
+                });
+
+        verify(participantContextStore, never()).deleteById(anyString());
+    }
+
+    @Test
     void deleteParticipantContext_whenNotExists() {
         when(participantContextStore.findById(anyString())).thenReturn(StoreResult.success(createContext()));
         when(participantContextStore.findByIdForUpdate(anyString())).thenReturn(StoreResult.success(createContext()));

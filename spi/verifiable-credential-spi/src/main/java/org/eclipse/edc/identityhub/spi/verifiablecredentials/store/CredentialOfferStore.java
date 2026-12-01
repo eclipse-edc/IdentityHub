@@ -33,7 +33,8 @@ public interface CredentialOfferStore extends StateEntityStore<CredentialOffer> 
     /**
      * Deletes the credential offer with the given ID.
      *
-     * @return a not-found failure if no offer with that ID exists
+     * @return a not-found failure if no offer with that ID exists, an already-leased failure if a lease prevents the
+     *         deletion
      */
     StoreResult<Void> deleteById(String id);
 }

@@ -55,6 +55,20 @@ public class StsTokenRequestValidatorTest {
         assertThat(validator.validate(request)).isSucceeded();
     }
 
+    @Test
+    void validate_failure_withUnsupportedGrantType() {
+        var request = StsTokenRequest.Builder.newInstance()
+                .audience(AUDIENCE)
+                .clientSecret(CLIENT_SECRET)
+                .clientId(CLIENT_ID)
+                .grantType("password")
+                .build();
+
+        assertThat(validator.validate(request)).isFailed()
+                .extracting(failure -> failure.getFailureDetail()).asString()
+                .contains("grant_type must be client_credentials");
+    }
+
     static class StsTokenRequestArgumentProvider implements ArgumentsProvider {
         @Override
         public Stream<? extends Arguments> provideArguments(ExtensionContext context) {

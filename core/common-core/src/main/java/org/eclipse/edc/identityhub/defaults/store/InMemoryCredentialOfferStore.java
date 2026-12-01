@@ -45,14 +45,9 @@ public class InMemoryCredentialOfferStore extends InMemoryStatefulEntityStore<Cr
 
     @Override
     public StoreResult<Void> deleteById(String id) {
-        try {
-            if (findById(id) == null) {
-                return StoreResult.notFound("CredentialOffer with id '%s' not found".formatted(id));
-            }
-            delete(id);
-            return StoreResult.success();
-        } catch (IllegalStateException ex) {
-            return StoreResult.alreadyLeased(ex.getMessage());
+        if (findById(id) == null) {
+            return StoreResult.notFound("CredentialOffer with id '%s' not found".formatted(id));
         }
+        return delete(id);
     }
 }

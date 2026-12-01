@@ -46,9 +46,9 @@ import static org.eclipse.edc.spi.result.Result.success;
 /**
  * {@link CredentialQueryResolver} that converts scopes to query criteria with the {@link ScopeToCriterionTransformer}
  * and looks up the matching holder credentials in the {@link CredentialStore}. Returns the credentials that match the
- * requested scopes and are granted by the access token scopes, or all granted ones if no scopes are requested.
- * Credentials that are superseded, not yet valid, expired, revoked or suspended are left out. Presentation definitions
- * are not supported.
+ * requested scopes and are granted by the access token scopes, or all granted ones if no scopes are requested. A query
+ * that requests scopes while the access token grants none is unauthorized. Credentials that are superseded, not yet
+ * valid, expired, revoked or suspended are left out. Presentation definitions are not supported.
  */
 public class CredentialQueryResolverImpl implements CredentialQueryResolver {
 
@@ -90,7 +90,7 @@ public class CredentialQueryResolverImpl implements CredentialQueryResolver {
             // no scopes granted, but some requested -> unauthorized! This is a shortcut to save some database communication
             var msg = "Permission was not granted on any credentials (empty access token scope list), but %d were requested.".formatted(requestedScopes.size());
             monitor.warning(msg);
-            QueryResult.unauthorized(msg.formatted(requestedScopes.size()));
+            return QueryResult.unauthorized(msg);
         }
         var allowedCred = queryCredentials(allowedScopes, participantContextId);
         if (allowedCred.failed()) {

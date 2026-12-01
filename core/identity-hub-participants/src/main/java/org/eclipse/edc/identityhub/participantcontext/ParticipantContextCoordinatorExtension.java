@@ -28,7 +28,7 @@ import org.eclipse.edc.spi.telemetry.Telemetry;
 
 import java.time.Clock;
 
-import static org.eclipse.edc.identityhub.participantcontext.ParticipantContextExtension.NAME;
+import static org.eclipse.edc.identityhub.participantcontext.ParticipantContextCoordinatorExtension.NAME;
 
 /**
  * Subscribes the {@link ParticipantContextEventCoordinator} to {@link ParticipantContextCreated} and

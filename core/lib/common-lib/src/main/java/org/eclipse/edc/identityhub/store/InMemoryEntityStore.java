@@ -67,8 +67,8 @@ public abstract class InMemoryEntityStore<T> {
      */
     public StoreResult<Void> create(T newObject) {
         lock.writeLock().lock();
-        var id = getId(newObject);
         try {
+            var id = getId(newObject);
             if (store.containsKey(id)) {
                 return alreadyExists("An entity with ID %s already exists".formatted(id));
             }

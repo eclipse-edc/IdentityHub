@@ -155,7 +155,7 @@ public class IdentityHubParticipantContextServiceImpl implements IdentityHubPart
         ServiceResult<Void> result = transactionContext.execute(() -> {
             var participantContext = findByIdInternal(participantContextId);
             if (participantContext == null) {
-                return ServiceResult.notFound("A ParticipantContext with ID '%s' does not exist.");
+                return ServiceResult.notFound("A ParticipantContext with ID '%s' does not exist.".formatted(participantContextId));
             }
             // deactivating the PC must be the first step, because unpublishing DIDs requires the PC to be in the DEACTIVATED state.
             // Unpublishing DIDs happens in callback of the "-Deleting" Event

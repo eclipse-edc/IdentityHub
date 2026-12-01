@@ -27,6 +27,7 @@ import jakarta.ws.rs.core.Response;
 import org.eclipse.edc.iam.decentralizedclaims.spi.model.PresentationQueryMessage;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.generator.VerifiablePresentationService;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.resolution.CredentialQueryResolver;
+import org.eclipse.edc.identityhub.spi.verifiablecredentials.resolution.QueryFailure;
 import org.eclipse.edc.identityhub.spi.verification.SelfIssuedTokenVerifier;
 import org.eclipse.edc.jsonld.spi.JsonLd;
 import org.eclipse.edc.jsonld.spi.JsonLdKeywords;
@@ -57,9 +58,8 @@ import static org.eclipse.edc.identityhub.verification.AuthenticationFailures.id
 
 /**
  * Answers {@link PresentationQueryMessage}s on the Presentation API. The requester is authenticated with its
- * Self-Issued ID token, and a query that exceeds the scopes of that token is rejected. The matching credentials are
- * returned in a presentation whose audience is the requester. Queries with a presentation definition are answered
- * with 501.
+ * Self-Issued ID token. Of the requested credentials, those that the scopes of that token grant are returned in a
+ * presentation whose audience is the requester. Queries with a presentation definition are answered with 501.
  */
 @Consumes(APPLICATION_JSON)
 @Produces(APPLICATION_JSON)
@@ -129,7 +129,7 @@ public class PresentationApiController implements PresentationApi {
         }
 
         // query the database
-        var credentials = queryResolver.query(participantContextId, presentationQuery, issuerScopes).orElseThrow(f -> new NotAuthorizedException(f.getFailureDetail()));
+        var credentials = queryResolver.query(participantContextId, presentationQuery, issuerScopes).orElseThrow(this::queryFailed);
 
         // package the credentials in a VP and sign
         var audience = getAudience(token);
@@ -150,6 +150,16 @@ public class PresentationApiController implements PresentationApi {
         } catch (ParseException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    /**
+     * A storage failure is not caused by the request, so it must not be answered like a query that is not permitted.
+     */
+    private EdcException queryFailed(QueryFailure failure) {
+        if (failure.getReason() == QueryFailure.Reason.STORAGE_FAILURE) {
+            return new EdcException("Error querying credentials: %s".formatted(failure.getFailureDetail()));
+        }
+        return new NotAuthorizedException(failure.getFailureDetail());
     }
 
     private Result<DcpProtocol> parseProtocol(JsonObject query) {

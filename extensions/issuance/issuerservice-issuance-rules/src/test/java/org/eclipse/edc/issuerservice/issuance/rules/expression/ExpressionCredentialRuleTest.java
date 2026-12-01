@@ -48,6 +48,24 @@ class ExpressionCredentialRuleTest {
     }
 
     @Test
+    void verify_neq() {
+        var rule = new ExpressionCredentialRule("onboarding.active", Operator.NEQ, false);
+        assertThat(rule.evaluate(() -> Map.of("onboarding", Map.of("active", true))).succeeded()).isTrue();
+    }
+
+    @Test
+    void verify_neq_whenEqual() {
+        var rule = new ExpressionCredentialRule("onboarding.active", Operator.NEQ, true);
+        assertThat(rule.evaluate(() -> Map.of("onboarding", Map.of("active", true))).succeeded()).isFalse();
+    }
+
+    @Test
+    void verify_neq_whenEqual_mixedTypes() {
+        var rule = new ExpressionCredentialRule("value", Operator.NEQ, "5");
+        assertThat(rule.evaluate(() -> Map.of("value", 5)).succeeded()).isTrue();
+    }
+
+    @Test
     void verify_gt() {
         var rule = new ExpressionCredentialRule("value", Operator.GT, 1);
         assertThat(rule.evaluate(() -> Map.of("value", 2)).succeeded()).isTrue();
