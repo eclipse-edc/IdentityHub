@@ -92,10 +92,10 @@ public class Oauth2JwtAuthenticationExtension implements ServiceExtension {
 
     private void validateConfig(OauthConfiguration oauthConfiguration) {
         if (oauthConfiguration.cacheValidityInMillis < 0) {
-            throw new EdcException("Config value '%s' must be greater than 0".formatted(CONFIG_CACHE_VALIDITY));
+            throw new EdcException("Config value '%s' must not be negative".formatted(CONFIG_CACHE_VALIDITY));
         }
         if (oauthConfiguration.validityLeewaySec < 0) {
-            throw new EdcException("Config value '%s' must be greater than 0".formatted(CONFIG_VALIDITY_LEEWAY));
+            throw new EdcException("Config value '%s' must not be negative".formatted(CONFIG_VALIDITY_LEEWAY));
         }
 
         try {
