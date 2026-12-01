@@ -32,8 +32,9 @@ import java.util.regex.Pattern;
 public final class SelfIssuedTokenPrecheck {
 
     private static final String DID_WEB_PREFIX = "did:web:";
-    // a domain name, optionally followed by a percent-encoded port, then optional colon-separated path segments
-    private static final Pattern DID_WEB = Pattern.compile("did:web:[A-Za-z0-9._-]+(%3[Aa][0-9]{1,5})?(:[A-Za-z0-9._-]+)*");
+    // a domain name, optionally followed by a percent-encoded port, then optional colon-separated path segments, which
+    // may contain percent-encoded characters
+    private static final Pattern DID_WEB = Pattern.compile("did:web:[A-Za-z0-9._-]+(%3[Aa][0-9]{1,5})?(:([A-Za-z0-9._-]|%[0-9A-Fa-f]{2})+)*");
 
     private SelfIssuedTokenPrecheck() {
     }
