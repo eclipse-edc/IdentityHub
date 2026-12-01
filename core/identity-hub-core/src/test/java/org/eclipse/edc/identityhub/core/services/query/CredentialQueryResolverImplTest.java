@@ -59,6 +59,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -491,6 +492,87 @@ class CredentialQueryResolverImplTest {
 
         assertThat(res).isSucceeded();
         assertThat(res.getContent()).isEmpty();
+    }
+
+    @Test
+    void query_credentialMatchedByTypeScopes_shouldBeReturnedOnce() {
+        var resource = createCredentialResource("VerifiableCredential", "MembershipCredential");
+        when(storeMock.query(any())).thenAnswer(i -> success(List.of(resource)));
+
+        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID,
+                createPresentationQuery("org.eclipse.dspace.dcp.vc.type:VerifiableCredential:read", "org.eclipse.dspace.dcp.vc.type:MembershipCredential:read"),
+                List.of("org.eclipse.dspace.dcp.vc.type:MembershipCredential:read"));
+
+        assertThat(res).isSucceeded();
+        assertThat(res.getContent()).containsExactly(resource.getVerifiableCredential());
+    }
+
+    @Test
+    void query_credentialMatchedByTypeAndIdScope_shouldBeReturnedOnce() {
+        var resource = createCredentialResource("MembershipCredential");
+        when(storeMock.query(any())).thenAnswer(i -> success(List.of(resource)));
+
+        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID,
+                createPresentationQuery("org.eclipse.dspace.dcp.vc.type:MembershipCredential:read",
+                        "org.eclipse.dspace.dcp.vc.id:" + resource.getVerifiableCredential().credential().getId()),
+                List.of("org.eclipse.dspace.dcp.vc.type:MembershipCredential:read"));
+
+        assertThat(res).isSucceeded();
+        assertThat(res.getContent()).containsExactly(resource.getVerifiableCredential());
+    }
+
+    @Test
+    void query_sameScopeRequestedTwice_shouldReturnCredentialOnce() {
+        var resource = createCredentialResource("MembershipCredential");
+        when(storeMock.query(any())).thenAnswer(i -> success(List.of(resource)));
+
+        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID,
+                createPresentationQuery("org.eclipse.dspace.dcp.vc.type:MembershipCredential:read", "org.eclipse.dspace.dcp.vc.type:MembershipCredential:read"),
+                List.of("org.eclipse.dspace.dcp.vc.type:MembershipCredential:read"));
+
+        assertThat(res).isSucceeded();
+        assertThat(res.getContent()).containsExactly(resource.getVerifiableCredential());
+    }
+
+    @Test
+    void query_repeatedScopeStrings_shouldQueryEachScopeOnce() {
+        var resource = createCredentialResource("MembershipCredential");
+        when(storeMock.query(any())).thenAnswer(i -> success(List.of(resource)));
+        var scope = "org.eclipse.dspace.dcp.vc.type:MembershipCredential:read";
+
+        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID, createPresentationQuery(scope, scope, scope), List.of(scope, scope));
+
+        assertThat(res).isSucceeded();
+        assertThat(res.getContent()).containsExactly(resource.getVerifiableCredential());
+        // one query for the access token scope and one for the requested scope
+        verify(storeMock, times(2)).query(any());
+    }
+
+    @Test
+    void query_noQueryScope_overlappingAccessTokenScopes_shouldReturnCredentialOnce() {
+        var resource = createCredentialResource("VerifiableCredential", "MembershipCredential");
+        when(storeMock.query(any())).thenAnswer(i -> success(List.of(resource)));
+
+        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID, createPresentationQuery(/*empty scopes*/),
+                List.of("org.eclipse.dspace.dcp.vc.type:VerifiableCredential:read", "org.eclipse.dspace.dcp.vc.type:MembershipCredential:read"));
+
+        assertThat(res).isSucceeded();
+        assertThat(res.getContent()).containsExactly(resource.getVerifiableCredential());
+    }
+
+    @Test
+    void query_overlappingScopes_shouldKeepDistinctCredentials() {
+        var membership = createCredentialResource("MembershipCredential");
+        var other = createCredentialResource("OtherCredential");
+        when(storeMock.query(queryingFor("MembershipCredential"))).thenReturn(success(List.of(membership)));
+        when(storeMock.query(queryingFor("VerifiableCredential"))).thenReturn(success(List.of(membership, other)));
+
+        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID,
+                createPresentationQuery("org.eclipse.dspace.dcp.vc.type:MembershipCredential:read", "org.eclipse.dspace.dcp.vc.type:VerifiableCredential:read"),
+                List.of("org.eclipse.dspace.dcp.vc.type:VerifiableCredential:read"));
+
+        assertThat(res).isSucceeded();
+        assertThat(res.getContent()).containsExactly(membership.getVerifiableCredential(), other.getVerifiableCredential());
     }
 
     private QuerySpec queryingFor(String slug) {
