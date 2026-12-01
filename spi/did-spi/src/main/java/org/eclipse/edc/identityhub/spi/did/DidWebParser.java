@@ -48,7 +48,7 @@ public class DidWebParser {
      * <ul>
      *     <li>strip away an exact trailing "did.json" path segment, if present</li>
      *     <li>if "did.json" was stripped, strip away an exact trailing ".well-known" path segment, if present</li>
-     *     <li>replace all remaining slashes with colons ":" in the path</li>
+     *     <li>replace all remaining slashes with colons ":" in the raw path, keeping percent-encoded characters as they are</li>
      *     <li>URL-Encode the authority ("host:port") to clearly distinguish it from the method separator ":"</li>
      *     <li>prepend "did:web:"</li>
      * </ul>
@@ -60,7 +60,7 @@ public class DidWebParser {
      * @return a "did:web:XYZ" identifier, or null if the URL does not map to a DID
      */
     public @Nullable String parse(URI url, Charset charset) {
-        var segments = pathSegments(url.getPath());
+        var segments = pathSegments(url.getRawPath());
         if (segments == null) {
             return null;
         }

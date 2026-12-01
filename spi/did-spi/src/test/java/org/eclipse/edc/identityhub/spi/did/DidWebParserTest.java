@@ -35,7 +35,11 @@ class DidWebParserTest {
             "http://localhost:123/asdf/gh, did:web:localhost%3A123:asdf:gh",
             "http://localhost:123/asdf/gh/did.json, did:web:localhost%3A123:asdf:gh",
             "http://localhost:123/asdf/gh/.well-known/did.json, did:web:localhost%3A123:asdf:gh",
-            "http://localhost:123/asdf/ghdid.json, did:web:localhost%3A123:asdf:ghdid.json"
+            "http://localhost:123/asdf/ghdid.json, did:web:localhost%3A123:asdf:ghdid.json",
+            "http://localhost:123/asdf/acme%28EU%29, did:web:localhost%3A123:asdf:acme%28EU%29",
+            "http://localhost:123/asdf/acme%28EU%29/did.json, did:web:localhost%3A123:asdf:acme%28EU%29",
+            "http://localhost:123/asdf/acme%28EU%29/.well-known/did.json, did:web:localhost%3A123:asdf:acme%28EU%29",
+            "http://localhost:123/asdf/a%2Fb, did:web:localhost%3A123:asdf:a%2Fb"
     })
     void parse(String url, String expectedDid) {
         assertThat(parser.parse(URI.create(url), StandardCharsets.UTF_8)).isEqualTo(expectedDid);
