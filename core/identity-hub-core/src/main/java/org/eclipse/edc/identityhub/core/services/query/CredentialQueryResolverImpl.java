@@ -34,7 +34,9 @@ import org.eclipse.edc.spi.result.Result;
 import java.time.Clock;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -163,7 +165,8 @@ public class CredentialQueryResolverImpl implements CredentialQueryResolver {
 
     /**
      * Parses a list of scope strings, converts them to {@link Criterion} objects, and returns a {@link Result} containing
-     * the list of converted criteria. If any scope string fails to be converted, a failure result is returned.
+     * the list of converted criteria. Repeated scope strings are converted only once, so that they are not queried
+     * several times. If any scope string fails to be converted, a failure result is returned.
      *
      * @param participantContextId The participant context whose credentials are queried, so that its scope aliases apply.
      * @param scopes               The list of scope strings to parse and convert.
@@ -171,6 +174,7 @@ public class CredentialQueryResolverImpl implements CredentialQueryResolver {
      */
     private Result<List<List<Criterion>>> parseScopes(String participantContextId, List<String> scopes) {
         var transformResult = scopes.stream()
+                .distinct()
                 .map(scope -> scopeTransformer.transformScope(participantContextId, scope))
                 .toList();
 
@@ -189,9 +193,11 @@ public class CredentialQueryResolverImpl implements CredentialQueryResolver {
         if (results.stream().anyMatch(AbstractResult::failed)) {
             return Result.failure(results.stream().flatMap(r -> r.getFailureMessages().stream()).toList());
         }
+        // a credential that matches several scopes is returned by several queries, but must appear only once
         return Result.success(results.stream()
                 .flatMap(result -> result.getContent().stream())
-                .collect(Collectors.toList()));
+                .collect(Collectors.toMap(VerifiableCredentialResource::getId, Function.identity(), (first, duplicate) -> first, LinkedHashMap::new))
+                .values());
     }
 
     private QuerySpec convertToQuerySpec(List<Criterion> criteria, String participantContextId) {
