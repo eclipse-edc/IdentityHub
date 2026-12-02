@@ -14,12 +14,14 @@
 
 package org.eclipse.edc.identityhub.defaults;
 
+import org.eclipse.edc.spi.query.Criterion;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.groups.Tuple.tuple;
 import static org.eclipse.edc.junit.assertions.AbstractResultAssert.assertThat;
 
 class EdcScopeToCriterionTransformerTest {
@@ -37,6 +39,73 @@ class EdcScopeToCriterionTransformerTest {
     })
     void transform_validScope(String scope) {
         assertThat(transformer.transformScope(scope)).isSucceeded();
+    }
+
+    @Test
+    void transform_typeOnly_shouldYieldTypeCriterion() {
+        assertThat(transformer.transformScope("org.eclipse.dspace.dcp.vc.type:TestCredential:read")).isSucceeded()
+                .satisfies(criteria -> assertThat(criteria).singleElement()
+                        .satisfies(c -> {
+                            assertThat(c.getOperandLeft()).isEqualTo(EdcScopeToCriterionTransformer.TYPE_OPERAND);
+                            assertThat(c.getOperandRight()).isEqualTo("TestCredential");
+                        }));
+    }
+
+    @Test
+    void transform_contextAndType_shouldYieldContextAndTypeCriteria() {
+        assertThat(transformer.transformScope("org.eclipse.dspace.dcp.vc.type:https://example.com/contexts/v1#TestCredential:read")).isSucceeded()
+                .satisfies(criteria -> assertThat(criteria).extracting(Criterion::getOperandLeft, Criterion::getOperandRight)
+                        .containsExactly(
+                                tuple(EdcScopeToCriterionTransformer.CONTEXT_OPERAND, "https://example.com/contexts/v1"),
+                                tuple(EdcScopeToCriterionTransformer.TYPE_OPERAND, "TestCredential")));
+    }
+
+    @Test
+    void transform_emptyContext_shouldYieldTypeCriterionOnly() {
+        assertThat(transformer.transformScope("org.eclipse.dspace.dcp.vc.type:#TestCredential:read")).isSucceeded()
+                .satisfies(criteria -> assertThat(criteria).singleElement()
+                        .satisfies(c -> {
+                            assertThat(c.getOperandLeft()).isEqualTo(EdcScopeToCriterionTransformer.TYPE_OPERAND);
+                            assertThat(c.getOperandRight()).isEqualTo("TestCredential");
+                        }));
+    }
+
+    // a scope without a type would select every credential, or every credential with the given context
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "org.eclipse.dspace.dcp.vc.type::read",
+            "org.eclipse.dspace.dcp.vc.type::*",
+            "org.eclipse.dspace.dcp.vc.type::all",
+            "org.eclipse.dspace.dcp.vc.type: :read",
+            "org.eclipse.dspace.dcp.vc.type:#:read",
+            "org.eclipse.dspace.dcp.vc.type:##:read",
+            "org.eclipse.dspace.dcp.vc.type:# :read",
+            "org.eclipse.dspace.dcp.vc.type:https://www.w3.org/2018/credentials/v1#:read",
+            "org.eclipse.dspace.dcp.vc.type:https://www.w3.org/2018/credentials/v1#:*",
+            "org.eclipse.dspace.dcp.vc.type:https://www.w3.org/2018/credentials/v1# :read",
+            "org.eclipse.dspace.dcp.vc.type:https://example.com/contexts/v1#TestCredential#:read",
+    })
+    void transform_withoutType_shouldFail(String scope) {
+        assertThat(transformer.transformScope(scope)).isFailed()
+                .detail().contains("no credential type given");
+        assertThat(transformer.transformScope("participant1", scope)).isFailed()
+                .detail().contains("no credential type given");
+    }
+
+    @Test
+    void transform_withAlias_mappedToDiscriminatorWithoutType_shouldFail() {
+        discriminatorMappingRegistry.addMapping("SomeFancyCredential", "https://example.com/contexts/v1#");
+
+        assertThat(transformer.transformScope("org.eclipse.dspace.dcp.vc.type:SomeFancyCredential:read")).isFailed()
+                .detail().contains("no credential type given");
+    }
+
+    @Test
+    void transform_withParticipantAlias_mappedToDiscriminatorWithoutType_shouldFail() {
+        discriminatorMappingRegistry.addMapping("participant1", "SomeFancyCredential", "#");
+
+        assertThat(transformer.transformScope("participant1", "org.eclipse.dspace.dcp.vc.type:SomeFancyCredential:read")).isFailed()
+                .detail().contains("no credential type given");
     }
 
     @Test

@@ -25,11 +25,13 @@ import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredentialC
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.presentationdefinition.PresentationDefinition;
 import org.eclipse.edc.identityhub.defaults.DiscriminatorMappingRegistryImpl;
 import org.eclipse.edc.identityhub.defaults.EdcScopeToCriterionTransformer;
+import org.eclipse.edc.identityhub.spi.transformation.ScopeToCriterionTransformer;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VcStatus;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCredentialResource;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.resolution.QueryFailure;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.store.CredentialStore;
 import org.eclipse.edc.spi.monitor.Monitor;
+import org.eclipse.edc.spi.query.Criterion;
 import org.eclipse.edc.spi.query.QuerySpec;
 import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.spi.result.StoreResult;
@@ -37,6 +39,8 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -173,6 +177,75 @@ class CredentialQueryResolverImplTest {
         assertThat(res.failed()).isTrue();
         assertThat(res.reason()).isEqualTo(QueryFailure.Reason.INVALID_SCOPE);
         assertThat(res.getFailureDetail()).contains("Scope string cannot be converted: Scope string has invalid format.");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "org.eclipse.dspace.dcp.vc.type::read",
+            "org.eclipse.dspace.dcp.vc.type:#:read",
+            "org.eclipse.dspace.dcp.vc.type:https://www.w3.org/2018/credentials/v1#:read",
+    })
+    void query_requestedScopeWithoutType_shouldReturnFailure(String scope) {
+        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID, createPresentationQuery(scope), List.of("org.eclipse.dspace.dcp.vc.type:TestCredential:read"));
+
+        assertThat(res).isFailed();
+        assertThat(res.reason()).isEqualTo(QueryFailure.Reason.INVALID_SCOPE);
+        assertThat(res.getFailureDetail()).contains("no credential type given");
+        verifyNoInteractions(storeMock);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "org.eclipse.dspace.dcp.vc.type::read",
+            "org.eclipse.dspace.dcp.vc.type:#:read",
+            "org.eclipse.dspace.dcp.vc.type:https://www.w3.org/2018/credentials/v1#:read",
+    })
+    void query_accessTokenScopeWithoutType_shouldReturnFailure(String scope) {
+        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID, createPresentationQuery("org.eclipse.dspace.dcp.vc.type:TestCredential:read"), List.of(scope));
+
+        assertThat(res).isFailed();
+        assertThat(res.reason()).isEqualTo(QueryFailure.Reason.INVALID_SCOPE);
+        assertThat(res.getFailureDetail()).contains("no credential type given");
+        verifyNoInteractions(storeMock);
+    }
+
+    @Test
+    void query_accessTokenScopeWithoutType_noQueryScope_shouldReturnFailure() {
+        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID, createPresentationQuery(/*empty scopes*/), List.of("org.eclipse.dspace.dcp.vc.type:#:read"));
+
+        assertThat(res).isFailed();
+        assertThat(res.reason()).isEqualTo(QueryFailure.Reason.INVALID_SCOPE);
+        verifyNoInteractions(storeMock);
+    }
+
+    // a custom transformer may return no criteria for a scope, which must not turn into a query for all credentials
+    @Test
+    void query_requestedScopeTransformedToNoCriteria_shouldReturnFailure() {
+        ScopeToCriterionTransformer transformer = mock();
+        when(transformer.transformScope(TEST_PARTICIPANT_CONTEXT_ID, "allowed")).thenReturn(Result.success(List.of(new Criterion("verifiableCredential.credential.type", "contains", "TestCredential"))));
+        when(transformer.transformScope(TEST_PARTICIPANT_CONTEXT_ID, "unrestricted")).thenReturn(Result.success(List.of()));
+        var resolver = new CredentialQueryResolverImpl(storeMock, transformer, revocationServiceRegistry, monitor, Clock.systemUTC());
+
+        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID, createPresentationQuery("unrestricted"), List.of("allowed"));
+
+        assertThat(res).isFailed();
+        assertThat(res.reason()).isEqualTo(QueryFailure.Reason.INVALID_SCOPE);
+        assertThat(res.getFailureDetail()).contains("Scope 'unrestricted' does not restrict the credentials it selects.");
+        verifyNoInteractions(storeMock);
+    }
+
+    @Test
+    void query_accessTokenScopeTransformedToNoCriteria_shouldReturnFailure() {
+        ScopeToCriterionTransformer transformer = mock();
+        when(transformer.transformScope(TEST_PARTICIPANT_CONTEXT_ID, "unrestricted")).thenReturn(Result.success(List.of()));
+        var resolver = new CredentialQueryResolverImpl(storeMock, transformer, revocationServiceRegistry, monitor, Clock.systemUTC());
+
+        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID, createPresentationQuery("unrestricted"), List.of("unrestricted"));
+
+        assertThat(res).isFailed();
+        assertThat(res.reason()).isEqualTo(QueryFailure.Reason.INVALID_SCOPE);
+        assertThat(res.getFailureDetail()).contains("Scope 'unrestricted' does not restrict the credentials it selects.");
+        verifyNoInteractions(storeMock);
     }
 
     @Test

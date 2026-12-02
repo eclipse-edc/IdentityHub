@@ -137,6 +137,11 @@ public class EdcScopeToCriterionTransformer implements ScopeToCriterionTransform
         }
 
         var lastHashIndex = discriminator.lastIndexOf("#");
+        var typePart = discriminator.substring(lastHashIndex + 1);
+        if (typePart.isBlank()) {
+            // a scope without a type would select every credential, or every credential of a context
+            return failure("Scope string cannot be converted: no credential type given in discriminator '%s'".formatted(discriminator));
+        }
 
         if (lastHashIndex == -1) {
             // No hash found, treat entire string as type
@@ -151,11 +156,7 @@ public class EdcScopeToCriterionTransformer implements ScopeToCriterionTransform
             list.add(contextCriterion);
         }
 
-        var typePart = discriminator.substring(lastHashIndex + 1);
-        if (!typePart.isEmpty()) {
-            var typeCriterion = new Criterion(TYPE_OPERAND, CONTAINS_OPERATOR, typePart);
-            list.add(typeCriterion);
-        }
+        list.add(new Criterion(TYPE_OPERAND, CONTAINS_OPERATOR, typePart));
 
         return success(list);
     }
