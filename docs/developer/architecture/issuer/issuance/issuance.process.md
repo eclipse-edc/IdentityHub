@@ -277,7 +277,8 @@ of the `AttestationSourceFactory`, which instantiates an `AttestationSource` res
 When an issuance request is received, the Issuer Service will collect all `CredentialDefinition`s and combine the
 `attestations` into a set to eliminate duplicates. An `AttestationContext` will be created containing the holder
 `DID` and any `ClaimTokens` associated with Verified Presentations (validated) gathered as part of the issuance
-protocol. These will be passed to the `AttestationPipeline` for evaluation:
+protocol. The validated claims of the Holder's Self-Issued ID token are available under the
+`AttestationContext.SELF_ISSUED_TOKEN_CLAIMS` key. These will be passed to the `AttestationPipeline` for evaluation:
 
 ```java
 public interface AttestationPipeline {

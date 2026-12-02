@@ -44,8 +44,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
 import static org.eclipse.edc.identityhub.verifiablecredentials.testfixtures.JwtCreationUtil.generateJwt;
 import static org.eclipse.edc.identityhub.verifiablecredentials.testfixtures.VerifiableCredentialTestUtil.generateEcKey;
+import static org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationContext.SELF_ISSUED_TOKEN_CLAIMS;
 import static org.eclipse.edc.junit.assertions.AbstractResultAssert.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -60,10 +64,9 @@ public class DcpHolderTokenVerifierImplTest {
 
     public static final String ISSUER_DID = "did:web:issuer";
     public static final String PARTICIPANT_DID = "did:web:participant";
-    private static final String ISSUER_PARTICIPANT_CONTEXT_ID = "holderId";
     public static final String DID_WEB_PARTICIPANT_KEY_1 = "did:web:participant#key1";
     public static final ECKey PARTICIPANT_KEY = generateEcKey(DID_WEB_PARTICIPANT_KEY_1);
-
+    private static final String ISSUER_PARTICIPANT_CONTEXT_ID = "holderId";
     private final TokenValidationRulesRegistry rulesRegistry = mock();
     private final TokenValidationService tokenValidationService = mock();
     private final PublicKeyResolver publicKeyResolver = mock();
@@ -104,7 +107,7 @@ public class DcpHolderTokenVerifierImplTest {
         var result = dcpIssuerTokenVerifier.verify(participantContext, token);
 
         assertThat(result).isSucceeded()
-                .satisfies(context -> org.assertj.core.api.Assertions.assertThat(context.accessToken()).isEqualTo("holder-access-token"));
+                .satisfies(context -> assertThat(context.accessToken()).isEqualTo("holder-access-token"));
     }
 
     @Test
@@ -118,7 +121,102 @@ public class DcpHolderTokenVerifierImplTest {
         var result = dcpIssuerTokenVerifier.verify(participantContext, token);
 
         assertThat(result).isSucceeded()
-                .satisfies(context -> org.assertj.core.api.Assertions.assertThat(context.accessToken()).isNull());
+                .satisfies(context -> assertThat(context.accessToken()).isNull());
+    }
+
+    @Test
+    void verify_shouldExposeValidatedClaims() {
+        var token = TokenRepresentation.Builder.newInstance().token(generateToken()).build();
+        // a claim that is not in the token proves that the claims returned by the validation are exposed
+        var validatedClaims = ClaimToken.Builder.newInstance().claim("iss", PARTICIPANT_DID).claim("validated", "yes").build();
+
+        when(holderStore.query(any())).thenReturn(StoreResult.success(List.of(createHolder(PARTICIPANT_DID, PARTICIPANT_DID, PARTICIPANT_DID))));
+        when(tokenValidationService.validate(anyString(), any(), anyList())).thenReturn(Result.success(validatedClaims));
+
+        var result = dcpIssuerTokenVerifier.verify(participantContext, token);
+
+        assertThat(result).isSucceeded()
+                .satisfies(context -> assertThat(context.claims())
+                        .containsExactly(entry(SELF_ISSUED_TOKEN_CLAIMS, validatedClaims)));
+    }
+
+    @Test
+    void verify_shouldExposeValidatedClaimsToAttestations() {
+        var token = TokenRepresentation.Builder.newInstance().token(generateToken()).build();
+        var validatedClaims = ClaimToken.Builder.newInstance().claim("iss", PARTICIPANT_DID).build();
+
+        when(holderStore.query(any())).thenReturn(StoreResult.success(List.of(createHolder(PARTICIPANT_DID, PARTICIPANT_DID, PARTICIPANT_DID))));
+        when(tokenValidationService.validate(anyString(), any(), anyList())).thenReturn(Result.success(validatedClaims));
+
+        var result = dcpIssuerTokenVerifier.verify(participantContext, token);
+
+        assertThat(result).isSucceeded().satisfies(context -> {
+            var attestationContext = new DcpAttestationContext(context);
+            assertThat(attestationContext.getClaimToken(SELF_ISSUED_TOKEN_CLAIMS)).isSameAs(validatedClaims);
+            assertThat(attestationContext.getClaimToken("unknown")).isNull();
+        });
+    }
+
+    @Test
+    void verify_withAccessToken_shouldExposeAccessTokenAndClaims() {
+        var token = TokenRepresentation.Builder.newInstance().token(generateToken()).build();
+        var validatedClaims = ClaimToken.Builder.newInstance()
+                .claim("token", "holder-access-token")
+                .build();
+
+        when(holderStore.query(any())).thenReturn(StoreResult.success(List.of(createHolder(PARTICIPANT_DID, PARTICIPANT_DID, PARTICIPANT_DID))));
+        when(tokenValidationService.validate(anyString(), any(), anyList())).thenReturn(Result.success(validatedClaims));
+
+        var result = dcpIssuerTokenVerifier.verify(participantContext, token);
+
+        assertThat(result).isSucceeded().satisfies(context -> {
+            assertThat(context.accessToken()).isEqualTo("holder-access-token");
+            assertThat(context.claims()).containsExactly(entry(SELF_ISSUED_TOKEN_CLAIMS, validatedClaims));
+        });
+    }
+
+    @Test
+    void verify_withAccessTokenAndOtherClaims_shouldExposeAllClaims() {
+        var token = TokenRepresentation.Builder.newInstance().token(generateToken()).build();
+        var validatedClaims = ClaimToken.Builder.newInstance()
+                .claim("token", "holder-access-token")
+                .claim("iss", PARTICIPANT_DID)
+                .claim("sub", PARTICIPANT_DID)
+                .claim("aud", PARTICIPANT_DID)
+                .claim("jti", "token-id")
+                .claim("custom", Map.of("nested", "value"))
+                .build();
+
+        when(holderStore.query(any())).thenReturn(StoreResult.success(List.of(createHolder(PARTICIPANT_DID, PARTICIPANT_DID, PARTICIPANT_DID))));
+        when(tokenValidationService.validate(anyString(), any(), anyList())).thenReturn(Result.success(validatedClaims));
+
+        var result = dcpIssuerTokenVerifier.verify(participantContext, token);
+
+        assertThat(result).isSucceeded().satisfies(context -> {
+            assertThat(context.accessToken()).isEqualTo("holder-access-token");
+            var claims = new DcpAttestationContext(context).getClaimToken(SELF_ISSUED_TOKEN_CLAIMS);
+            assertThat(claims).isNotNull();
+            assertThat(claims.getClaims()).containsOnly(
+                    entry("token", "holder-access-token"),
+                    entry("iss", PARTICIPANT_DID),
+                    entry("sub", PARTICIPANT_DID),
+                    entry("aud", PARTICIPANT_DID),
+                    entry("jti", "token-id"),
+                    entry("custom", Map.of("nested", "value")));
+        });
+    }
+
+    @Test
+    void verify_claimsShouldBeImmutable() {
+        var token = TokenRepresentation.Builder.newInstance().token(generateToken()).build();
+
+        when(holderStore.query(any())).thenReturn(StoreResult.success(List.of(createHolder(PARTICIPANT_DID, PARTICIPANT_DID, PARTICIPANT_DID))));
+        when(tokenValidationService.validate(anyString(), any(), anyList())).thenReturn(Result.success(ClaimToken.Builder.newInstance().build()));
+
+        var result = dcpIssuerTokenVerifier.verify(participantContext, token);
+
+        assertThat(result).isSucceeded().satisfies(context -> assertThatThrownBy(() -> context.claims().put("other", ClaimToken.Builder.newInstance().build()))
+                .isInstanceOf(UnsupportedOperationException.class));
     }
 
     @Test
@@ -240,29 +338,6 @@ public class DcpHolderTokenVerifierImplTest {
         verifyNoInteractions(holderStore, tokenValidationService);
     }
 
-    private String signedToken(String issuer, String kid) throws JOSEException {
-        var claims = new JWTClaimsSet.Builder()
-                .audience(ISSUER_DID)
-                .issuer(issuer)
-                .subject(issuer)
-                .jwtID(UUID.randomUUID().toString())
-                .expirationTime(Date.from(Instant.now().plusSeconds(3600)))
-                .build();
-        var jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.ES256).keyID(kid).build(), claims);
-        jwt.sign(new ECDSASigner(PARTICIPANT_KEY.toECPrivateKey()));
-        return jwt.serialize();
-    }
-
-    private Holder createHolder(String id, String did, String name) {
-        return Holder.Builder.newInstance()
-                .participantContextId(ISSUER_PARTICIPANT_CONTEXT_ID)
-                .holderId(id)
-                .did(did)
-                .holderName(name)
-                .build();
-    }
-
-
     @Test
     void verify_participantNotFound_doesNotValidateToken() {
         var token = TokenRepresentation.Builder.newInstance().token(generateToken()).build();
@@ -309,8 +384,59 @@ public class DcpHolderTokenVerifierImplTest {
         var result = verifier.verify(participantContext, token);
 
         assertThat(result).isSucceeded()
-                .satisfies(context -> org.assertj.core.api.Assertions.assertThat(context.holder().isAnonymous()).isTrue());
+                .satisfies(context -> assertThat(context.holder().isAnonymous()).isTrue());
         Mockito.verify(holderStore).create(argThat(holder -> holder.getDid().equals(PARTICIPANT_DID) && holder.isAnonymous()));
+    }
+
+    @Test
+    void verify_anonymousHolder_shouldExposeValidatedClaims() {
+        var verifier = new DcpHolderTokenVerifierImpl(rulesRegistry, tokenValidationService, publicKeyResolver, holderStore, true);
+        var token = TokenRepresentation.Builder.newInstance().token(generateToken()).build();
+        var validatedClaims = ClaimToken.Builder.newInstance().claim("iss", PARTICIPANT_DID).build();
+        when(holderStore.query(any())).thenReturn(StoreResult.success(List.of()));
+        when(holderStore.create(any())).thenReturn(StoreResult.success());
+        when(tokenValidationService.validate(anyString(), any(), anyList())).thenReturn(Result.success(validatedClaims));
+
+        var result = verifier.verify(participantContext, token);
+
+        assertThat(result).isSucceeded()
+                .satisfies(context -> assertThat(context.claims())
+                        .containsExactly(entry(SELF_ISSUED_TOKEN_CLAIMS, validatedClaims)));
+    }
+
+    @Test
+    void verify_anonymousHolder_creationFails_shouldFail() {
+        var verifier = new DcpHolderTokenVerifierImpl(rulesRegistry, tokenValidationService, publicKeyResolver, holderStore, true);
+        var token = TokenRepresentation.Builder.newInstance().token(generateToken()).build();
+        when(holderStore.query(any())).thenReturn(StoreResult.success(List.of()));
+        when(holderStore.create(any())).thenReturn(StoreResult.alreadyExists("exists"));
+        when(tokenValidationService.validate(anyString(), any(), anyList())).thenReturn(Result.success(ClaimToken.Builder.newInstance().build()));
+
+        var result = verifier.verify(participantContext, token);
+
+        assertThat(result).isFailed();
+    }
+
+    private String signedToken(String issuer, String kid) throws JOSEException {
+        var claims = new JWTClaimsSet.Builder()
+                .audience(ISSUER_DID)
+                .issuer(issuer)
+                .subject(issuer)
+                .jwtID(UUID.randomUUID().toString())
+                .expirationTime(Date.from(Instant.now().plusSeconds(3600)))
+                .build();
+        var jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.ES256).keyID(kid).build(), claims);
+        jwt.sign(new ECDSASigner(PARTICIPANT_KEY.toECPrivateKey()));
+        return jwt.serialize();
+    }
+
+    private Holder createHolder(String id, String did, String name) {
+        return Holder.Builder.newInstance()
+                .participantContextId(ISSUER_PARTICIPANT_CONTEXT_ID)
+                .holderId(id)
+                .did(did)
+                .holderName(name)
+                .build();
     }
 
     private String generateToken() {

@@ -21,7 +21,9 @@ import org.eclipse.edc.identityhub.verification.IssuerKeyIdRule;
 import org.eclipse.edc.identityhub.verification.SelfIssuedTokenPrecheck;
 import org.eclipse.edc.issuerservice.spi.holder.model.Holder;
 import org.eclipse.edc.issuerservice.spi.holder.store.HolderStore;
+import org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationContext;
 import org.eclipse.edc.keys.spi.PublicKeyResolver;
+import org.eclipse.edc.spi.iam.ClaimToken;
 import org.eclipse.edc.spi.iam.TokenRepresentation;
 import org.eclipse.edc.spi.query.Criterion;
 import org.eclipse.edc.spi.query.QuerySpec;
@@ -39,13 +41,15 @@ import java.util.UUID;
 
 import static org.eclipse.edc.identityhub.protocols.dcp.issuer.DcpIssuerCoreExtension.DCP_ISSUER_SELF_ISSUED_TOKEN_CONTEXT;
 import static org.eclipse.edc.identityhub.spi.verification.SelfIssuedTokenConstants.TOKEN_CLAIM;
+import static org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationContext.SELF_ISSUED_TOKEN_CLAIMS;
 
 /**
  * {@link DcpHolderTokenVerifier} that looks up the sender among the {@link Holder}s of the addressed participant
  * context before it resolves the sender's DID to validate the token. The token must pass the rules registered under
  * {@link DcpIssuerCoreExtension#DCP_ISSUER_SELF_ISSUED_TOKEN_CONTEXT} and name the DID of the participant context as
  * audience. An unknown sender is rejected, unless anonymous Holders are allowed: it is then stored as anonymous
- * {@link Holder} once its token is validated.
+ * {@link Holder} once its token is validated. The validated claims are exposed under
+ * {@link AttestationContext#SELF_ISSUED_TOKEN_CLAIMS}.
  */
 public class DcpHolderTokenVerifierImpl implements DcpHolderTokenVerifier {
 
@@ -82,9 +86,9 @@ public class DcpHolderTokenVerifierImpl implements DcpHolderTokenVerifier {
                     }
                     return validateToken(issuerContext, tokenRepresentation, unverified.keyId())
                             // an anonymous Holder is only recorded once it has proven control over its DID
-                            .compose(accessToken -> holder.map(ServiceResult::success)
+                            .compose(claims -> holder.map(ServiceResult::success)
                                     .orElseGet(() -> createAnonymousHolder(participantContextId, unverified.issuer()))
-                                    .map(h -> new DcpRequestContext(h, Map.of(), accessToken)));
+                                    .map(h -> toRequestContext(h, claims)));
                 });
     }
 
@@ -113,7 +117,13 @@ public class DcpHolderTokenVerifierImpl implements DcpHolderTokenVerifier {
         return ServiceResult.from(store.create(newHolder)).map(u -> newHolder);
     }
 
-    private ServiceResult<String> validateToken(IdentityHubParticipantContext issuerContext, TokenRepresentation token, String kid) {
+    private DcpRequestContext toRequestContext(Holder holder, ClaimToken claims) {
+        // the Holder may grant access to its Credential Service by embedding an access token, which must be presented
+        // back to it when the credentials are delivered
+        return new DcpRequestContext(holder, Map.of(SELF_ISSUED_TOKEN_CLAIMS, claims), claims.getStringClaim(TOKEN_CLAIM));
+    }
+
+    private ServiceResult<ClaimToken> validateToken(IdentityHubParticipantContext issuerContext, TokenRepresentation token, String kid) {
 
         var newRules = new ArrayList<TokenValidationRule>();
         newRules.add(new IssuerKeyIdRule(kid));
@@ -123,9 +133,7 @@ public class DcpHolderTokenVerifierImpl implements DcpHolderTokenVerifier {
         if (res.failed()) {
             return ServiceResult.unauthorized("Token validation failed: " + res.getFailureDetail());
         }
-        // the Holder may grant access to its Credential Service by embedding an access token, which must be presented
-        // back to it when the credentials are delivered
-        return ServiceResult.success(res.getContent().getStringClaim(TOKEN_CLAIM));
+        return ServiceResult.success(res.getContent());
     }
 
 }
