@@ -195,17 +195,20 @@ public class CredentialQueryResolverImpl implements CredentialQueryResolver {
 
     /**
      * Converts scope strings to {@link Criterion} lists, keyed by the scope string. Repeated scope strings are converted
-     * only once. Fails if any scope string cannot be converted.
+     * only once. Fails if any scope string cannot be converted or converts to no criteria, because such a scope would
+     * select every credential of the participant context.
      */
     private Result<Map<String, List<Criterion>>> parseScopes(String participantContextId, List<String> scopes) {
         var criteria = new LinkedHashMap<String, List<Criterion>>();
         var failures = new ArrayList<String>();
         scopes.stream().distinct().forEach(scope -> {
             var result = scopeTransformer.transformScope(participantContextId, scope);
-            if (result.succeeded()) {
-                criteria.put(scope, result.getContent());
-            } else {
+            if (result.failed()) {
                 failures.addAll(result.getFailureMessages());
+            } else if (result.getContent().isEmpty()) {
+                failures.add("Scope '%s' does not restrict the credentials it selects.".formatted(scope));
+            } else {
+                criteria.put(scope, result.getContent());
             }
         });
         return failures.isEmpty() ? success(criteria) : failure(failures);

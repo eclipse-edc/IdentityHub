@@ -23,7 +23,8 @@ import java.util.List;
  * Converts a scope string to a {@link Criterion} object. Implementations must be able to parse the shape of the
  * scope string and convert it into a {@link Criterion}.
  * <p>
- * The shape of the scope string is specific to the dataspace.
+ * The shape of the scope string is specific to the dataspace. A scope that converts to an empty list of criteria is
+ * rejected as invalid, because it would select every credential of the participant context.
  */
 @FunctionalInterface
 public interface ScopeToCriterionTransformer {
