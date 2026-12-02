@@ -24,7 +24,16 @@ import org.jetbrains.annotations.Nullable;
 public interface AttestationContext {
 
     /**
+     * Key of the validated claims of the Holder's Self-Issued ID token. They include the access token to the Holder's
+     * Credential Service, if the Holder supplied one.
+     */
+    String SELF_ISSUED_TOKEN_CLAIMS = "selfIssuedTokenClaims";
+
+    /**
      * Returns validated token claims for the current request.
+     *
+     * @param type the key of the claims, for example {@link #SELF_ISSUED_TOKEN_CLAIMS}
+     * @return the claims, or {@code null} if there are none for that key
      */
     @Nullable
     ClaimToken getClaimToken(String type);
