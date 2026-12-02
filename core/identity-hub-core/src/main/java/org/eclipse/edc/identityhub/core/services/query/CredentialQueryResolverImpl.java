@@ -50,7 +50,7 @@ import static org.eclipse.edc.spi.result.Result.success;
 /**
  * {@link CredentialQueryResolver} that converts scopes to query criteria with the {@link ScopeToCriterionTransformer}
  * and looks up the matching holder credentials in the {@link CredentialStore}. Returns the credentials that match the
- * requested scopes and are granted by the access token scopes, or all granted ones if no scopes are requested. A query
+ * requested scopes and are granted by the access token scopes. A query that requests no scopes is invalid, and a query
  * that requests scopes while the access token grants none is unauthorized. Credentials that are superseded, not yet
  * valid, expired, revoked or suspended are left out. Presentation definitions are not supported.
  */
@@ -77,6 +77,9 @@ public class CredentialQueryResolverImpl implements CredentialQueryResolver {
             throw new UnsupportedOperationException("Querying with a DIF Presentation Exchange definition is not yet supported.");
         }
         var requestedScopes = query.getScopes().stream().distinct().toList();
+        if (requestedScopes.isEmpty()) {
+            return QueryResult.noScopeFound("The query does not request any scopes.");
+        }
         // check that all access token scopes are valid
         var accessTokenScopesParseResult = parseScopes(participantContextId, accessTokenScopes);
         if (accessTokenScopesParseResult.failed()) {
@@ -85,23 +88,10 @@ public class CredentialQueryResolverImpl implements CredentialQueryResolver {
         var allowedScopes = accessTokenScopesParseResult.getContent();
 
         if (allowedScopes.isEmpty()) {
-            // no scopes granted, no scopes requested, return empty list
-            if (requestedScopes.isEmpty()) {
-                return QueryResult.success(Stream.empty());
-            }
             // no scopes granted, but some requested -> unauthorized! This is a shortcut to save some database communication
             var msg = "Permission was not granted on any credentials (empty access token scope list), but %d were requested.".formatted(requestedScopes.size());
             monitor.warning(msg);
             return QueryResult.unauthorized(msg);
-        }
-
-        // the client did not request any scopes, so we simply return all they have access to
-        if (requestedScopes.isEmpty()) {
-            var allowedCredentials = queryCredentials(allowedScopes.values(), participantContextId);
-            if (allowedCredentials.failed()) {
-                return QueryResult.storageFailure(allowedCredentials.getFailureMessages());
-            }
-            return QueryResult.success(validCredentials(allowedCredentials.getContent().stream()));
         }
 
         // requested scopes that are also access token scopes are granted as they are, only the others have to be

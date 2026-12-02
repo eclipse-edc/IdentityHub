@@ -307,6 +307,48 @@ public class PresentationApiEndToEndTest {
                     .body("[0].message", containsString("Must not contain more than 100 scopes, but contained 101."));
         }
 
+        @ParameterizedTest
+        @ValueSource(strings = {
+                "[{ \"@id\": \"urn:x\" }]",
+                "[\"org.eclipse.dspace.dcp.vc.type:AlumniCredential:read\", { \"@id\": \"urn:x\" }]",
+                "[{ \"@value\": \"org.eclipse.dspace.dcp.vc.type:AlumniCredential:read\", \"@type\": \"urn:x\" }, { \"@id\": \"urn:x\" }]",
+                "[{}]",
+                "[null]",
+                "[1]",
+                "[true]",
+                "[\"\"]",
+                "[\" \"]",
+                "[\"   \"]",
+                "[\"org.eclipse.dspace.dcp.vc.type:AlumniCredential:read\", \" \"]",
+                "[]",
+                "[\" org.eclipse.dspace.dcp.vc.type:AlumniCredential:read\"]",
+                "[\"org.eclipse.dspace.dcp.vc.type:AlumniCredential:read \"]",
+                "[\"org.eclipse.dspace.dcp.vc.type:AlumniCredential:read  org.eclipse.dspace.dcp.vc.type:AlumniCredential:read\"]"
+        })
+        void query_invalidScope_shouldReturn400(String scope, IdentityHub identityHub, CredentialStore store) throws JOSEException, JacksonException {
+            storeCredential(TestData.VC_EXAMPLE, CredentialFormat.VC1_0_JWT, store);
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq("did:web:consumer#key1"))).thenReturn(Result.success(CONSUMER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq("did:web:provider#key1"))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+
+            var query = """
+                    {
+                      "@context": [
+                        "https://w3id.org/dspace-dcp/v1.0/dcp.jsonld"
+                      ],
+                      "@type": "PresentationQueryMessage",
+                      "scope": %s
+                    }
+                    """.formatted(scope);
+            identityHub.getCredentialsEndpoint().baseRequest()
+                    .contentType(JSON)
+                    .header(AUTHORIZATION, "Bearer " + generateSiToken())
+                    .body(query)
+                    .post("/v1/participants/%s/presentations/query".formatted(TEST_PARTICIPANT_CONTEXT_ID))
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(400);
+        }
+
         @Test
         void query_withPresentationDefinition_shouldReturn501(IdentityHub identityHub) throws JOSEException {
             when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq("did:web:consumer#key1"))).thenReturn(Result.success(CONSUMER_KEY.toPublicKey()));
@@ -803,7 +845,6 @@ public class PresentationApiEndToEndTest {
             storeCredential(TestData.VC_EXAMPLE, CredentialFormat.VC1_0_JWT, store);
             storeCredential(TestData.VC_EXAMPLE_OTHER_NAMESPACE, CredentialFormat.VC1_0_JWT, store);
 
-            // providing no specific scope should cause all credentials to be returned -> clash
             var token = generateSiToken();
 
             when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq("did:web:consumer#key1"))).thenReturn(Result.success(CONSUMER_KEY.toPublicKey()));
@@ -838,7 +879,6 @@ public class PresentationApiEndToEndTest {
             storeCredential(TestData.VC_EXAMPLE, CredentialFormat.VC1_0_JWT, store);
             storeCredential(TestData.VC_EXAMPLE_OTHER_NAMESPACE, CredentialFormat.VC1_0_JWT, store);
 
-            // providing no specific scope should cause all credentials to be returned -> clash
             var token = generateSiToken("org.eclipse.dspace.dcp.vc.type:https://example.org/2026/foo/bar#AlumniCredential:read");
 
             when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq("did:web:consumer#key1"))).thenReturn(Result.success(CONSUMER_KEY.toPublicKey()));
@@ -874,7 +914,6 @@ public class PresentationApiEndToEndTest {
             // both these credentials have the same type, but difference namespaces/contexts
             storeCredential(TestData.VC_EXAMPLE, CredentialFormat.VC1_0_JWT, store);
 
-            // providing no specific scope should cause all credentials to be returned -> clash
             var token = generateSiToken(scope);
 
             when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq("did:web:consumer#key1"))).thenReturn(Result.success(CONSUMER_KEY.toPublicKey()));
@@ -908,7 +947,6 @@ public class PresentationApiEndToEndTest {
             // both these credentials have the same type, but difference namespaces/contexts
             var credResource = storeCredential(TestData.VC_EXAMPLE_OTHER_NAMESPACE, CredentialFormat.VC1_0_JWT, store);
 
-            // providing no specific scope should cause all credentials to be returned -> clash
 
             when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq("did:web:consumer#key1"))).thenReturn(Result.success(CONSUMER_KEY.toPublicKey()));
             when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq("did:web:provider#key1"))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));

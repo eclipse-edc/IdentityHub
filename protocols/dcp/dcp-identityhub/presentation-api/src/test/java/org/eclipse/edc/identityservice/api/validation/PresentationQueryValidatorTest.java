@@ -15,8 +15,11 @@
 package org.eclipse.edc.identityservice.api.validation;
 
 
+import jakarta.json.Json;
 import jakarta.json.JsonArray;
 import jakarta.json.JsonObject;
+import jakarta.json.JsonObjectBuilder;
+import jakarta.json.JsonValue;
 import org.eclipse.edc.iam.decentralizedclaims.spi.DcpConstants;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.presentationdefinition.Constraints;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.presentationdefinition.Field;
@@ -29,11 +32,19 @@ import org.eclipse.edc.jsonld.spi.JsonLdKeywords;
 import org.eclipse.edc.jsonld.spi.JsonLdNamespace;
 import org.eclipse.edc.jsonld.util.JacksonJsonLd;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.ArgumentsProvider;
+import org.junit.jupiter.params.provider.ArgumentsSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.support.ParameterDeclarations;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static jakarta.json.Json.createArrayBuilder;
 import static jakarta.json.Json.createObjectBuilder;
@@ -126,6 +137,82 @@ class PresentationQueryValidatorTest {
         assertThat(validator.validate(jo)).isFailed().detail().contains("Must not contain more than 3 scopes, but contained 4.");
     }
 
+    @ParameterizedTest
+    @ArgumentsSource(InvalidScopeValues.class)
+    void validate_withInvalidScope_fails(JsonValue invalidScope) {
+        var jo = createObjectBuilder()
+                .add(namespace.toIri(PRESENTATION_QUERY_MESSAGE_SCOPE_TERM), createArrayBuilder().add(invalidScope))
+                .build();
+
+        assertThat(validator.validate(jo)).isFailed().detail().contains("Scope at index 0 is not a string, or is blank.");
+    }
+
+    @ParameterizedTest
+    @ArgumentsSource(InvalidScopeValues.class)
+    void validate_withInvalidScopeAfterValidScope_fails(JsonValue invalidScope) {
+        var jo = createObjectBuilder()
+                .add(namespace.toIri(PRESENTATION_QUERY_MESSAGE_SCOPE_TERM), createArrayBuilder()
+                        .add(createObjectBuilder().add(JsonLdKeywords.VALUE, "scope1"))
+                        .add(invalidScope))
+                .build();
+
+        assertThat(validator.validate(jo)).isFailed().detail().contains("Scope at index 1 is not a string, or is blank.");
+    }
+
+    @Test
+    void validate_withValidScopeAfterInvalidScope_fails() {
+        var jo = createObjectBuilder()
+                .add(namespace.toIri(PRESENTATION_QUERY_MESSAGE_SCOPE_TERM), createArrayBuilder()
+                        .add(createObjectBuilder().add(JsonLdKeywords.ID, "urn:x"))
+                        .add(createObjectBuilder().add(JsonLdKeywords.VALUE, "scope1")))
+                .build();
+
+        assertThat(validator.validate(jo)).isFailed().detail().contains("Scope at index 0 is not a string, or is blank.");
+    }
+
+    @Test
+    void validate_withNonStringScopeAndPresentationDefinition_fails() throws JacksonException {
+        var presDef = PresentationDefinition.Builder.newInstance()
+                .id(UUID.randomUUID().toString())
+                .inputDescriptors(List.of(InputDescriptor.Builder.newInstance().id(UUID.randomUUID().toString()).constraints(new Constraints(List.of(Field.Builder.newInstance().build()))).build()))
+                .build();
+        var jo = createObjectBuilder()
+                .add(namespace.toIri(PRESENTATION_QUERY_MESSAGE_SCOPE_TERM), createArrayBuilder().add(createObjectBuilder().add(JsonLdKeywords.ID, "urn:x")))
+                .add(namespace.toIri(PRESENTATION_QUERY_MESSAGE_DEFINITION_TERM), createPresentationDefArray(presDef))
+                .build();
+
+        assertThat(validator.validate(jo)).isFailed().detail().contains("not both.");
+    }
+
+    @Test
+    void validate_withScopeOfNullValue_fails() {
+        var jo = createObjectBuilder()
+                .add(namespace.toIri(PRESENTATION_QUERY_MESSAGE_SCOPE_TERM), createArrayBuilder().add(createObjectBuilder().add(JsonLdKeywords.VALUE, JsonValue.NULL)))
+                .build();
+
+        assertThat(validator.validate(jo)).isFailed().detail().contains("Must contain either a non-null, non-empty 'scopes' property or a non-empty 'presentationDefinition' property.");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { " scope1", "scope1 ", "scope1  scope2", " scope1 scope2 " })
+    void validate_withEmptySpaceSeparatedPart_fails(String scope) {
+        var jo = createObjectBuilder()
+                .add(namespace.toIri(PRESENTATION_QUERY_MESSAGE_SCOPE_TERM), createScopeArray("scope0", scope))
+                .build();
+
+        assertThat(validator.validate(jo)).isFailed().detail().contains("Scope at index 1 has an empty space-separated part.");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "scope1", "scope1 scope2", "scope1\tscope2" })
+    void validate_withoutEmptySpaceSeparatedPart_success(String scope) {
+        var jo = createObjectBuilder()
+                .add(namespace.toIri(PRESENTATION_QUERY_MESSAGE_SCOPE_TERM), createScopeArray(scope))
+                .build();
+
+        assertThat(validator.validate(jo)).isSucceeded();
+    }
+
     private JsonArray createScopeArray(String... scopes) {
         var array = createArrayBuilder();
         for (var scope : scopes) {
@@ -149,5 +236,24 @@ class PresentationQueryValidatorTest {
                         .add(JsonLdKeywords.VALUE, MAPPER.readValue(val, JsonObject.class))
                         .build())
                 .build();
+    }
+
+    private static class InvalidScopeValues implements ArgumentsProvider {
+        @Override
+        public Stream<? extends Arguments> provideArguments(ParameterDeclarations parameters, ExtensionContext context) {
+            return Stream.of(
+                    createObjectBuilder().add(JsonLdKeywords.VALUE, ""),
+                    createObjectBuilder().add(JsonLdKeywords.VALUE, " "),
+                    createObjectBuilder().add(JsonLdKeywords.VALUE, "   "),
+                    createObjectBuilder().add(JsonLdKeywords.VALUE, "\t\n"),
+                    createObjectBuilder().add(JsonLdKeywords.VALUE, 1),
+                    createObjectBuilder().add(JsonLdKeywords.VALUE, true),
+                    createObjectBuilder().add(JsonLdKeywords.VALUE, createObjectBuilder().add("foo", "bar")),
+                    createObjectBuilder().add(JsonLdKeywords.ID, "urn:x"),
+                    createObjectBuilder().add(JsonLdKeywords.TYPE, createArrayBuilder().add("urn:type")),
+                    createObjectBuilder(),
+                    Json.createValue("scope1")
+            ).map(value -> value instanceof JsonObjectBuilder builder ? builder.build() : value).map(Arguments::of);
+        }
     }
 }
