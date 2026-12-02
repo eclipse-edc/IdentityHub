@@ -99,7 +99,7 @@ public class LocalStatusListCredentialPublisherExtension implements ServiceExten
     }
 
     private @NotNull String baseUrl() {
-        return ofNullable(callbackAddress).orElse("http://%s:%s%s".formatted(hostname.get(), config.port(), config.path()));
+        return ofNullable(callbackAddress).orElseGet(() -> "http://%s:%s%s".formatted(hostname.get(), config.port(), config.path()));
     }
 
     @Settings

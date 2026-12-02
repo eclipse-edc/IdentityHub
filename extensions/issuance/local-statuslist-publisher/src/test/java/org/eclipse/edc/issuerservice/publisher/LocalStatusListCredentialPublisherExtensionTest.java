@@ -40,6 +40,8 @@ import java.time.Instant;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -63,6 +65,7 @@ class LocalStatusListCredentialPublisherExtensionTest {
     private static final String TEST_CREDENTIAL = "TestCredential";
     private static final String DID_WEB_ISSUER = "did:web:issuer";
     private final Monitor monitor = mock();
+    private final Hostname hostname = mock();
     private final VerifiableCredential credential = VerifiableCredential.Builder.newInstance()
             .type(TEST_CREDENTIAL)
             .credentialSubject(new CredentialSubject())
@@ -88,7 +91,6 @@ class LocalStatusListCredentialPublisherExtensionTest {
     void setUp(ServiceExtensionContext context) {
         TransactionContext transactionContext = spy(TransactionContext.class);
         CredentialStore credentialStore = mock(CredentialStore.class);
-        Hostname hostname = mock(Hostname.class);
         context.registerService(TransactionContext.class, transactionContext);
         context.registerService(CredentialStore.class, credentialStore);
         context.registerService(Hostname.class, hostname);
@@ -134,5 +136,47 @@ class LocalStatusListCredentialPublisherExtensionTest {
         factory.constructInstance(LocalStatusListCredentialPublisherExtension.class).initialize(context);
 
         verify(monitor, never()).warning(anyString());
+    }
+
+    @Test
+    void initialize_whenCallbackAddressIsSet_shouldNotResolveHostname(ServiceExtensionContext context, ObjectFactory factory) {
+        when(hostname.get()).thenThrow(new IllegalStateException("host name not known yet"));
+        when(context.getConfig()).thenReturn(ConfigFactory.fromMap(Map.of(CUSTOM_STATUS_LIST_CALLBACK_ADDRESS, "https://example.com" + DEFAULT_STATUS_LIST_PATH)));
+
+        var extension = factory.constructInstance(LocalStatusListCredentialPublisherExtension.class);
+
+        assertThatNoException().isThrownBy(() -> extension.initialize(context));
+        verify(hostname, never()).get();
+    }
+
+    @Test
+    void createInMemoryStatusListCredentialPublisher_whenCallbackAddressIsSet_shouldNotResolveHostname(ServiceExtensionContext context, ObjectFactory factory) {
+        when(hostname.get()).thenThrow(new IllegalStateException("host name not known yet"));
+        when(context.getConfig()).thenReturn(ConfigFactory.fromMap(Map.of(CUSTOM_STATUS_LIST_CALLBACK_ADDRESS, CUSTOM_CALLBACK_ADDRESS)));
+
+        assertThat(getStatusListPublicUrl(factory)).isEqualTo(CUSTOM_CALLBACK_ADDRESS + "/" + CREDENTIAL_ID);
+        verify(hostname, never()).get();
+    }
+
+    @Test
+    void initialize_whenCallbackAddressIsNotSet_shouldResolveHostname(ServiceExtensionContext context, ObjectFactory factory) {
+        when(hostname.get()).thenThrow(new IllegalStateException("host name not known yet"));
+
+        var extension = factory.constructInstance(LocalStatusListCredentialPublisherExtension.class);
+
+        assertThatThrownBy(() -> extension.initialize(context))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("host name not known yet");
+    }
+
+    @Test
+    void createInMemoryStatusListCredentialPublisher_whenCallbackAddressIsNotSet_shouldResolveHostname(ServiceExtensionContext context, ObjectFactory factory) {
+        when(hostname.get()).thenThrow(new IllegalStateException("host name not known yet"));
+
+        var extension = factory.constructInstance(LocalStatusListCredentialPublisherExtension.class);
+
+        assertThatThrownBy(extension::createInMemoryStatusListCredentialPublisher)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("host name not known yet");
     }
 }
