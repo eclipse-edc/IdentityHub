@@ -196,7 +196,7 @@ class CredentialQueryResolverImplTest {
                 .thenReturn(success(List.of(credential2)));
 
         var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID,
-                createPresentationQuery("org.eclipse.dspace.dcp.vc.type:TestCredential:read"), List.of("org.eclipse.dspace.dcp.vc.type:TestCredential:read"));
+                createPresentationQuery("org.eclipse.dspace.dcp.vc.type:TestCredential:read"), List.of("org.eclipse.dspace.dcp.vc.type:TestCredential:all"));
 
         assertThat(res).isSucceeded();
         assertThat(res.getContent()).usingRecursiveFieldByFieldElementComparator().containsExactly(credential2.getVerifiableCredential());
@@ -544,8 +544,40 @@ class CredentialQueryResolverImplTest {
 
         assertThat(res).isSucceeded();
         assertThat(res.getContent()).containsExactly(resource.getVerifiableCredential());
-        // one query for the access token scope and one for the requested scope
+        verify(storeMock, times(1)).query(any());
+    }
+
+    @Test
+    void query_requestedScopesEqualAccessTokenScopes_shouldQueryEachScopeOnce() {
+        var membership = createCredentialResource("MembershipCredential");
+        var other = createCredentialResource("OtherCredential");
+        when(storeMock.query(queryingFor("MembershipCredential"))).thenReturn(success(List.of(membership)));
+        when(storeMock.query(queryingFor("OtherCredential"))).thenReturn(success(List.of(other)));
+        var scopes = List.of("org.eclipse.dspace.dcp.vc.type:MembershipCredential:read", "org.eclipse.dspace.dcp.vc.type:OtherCredential:read");
+
+        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID, createPresentationQuery(scopes.toArray(String[]::new)), scopes);
+
+        assertThat(res).isSucceeded();
+        assertThat(res.getContent()).containsExactly(membership.getVerifiableCredential(), other.getVerifiableCredential());
         verify(storeMock, times(2)).query(any());
+    }
+
+    @Test
+    void query_requestedScopeNotAnAccessTokenScope_shouldQueryEachScopeOnce() {
+        var membership = createCredentialResource("VerifiableCredential", "MembershipCredential");
+        var other = createCredentialResource("VerifiableCredential", "OtherCredential");
+        var foreign = createCredentialResource("VerifiableCredential", "ForeignCredential");
+        when(storeMock.query(queryingFor("MembershipCredential"))).thenReturn(success(List.of(membership)));
+        when(storeMock.query(queryingFor("OtherCredential"))).thenReturn(success(List.of(other)));
+        when(storeMock.query(queryingFor("VerifiableCredential"))).thenReturn(success(List.of(membership, other, foreign)));
+
+        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID,
+                createPresentationQuery("org.eclipse.dspace.dcp.vc.type:MembershipCredential:read", "org.eclipse.dspace.dcp.vc.type:VerifiableCredential:read"),
+                List.of("org.eclipse.dspace.dcp.vc.type:MembershipCredential:read", "org.eclipse.dspace.dcp.vc.type:OtherCredential:read"));
+
+        assertThat(res).isSucceeded();
+        assertThat(res.getContent()).containsExactly(membership.getVerifiableCredential(), other.getVerifiableCredential());
+        verify(storeMock, times(3)).query(any());
     }
 
     @Test

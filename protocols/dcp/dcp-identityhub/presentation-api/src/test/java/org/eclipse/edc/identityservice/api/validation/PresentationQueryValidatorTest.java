@@ -46,7 +46,7 @@ class PresentationQueryValidatorTest {
     public static final ObjectMapper MAPPER = JacksonJsonLd.createObjectMapper();
     private final JsonLd jsonLd = new TitaniumJsonLd(mock());
     private final JsonLdNamespace namespace = DcpConstants.DSPACE_DCP_NAMESPACE_V_1_0;
-    private final PresentationQueryValidator validator = new PresentationQueryValidator(namespace);
+    private final PresentationQueryValidator validator = new PresentationQueryValidator(namespace, 3);
 
     @Test
     void validate_withScope_success() {
@@ -97,6 +97,41 @@ class PresentationQueryValidatorTest {
                 .build();
 
         assertThat(validator.validate(jo)).isFailed().detail().contains("Must contain either a non-null, non-empty 'scopes' property or a non-empty 'presentationDefinition' property, not both.");
+    }
+
+    @Test
+    void validate_withMaxScopes_success() {
+        var jo = createObjectBuilder()
+                .add(namespace.toIri(PRESENTATION_QUERY_MESSAGE_SCOPE_TERM), createScopeArray("scope1", "scope2", "scope3"))
+                .build();
+
+        assertThat(validator.validate(jo)).isSucceeded();
+    }
+
+    @Test
+    void validate_withTooManyScopes_fails() {
+        var jo = createObjectBuilder()
+                .add(namespace.toIri(PRESENTATION_QUERY_MESSAGE_SCOPE_TERM), createScopeArray("scope1", "scope2", "scope3", "scope4"))
+                .build();
+
+        assertThat(validator.validate(jo)).isFailed().detail().contains("Must not contain more than 3 scopes, but contained 4.");
+    }
+
+    @Test
+    void validate_withTooManySpaceSeparatedScopes_fails() {
+        var jo = createObjectBuilder()
+                .add(namespace.toIri(PRESENTATION_QUERY_MESSAGE_SCOPE_TERM), createScopeArray("scope1 scope2", "scope3 scope4"))
+                .build();
+
+        assertThat(validator.validate(jo)).isFailed().detail().contains("Must not contain more than 3 scopes, but contained 4.");
+    }
+
+    private JsonArray createScopeArray(String... scopes) {
+        var array = createArrayBuilder();
+        for (var scope : scopes) {
+            array.add(createObjectBuilder().add(JsonLdKeywords.VALUE, scope));
+        }
+        return array.build();
     }
 
     private JsonArray createScopeArray() {

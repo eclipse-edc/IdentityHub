@@ -83,6 +83,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static io.restassured.http.ContentType.JSON;
 import static jakarta.ws.rs.core.HttpHeaders.AUTHORIZATION;
@@ -100,6 +102,7 @@ import static org.eclipse.edc.identityhub.verifiablecredentials.testfixtures.Jwt
 import static org.eclipse.edc.identityhub.verifiablecredentials.testfixtures.JwtCreationUtil.generateJwt;
 import static org.eclipse.edc.identityhub.verifiablecredentials.testfixtures.JwtCreationUtil.generateSiToken;
 import static org.eclipse.edc.identityhub.verifiablecredentials.testfixtures.VerifiableCredentialTestUtil.generateEcKey;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -274,6 +277,34 @@ public class PresentationApiEndToEndTest {
                     .log().ifValidationFails()
                     .statusCode(400)
                     .body("[0].message", equalTo("Invalid JSON-LD"));
+        }
+
+        @Test
+        void query_tooManyScopes_shouldReturn400(IdentityHub identityHub) throws JOSEException {
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq("did:web:consumer#key1"))).thenReturn(Result.success(CONSUMER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq("did:web:provider#key1"))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+
+            var scopes = IntStream.rangeClosed(1, 101)
+                    .mapToObj("\"org.eclipse.dspace.dcp.vc.type:Credential%d:read\""::formatted)
+                    .collect(Collectors.joining(","));
+            var query = """
+                    {
+                      "@context": [
+                        "https://w3id.org/dspace-dcp/v1.0/dcp.jsonld"
+                      ],
+                      "@type": "PresentationQueryMessage",
+                      "scope": [%s]
+                    }
+                    """.formatted(scopes);
+            identityHub.getCredentialsEndpoint().baseRequest()
+                    .contentType(JSON)
+                    .header(AUTHORIZATION, "Bearer " + generateSiToken())
+                    .body(query)
+                    .post("/v1/participants/%s/presentations/query".formatted(TEST_PARTICIPANT_CONTEXT_ID))
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(400)
+                    .body("[0].message", containsString("Must not contain more than 100 scopes, but contained 101."));
         }
 
         @Test

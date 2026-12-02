@@ -18,6 +18,7 @@ import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.instrumentation.annotations.WithSpan;
 import org.eclipse.edc.iam.decentralizedclaims.spi.model.PresentationQueryMessage;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.RevocationServiceRegistry;
+import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredentialContainer;
 import org.eclipse.edc.identityhub.spi.transformation.ScopeToCriterionTransformer;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.CredentialUsage;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VcStatus;
@@ -32,10 +33,11 @@ import org.eclipse.edc.spi.result.AbstractResult;
 import org.eclipse.edc.spi.result.Result;
 
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -74,14 +76,12 @@ public class CredentialQueryResolverImpl implements CredentialQueryResolver {
         if (query.getPresentationDefinition() != null) {
             throw new UnsupportedOperationException("Querying with a DIF Presentation Exchange definition is not yet supported.");
         }
-        var requestedScopes = query.getScopes();
+        var requestedScopes = query.getScopes().stream().distinct().toList();
         // check that all access token scopes are valid
         var accessTokenScopesParseResult = parseScopes(participantContextId, accessTokenScopes);
         if (accessTokenScopesParseResult.failed()) {
             return QueryResult.invalidScope(accessTokenScopesParseResult.getFailureMessages());
         }
-
-        // fetch all credentials according to the scopes in the access token:
         var allowedScopes = accessTokenScopesParseResult.getContent();
 
         if (allowedScopes.isEmpty()) {
@@ -94,33 +94,56 @@ public class CredentialQueryResolverImpl implements CredentialQueryResolver {
             monitor.warning(msg);
             return QueryResult.unauthorized(msg);
         }
-        var allowedCred = queryCredentials(allowedScopes, participantContextId);
-        if (allowedCred.failed()) {
-            return QueryResult.storageFailure(allowedCred.getFailureMessages());
-        }
-
-        var allowedCredentials = allowedCred.getContent();
-        Stream<VerifiableCredentialResource> credentialResult;
 
         // the client did not request any scopes, so we simply return all they have access to
         if (requestedScopes.isEmpty()) {
-            credentialResult = allowedCredentials.stream();
-        } else {
-            // check that all prover scopes are valid
-            var requestedScopesParseResult = parseScopes(participantContextId, requestedScopes);
-            if (requestedScopesParseResult.failed()) {
-                return QueryResult.invalidScope(requestedScopesParseResult.getFailureMessages());
+            var allowedCredentials = queryCredentials(allowedScopes.values(), participantContextId);
+            if (allowedCredentials.failed()) {
+                return QueryResult.storageFailure(allowedCredentials.getFailureMessages());
             }
-            // query storage for requested credentials
-            var requestedCredentialResult = queryCredentials(requestedScopesParseResult.getContent(), participantContextId);
-            if (requestedCredentialResult.failed()) {
-                return QueryResult.storageFailure(requestedCredentialResult.getFailureMessages());
+            return QueryResult.success(validCredentials(allowedCredentials.getContent().stream()));
+        }
+
+        // requested scopes that are also access token scopes are granted as they are, only the others have to be
+        // checked against the credentials the access token grants
+        var grantedScopes = requestedScopes.stream().filter(allowedScopes::containsKey).toList();
+        var otherScopes = requestedScopes.stream().filter(scope -> !allowedScopes.containsKey(scope)).toList();
+
+        // check that all prover scopes are valid
+        var otherScopesParseResult = parseScopes(participantContextId, otherScopes);
+        if (otherScopesParseResult.failed()) {
+            return QueryResult.invalidScope(otherScopesParseResult.getFailureMessages());
+        }
+
+        var grantedCredentialResult = queryCredentials(grantedScopes.stream().map(allowedScopes::get).toList(), participantContextId);
+        if (grantedCredentialResult.failed()) {
+            return QueryResult.storageFailure(grantedCredentialResult.getFailureMessages());
+        }
+        var credentials = new LinkedHashMap<String, VerifiableCredentialResource>();
+        grantedCredentialResult.getContent().forEach(c -> credentials.put(c.getId(), c));
+
+        if (!otherScopes.isEmpty()) {
+            // the credentials of the access token scopes that were not requested are loaded only now, because they
+            // are needed only to check the other requested scopes
+            var remainingAllowedScopes = allowedScopes.entrySet().stream()
+                    .filter(entry -> !grantedScopes.contains(entry.getKey()))
+                    .map(Map.Entry::getValue)
+                    .toList();
+            var remainingAllowedResult = queryCredentials(remainingAllowedScopes, participantContextId);
+            if (remainingAllowedResult.failed()) {
+                return QueryResult.storageFailure(remainingAllowedResult.getFailureMessages());
             }
-            var requestedCredentials = requestedCredentialResult.getContent();
+            var otherCredentialResult = queryCredentials(otherScopesParseResult.getContent().values(), participantContextId);
+            if (otherCredentialResult.failed()) {
+                return QueryResult.storageFailure(otherCredentialResult.getFailureMessages());
+            }
+
+            var allowedCredentials = Stream.concat(grantedCredentialResult.getContent().stream(), remainingAllowedResult.getContent().stream()).toList();
+            var requestedCredentials = otherCredentialResult.getContent();
 
             // the DCP spec requires that only those credentials are returned that the client is eligible for. This check
             // checks whether the client has requested credentials outside their permitted scopes
-            var allowedIds = new HashSet<>(allowedCredentials.stream().map(VerifiableCredentialResource::getId).toList());
+            var allowedIds = allowedCredentials.stream().map(VerifiableCredentialResource::getId).collect(Collectors.toSet());
             var hasRequestedMore = !allowedIds.containsAll(requestedCredentials.stream().map(VerifiableCredentialResource::getId).toList());
 
             if (hasRequestedMore) {
@@ -129,12 +152,19 @@ public class CredentialQueryResolverImpl implements CredentialQueryResolver {
                 monitor.debug("Client has requested more credentials than allowed. Allowed credentials: %s. Requested credentials: %s".formatted(allowedTypes, requestedTypes));
             }
 
-            credentialResult = requestedCredentials.stream().filter(c -> allowedIds.contains(c.getId()));
+            requestedCredentials.stream()
+                    .filter(c -> allowedIds.contains(c.getId()))
+                    .forEach(c -> credentials.putIfAbsent(c.getId(), c));
         }
+
+        return QueryResult.success(validCredentials(credentials.values().stream()));
+    }
+
+    private Stream<VerifiableCredentialContainer> validCredentials(Stream<VerifiableCredentialResource> credentials) {
         // filter out any superseded, expired, revoked or suspended credentials
-        return QueryResult.success(credentialResult
+        return credentials
                 .filter(this::filterInvalidCredentials)
-                .map(VerifiableCredentialResource::getVerifiableCredential));
+                .map(VerifiableCredentialResource::getVerifiableCredential);
     }
 
     private boolean filterInvalidCredentials(VerifiableCredentialResource verifiableCredentialResource) {
@@ -164,27 +194,24 @@ public class CredentialQueryResolverImpl implements CredentialQueryResolver {
     }
 
     /**
-     * Parses a list of scope strings, converts them to {@link Criterion} objects, and returns a {@link Result} containing
-     * the list of converted criteria. Repeated scope strings are converted only once, so that they are not queried
-     * several times. If any scope string fails to be converted, a failure result is returned.
-     *
-     * @param participantContextId The participant context whose credentials are queried, so that its scope aliases apply.
-     * @param scopes               The list of scope strings to parse and convert.
-     * @return A {@link Result} containing the list of converted {@link Criterion} objects.
+     * Converts scope strings to {@link Criterion} lists, keyed by the scope string. Repeated scope strings are converted
+     * only once. Fails if any scope string cannot be converted.
      */
-    private Result<List<List<Criterion>>> parseScopes(String participantContextId, List<String> scopes) {
-        var transformResult = scopes.stream()
-                .distinct()
-                .map(scope -> scopeTransformer.transformScope(participantContextId, scope))
-                .toList();
-
-        if (transformResult.stream().anyMatch(AbstractResult::failed)) {
-            return failure(transformResult.stream().flatMap(r -> r.getFailureMessages().stream()).toList());
-        }
-        return success(transformResult.stream().map(AbstractResult::getContent).toList());
+    private Result<Map<String, List<Criterion>>> parseScopes(String participantContextId, List<String> scopes) {
+        var criteria = new LinkedHashMap<String, List<Criterion>>();
+        var failures = new ArrayList<String>();
+        scopes.stream().distinct().forEach(scope -> {
+            var result = scopeTransformer.transformScope(participantContextId, scope);
+            if (result.succeeded()) {
+                criteria.put(scope, result.getContent());
+            } else {
+                failures.addAll(result.getFailureMessages());
+            }
+        });
+        return failures.isEmpty() ? success(criteria) : failure(failures);
     }
 
-    private Result<Collection<VerifiableCredentialResource>> queryCredentials(List<List<Criterion>> criteria, String participantContextId) {
+    private Result<Collection<VerifiableCredentialResource>> queryCredentials(Collection<List<Criterion>> criteria, String participantContextId) {
         var results = criteria.stream()
                 .map(criterion -> convertToQuerySpec(criterion, participantContextId))
                 .map(credentialStore::query)
