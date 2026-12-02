@@ -283,6 +283,7 @@ class IdentityHubParticipantContextServiceImplTest {
         when(didResourceStore.findById(anyString())).thenReturn(DidResource.Builder.newInstance().did(ctx.getDid()).build());
 
         assertThat(participantContextService.createParticipantContext(ctx)).isFailed()
+                .satisfies(f -> assertThat(f.getReason()).isEqualTo(ServiceFailure.Reason.CONFLICT))
                 .detail().isEqualTo("Another participant with the same DID '%s' already exists.".formatted(ctx.getDid()));
 
         verify(didResourceStore).findById(eq(ctx.getDid()));
@@ -307,8 +308,10 @@ class IdentityHubParticipantContextServiceImplTest {
         when(participantContextStore.create(any())).thenReturn(StoreResult.success());
         when(vault.storeSecret(anyString(), anyString(), anyString())).thenReturn(Result.failure("foobar"));
 
+        // a vault failure is not a conflict, which clients treat as "the participant context already exists"
         assertThat(participantContextService.createParticipantContext(createManifest().build())).isFailed()
-                .detail().contains("foobar");
+                .satisfies(f -> assertThat(f.getReason()).isEqualTo(ServiceFailure.Reason.UNEXPECTED))
+                .detail().isEqualTo("Could not store new API token: foobar.");
 
         assertThat(transactionContext.isRolledBack(1)).isTrue();
         verify(vault, never()).deleteSecret(anyString(), anyString());
@@ -527,7 +530,9 @@ class IdentityHubParticipantContextServiceImplTest {
         when(participantContextStore.findById(anyString())).thenReturn(StoreResult.success(createContext()));
         when(vault.storeSecret(anyString(), eq("test-alias"), anyString())).thenReturn(Result.failure("test failure"));
 
-        assertThat(participantContextService.regenerateApiToken("test-id")).isFailed().detail().isEqualTo("Could not store new API token: test failure.");
+        assertThat(participantContextService.regenerateApiToken("test-id")).isFailed()
+                .satisfies(f -> assertThat(f.getReason()).isEqualTo(ServiceFailure.Reason.UNEXPECTED))
+                .detail().isEqualTo("Could not store new API token: test failure.");
 
         verify(participantContextStore).findById(anyString());
         verify(vault).storeSecret(anyString(), eq("test-alias"), anyString());
