@@ -24,6 +24,7 @@ import jakarta.ws.rs.Produces;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.DcpHolderTokenVerifier;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialRequestStatus;
 import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService;
+import org.eclipse.edc.identityhub.web.BearerTokenReader;
 import org.eclipse.edc.issuerservice.spi.holder.model.Holder;
 import org.eclipse.edc.issuerservice.spi.issuance.model.IssuanceProcess;
 import org.eclipse.edc.issuerservice.spi.issuance.process.IssuanceProcessService;
@@ -52,6 +53,8 @@ import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.q
 @Path("/v1/participants/{participantContextId}/requests")
 public class CredentialRequestStatusApiController implements CredentialRequestStatusApi {
 
+    private final BearerTokenReader bearerTokenReader = new BearerTokenReader();
+
     private final TypeTransformerRegistry dcpRegistry;
     private final IdentityHubParticipantContextService participantContextService;
     private final DcpHolderTokenVerifier tokenValidator;
@@ -71,14 +74,7 @@ public class CredentialRequestStatusApiController implements CredentialRequestSt
     @Path("/{credentialRequestId}")
     @Override
     public JsonObject credentialStatus(@PathParam("participantContextId") String participantContextId, @PathParam("credentialRequestId") String credentialRequestId, @HeaderParam(AUTHORIZATION) String authHeader) {
-        if (authHeader == null) {
-            throw new AuthenticationFailedException("Authorization header missing");
-        }
-        if (!authHeader.startsWith("Bearer ")) {
-            throw new AuthenticationFailedException("Invalid authorization header, must start with 'Bearer'");
-        }
-        var authToken = authHeader.replace("Bearer ", "").trim();
-
+        var authToken = bearerTokenReader.read(authHeader);
 
         var participantContext = participantContextService.rejectIfDeactivated(participantContextId)
                 .orElseThrow(idTokenVerificationFailed(monitor, "Participant context '%s' could not be resolved".formatted(participantContextId)));

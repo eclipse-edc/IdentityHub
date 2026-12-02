@@ -29,6 +29,7 @@ import org.eclipse.edc.identityhub.spi.verifiablecredentials.generator.Verifiabl
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.resolution.CredentialQueryResolver;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.resolution.QueryFailure;
 import org.eclipse.edc.identityhub.spi.verification.SelfIssuedTokenVerifier;
+import org.eclipse.edc.identityhub.web.BearerTokenReader;
 import org.eclipse.edc.jsonld.spi.JsonLd;
 import org.eclipse.edc.jsonld.spi.JsonLdKeywords;
 import org.eclipse.edc.jsonld.spi.JsonLdNamespace;
@@ -39,7 +40,6 @@ import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.transform.spi.TypeTransformerRegistry;
 import org.eclipse.edc.validator.spi.JsonObjectValidatorRegistry;
 import org.eclipse.edc.web.spi.ApiErrorDetail;
-import org.eclipse.edc.web.spi.exception.AuthenticationFailedException;
 import org.eclipse.edc.web.spi.exception.InvalidRequestException;
 import org.eclipse.edc.web.spi.exception.NotAuthorizedException;
 import org.eclipse.edc.web.spi.exception.ValidationFailureException;
@@ -65,6 +65,8 @@ import static org.eclipse.edc.identityhub.verification.AuthenticationFailures.id
 @Produces(APPLICATION_JSON)
 @Path("/v1/participants/{participantContextId}/presentations")
 public class PresentationApiController implements PresentationApi {
+
+    private final BearerTokenReader bearerTokenReader = new BearerTokenReader();
 
     private final JsonObjectValidatorRegistry validatorRegistry;
     private final TypeTransformerRegistry transformerRegistry;
@@ -93,16 +95,8 @@ public class PresentationApiController implements PresentationApi {
     @POST
     @Path("/query")
     @Override
-    public Response queryPresentation(@PathParam("participantContextId") String participantContextId, JsonObject query, @HeaderParam(AUTHORIZATION) String token) {
-        if (token == null) {
-            throw new AuthenticationFailedException("Authorization header missing");
-        }
-
-        if (!token.startsWith("Bearer")) {
-            throw new AuthenticationFailedException("Authorization header must start with 'Bearer'");
-        }
-
-        token = token.replace("Bearer", "").trim();
+    public Response queryPresentation(@PathParam("participantContextId") String participantContextId, JsonObject query, @HeaderParam(AUTHORIZATION) String authHeader) {
+        var token = bearerTokenReader.read(authHeader);
 
         // verify and validate the requestor's SI token, before the query is processed. An unknown participant context
         // fails the verification as well, so that its existence cannot be told from the response

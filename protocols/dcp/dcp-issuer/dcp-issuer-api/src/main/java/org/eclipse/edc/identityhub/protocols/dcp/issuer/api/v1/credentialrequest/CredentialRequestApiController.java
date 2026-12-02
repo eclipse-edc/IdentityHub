@@ -26,12 +26,12 @@ import org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerService;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.DcpHolderTokenVerifier;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialRequestMessage;
 import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService;
+import org.eclipse.edc.identityhub.web.BearerTokenReader;
 import org.eclipse.edc.jsonld.spi.JsonLdNamespace;
 import org.eclipse.edc.spi.iam.TokenRepresentation;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.transform.spi.TypeTransformerRegistry;
 import org.eclipse.edc.validator.spi.JsonObjectValidatorRegistry;
-import org.eclipse.edc.web.spi.exception.AuthenticationFailedException;
 import org.eclipse.edc.web.spi.exception.InvalidRequestException;
 import org.eclipse.edc.web.spi.exception.ValidationFailureException;
 
@@ -52,6 +52,8 @@ import static org.eclipse.edc.web.spi.exception.ServiceResultHandler.exceptionMa
 @Produces(APPLICATION_JSON)
 @Path("/v1/participants/{participantContextId}/credentials")
 public class CredentialRequestApiController implements CredentialRequestApi {
+
+    private final BearerTokenReader bearerTokenReader = new BearerTokenReader();
 
     private final IdentityHubParticipantContextService participantContextService;
     private final DcpIssuerService dcpIssuerService;
@@ -81,13 +83,7 @@ public class CredentialRequestApiController implements CredentialRequestApi {
     @Path("/")
     @Override
     public Response requestCredential(@PathParam("participantContextId") String participantContextId, JsonObject message, @HeaderParam(AUTHORIZATION) String authHeader) {
-        if (authHeader == null) {
-            throw new AuthenticationFailedException("Authorization header missing");
-        }
-        if (!authHeader.startsWith("Bearer ")) {
-            throw new AuthenticationFailedException("Invalid authorization header, must start with 'Bearer'");
-        }
-        var token = authHeader.replace("Bearer", "").trim();
+        var token = bearerTokenReader.read(authHeader);
 
         validatorRegistry.validate(namespace.toIri(CREDENTIAL_REQUEST_MESSAGE_TERM), message).orElseThrow(ValidationFailureException::new);
 

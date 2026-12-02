@@ -71,6 +71,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isA;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -91,6 +92,22 @@ class PresentationApiControllerTest extends RestControllerTestBase {
         assertThatThrownBy(() -> controller().queryPresentation(PARTICIPANT_ID, createObjectBuilder().build(), null))
                 .isInstanceOf(AuthenticationFailedException.class)
                 .hasMessage("Authorization header missing");
+    }
+
+    @Test
+    void query_bearerPrefixWithoutSpace_shouldReturn401() {
+        assertThatThrownBy(() -> controller().queryPresentation(PARTICIPANT_ID, createObjectBuilder().build(), "Bearerabc.def.ghi"))
+                .isInstanceOf(AuthenticationFailedException.class);
+        verifyNoInteractions(selfIssuedTokenVerifier);
+    }
+
+    @Test
+    void query_tokenContainsBearer_shouldPassTokenUnchanged() {
+        when(selfIssuedTokenVerifier.verify(anyString(), anyString())).thenReturn(Result.failure("invalid token"));
+
+        assertThatThrownBy(() -> controller().queryPresentation(PARTICIPANT_ID, createObjectBuilder().build(), "Bearer abcBearerdef"))
+                .isInstanceOf(AuthenticationFailedException.class);
+        verify(selfIssuedTokenVerifier).verify("abcBearerdef", PARTICIPANT_ID);
     }
 
     @ParameterizedTest

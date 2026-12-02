@@ -90,6 +90,27 @@ class CredentialRequestApiControllerTest extends RestControllerTestBase {
     }
 
     @Test
+    void requestCredential_bearerPrefixWithoutSpace_shouldReturn401() {
+        assertThatThrownBy(() -> controller().requestCredential(participantContextId, createObjectBuilder().build(), "Bearer" + generateJwt()))
+                .isInstanceOf(AuthenticationFailedException.class);
+
+        verifyNoInteractions(dcpIssuerService, dcpIssuerTokenVerifier, typeTransformerRegistry);
+    }
+
+    @Test
+    void requestCredential_tokenContainsBearer_shouldPassTokenUnchanged() {
+        when(validatorRegistryMock.validate(eq(namespace.toIri(CREDENTIAL_REQUEST_MESSAGE_TERM)), any())).thenReturn(success());
+        when(typeTransformerRegistry.transform(isA(JsonObject.class), eq(CredentialRequestMessage.class))).thenReturn(Result.success(createCredentialRequestMessage()));
+        when(dcpIssuerTokenVerifier.verify(any(), any())).thenReturn(ServiceResult.unauthorized("invalid token"));
+        when(participantContextService.getParticipantContext(eq(participantContextId))).thenReturn(ServiceResult.success(createParticipantContext()));
+
+        assertThatThrownBy(() -> controller().requestCredential(participantContextId, createObjectBuilder().build(), "Bearer abcBearerdef"))
+                .isExactlyInstanceOf(AuthenticationFailedException.class);
+
+        verify(dcpIssuerTokenVerifier).verify(any(), argThat(token -> token.getToken().equals("abcBearerdef")));
+    }
+
+    @Test
     void requestCredential_validationError_shouldReturn400() {
         when(validatorRegistryMock.validate(eq(namespace.toIri(CREDENTIAL_REQUEST_MESSAGE_TERM)), any())).thenReturn(failure(violation("foo", "bar")));
 

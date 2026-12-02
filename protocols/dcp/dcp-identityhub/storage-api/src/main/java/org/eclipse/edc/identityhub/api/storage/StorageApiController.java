@@ -29,13 +29,13 @@ import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipant
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.generator.CredentialWriteRequest;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.generator.CredentialWriter;
 import org.eclipse.edc.identityhub.verification.SelfIssuedTokenPrecheck;
+import org.eclipse.edc.identityhub.web.BearerTokenReader;
 import org.eclipse.edc.jsonld.spi.JsonLd;
 import org.eclipse.edc.jwt.spi.JwtRegisteredClaimNames;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.transform.spi.TypeTransformerRegistry;
 import org.eclipse.edc.validator.spi.JsonObjectValidatorRegistry;
-import org.eclipse.edc.web.spi.exception.AuthenticationFailedException;
 import org.eclipse.edc.web.spi.exception.InvalidRequestException;
 import org.eclipse.edc.web.spi.exception.ValidationFailureException;
 
@@ -59,6 +59,8 @@ import static org.eclipse.edc.web.spi.exception.ServiceResultHandler.exceptionMa
 @Produces(APPLICATION_JSON)
 @Path("/v1/participants/{participantContextId}/credentials")
 public class StorageApiController implements StorageApi {
+
+    private final BearerTokenReader bearerTokenReader = new BearerTokenReader();
 
     private final JsonObjectValidatorRegistry validatorRegistry;
     private final TypeTransformerRegistry transformerRegistry;
@@ -88,13 +90,7 @@ public class StorageApiController implements StorageApi {
     @POST
     @Override
     public Response storeCredential(@PathParam("participantContextId") String participantContextId, JsonObject credentialMessageJson, @HeaderParam(AUTHORIZATION) String authHeader) {
-        if (authHeader == null) {
-            throw new AuthenticationFailedException("Authorization header missing");
-        }
-        if (!authHeader.startsWith("Bearer ")) {
-            throw new AuthenticationFailedException("Invalid authorization header, must start with 'Bearer'");
-        }
-        var authToken = authHeader.replace("Bearer ", "").trim();
+        var authToken = bearerTokenReader.read(authHeader);
 
         var participantContext = participantContextService.rejectIfDeactivated(participantContextId)
                 .orElseThrow(idTokenVerificationFailed(monitor, "Participant context '%s' could not be resolved".formatted(participantContextId)));
