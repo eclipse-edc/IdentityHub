@@ -587,6 +587,41 @@ public class IdentityHubParticipantContextApiEndToEndTest {
         }
 
         @Test
+        void deleteParticipant_shouldDeleteAllHolderData_whenMoreThanDefaultLimit(IdentityHub identityHub, HolderCredentialRequestStore requestStore,
+                                                                                  CredentialOfferStore offerStore) {
+            var participantContextId = "another-user";
+            identityHub.createParticipant(participantContextId);
+            // more records than the default QuerySpec limit and the batch size of the cleanup
+            range(0, 150).forEach(i -> {
+                requestStore.save(HolderCredentialRequest.Builder.newInstance()
+                        .id(UUID.randomUUID().toString())
+                        .participantContextId(participantContextId)
+                        .issuerDid("did:web:issuer")
+                        .requestedCredential("credential-object-id-" + i, "TestCredential", "VC1_0_JWT")
+                        .state(HolderRequestState.ISSUED.code())
+                        .build());
+                offerStore.save(CredentialOffer.Builder.newInstance()
+                        .id(UUID.randomUUID().toString())
+                        .participantContextId(participantContextId)
+                        .issuer("did:web:issuer")
+                        .state(CredentialOfferStatus.PROCESSED.code())
+                        .build());
+            });
+
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .header(authorizeUser(SUPER_USER, identityHub))
+                    .contentType(ContentType.JSON)
+                    .delete("/v1/participants/%s".formatted(participantContextId))
+                    .then()
+                    .log().ifError()
+                    .statusCode(204);
+
+            var query = queryByParticipantContextId(participantContextId).unlimited().build();
+            assertThat(requestStore.query(query)).isEmpty();
+            assertThat(offerStore.query(query)).isEmpty();
+        }
+
+        @Test
         void deactivateParticipant_shouldRejectItsRequests(IdentityHub identityHub) {
             var participantContextId = "test-user";
             var userAuth = authorizeUser(participantContextId, identityHub);
