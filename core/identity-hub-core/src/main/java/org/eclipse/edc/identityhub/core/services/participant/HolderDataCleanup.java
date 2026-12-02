@@ -24,13 +24,15 @@ import org.eclipse.edc.spi.event.EventEnvelope;
 import org.eclipse.edc.spi.event.EventSubscriber;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.query.Criterion;
+import org.eclipse.edc.spi.query.QuerySpec;
 import org.eclipse.edc.spi.result.AbstractResult;
 import org.eclipse.edc.spi.result.StoreResult;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.queryByParticipantContextId;
 
@@ -40,6 +42,7 @@ import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.q
  * Credentials that an issuer keeps, e.g. status list credentials, are not deleted.
  */
 public class HolderDataCleanup implements EventSubscriber {
+    private static final int BATCH_SIZE = 100;
     private final CredentialStore credentialStore;
     private final HolderCredentialRequestStore credentialRequestStore;
     private final CredentialOfferStore credentialOfferStore;
@@ -66,30 +69,51 @@ public class HolderDataCleanup implements EventSubscriber {
 
     private void deleteHolderData(String participantContextId) {
         transactionContext.execute(() -> {
-            var credentialQuery = queryByParticipantContextId(participantContextId)
-                    .filter(new Criterion("usage", "=", CredentialUsage.Holder.toString()))
-                    .build();
-            credentialStore.query(credentialQuery)
-                    .onSuccess(credentials -> deleteAll(participantContextId, "credentials", credentials,
-                            credential -> credentialStore.deleteById(participantContextId, credential.getId())))
-                    .onFailure(f -> warn(participantContextId, "credentials", f.getFailureDetail()));
-
-            var query = queryByParticipantContextId(participantContextId).build();
-            deleteAll(participantContextId, "credential requests", credentialRequestStore.query(query),
+            deleteInBatches(participantContextId, "credentials",
+                    List.of(new Criterion("usage", "=", CredentialUsage.Holder.toString())),
+                    credentialStore::query,
+                    credential -> credentialStore.deleteById(participantContextId, credential.getId()));
+            deleteInBatches(participantContextId, "credential requests", List.of(),
+                    query -> StoreResult.success(credentialRequestStore.query(query)),
                     request -> credentialRequestStore.deleteById(request.getId()));
-            deleteAll(participantContextId, "credential offers", credentialOfferStore.query(query),
+            deleteInBatches(participantContextId, "credential offers", List.of(),
+                    query -> StoreResult.success(credentialOfferStore.query(query)),
                     offer -> credentialOfferStore.deleteById(offer.getId()));
         });
     }
 
-    private <T> void deleteAll(String participantContextId, String type, Collection<T> items, Function<T, StoreResult<Void>> delete) {
-        var errors = items.stream()
-                .map(delete)
-                .filter(StoreResult::failed)
-                .map(AbstractResult::getFailureDetail)
-                .collect(Collectors.joining(", "));
+    /**
+     * Deletes the matching items page by page. Each page is read from the offset that skips the items that could not
+     * be deleted, so that they are neither read again nor cause other items to be skipped.
+     */
+    private <T> void deleteInBatches(String participantContextId, String type, List<Criterion> filter,
+                                     Function<QuerySpec, StoreResult<? extends Collection<T>>> query,
+                                     Function<T, StoreResult<Void>> delete) {
+        var errors = new ArrayList<String>();
+        int batchSize;
+        do {
+            var querySpec = queryByParticipantContextId(participantContextId)
+                    .filter(filter)
+                    .sortField("id")
+                    .offset(errors.size())
+                    .limit(BATCH_SIZE)
+                    .build();
+            var result = query.apply(querySpec);
+            if (result.failed()) {
+                errors.add(result.getFailureDetail());
+                break;
+            }
+            var batch = result.getContent();
+            batch.stream()
+                    .map(delete)
+                    .filter(StoreResult::failed)
+                    .map(AbstractResult::getFailureDetail)
+                    .forEach(errors::add);
+            batchSize = batch.size();
+        } while (batchSize == BATCH_SIZE);
+
         if (!errors.isEmpty()) {
-            warn(participantContextId, type, errors);
+            warn(participantContextId, type, String.join(", ", errors));
         }
     }
 
