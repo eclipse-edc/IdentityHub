@@ -41,7 +41,8 @@ import static org.eclipse.edc.spi.constants.CoreConstants.JSON_LD;
  * Registers the {@link StatusListCredentialController} on the {@code statuslist} web context and provides the
  * {@link LocalCredentialPublisher} as default {@link StatusListCredentialPublisher}. The base URL of the status list
  * credentials is {@code edc.statuslist.callback.address} if set, otherwise it is built from the host name and the port
- * and path of the web context.
+ * and path of the web context. It is resolved on each use, so the host name only needs to be known when a status list
+ * is served or referenced.
  */
 @Extension(value = LocalStatusListCredentialPublisherExtension.NAME)
 public class LocalStatusListCredentialPublisherExtension implements ServiceExtension {
@@ -82,20 +83,22 @@ public class LocalStatusListCredentialPublisherExtension implements ServiceExten
     public void initialize(ServiceExtensionContext context) {
         portMappingRegistry.register(new PortMapping(STATUS_LIST, config.port(), config.path()));
 
-        var baseUrl = baseUrl();
-        webServer.registerResource(STATUS_LIST, new StatusListCredentialController(store, monitor, () -> typeManager.getMapper(JSON_LD), baseUrl));
+        webServer.registerResource(STATUS_LIST, new StatusListCredentialController(store, monitor, () -> typeManager.getMapper(JSON_LD), this::baseUrl));
 
         // holders fetch the status lists from this address to check the status of their credentials. Over plain HTTP,
         // anybody on the path can replace a status list
-        if (!baseUrl.startsWith("https://")) {
+        if (callbackAddress == null) {
+            monitor.warning("Status list credentials are published at 'http://<host name>:%s%s', which does not use https. Set '%s' to an https address."
+                    .formatted(config.port(), config.path(), CALLBACK_ADDRESS_SETTING));
+        } else if (!callbackAddress.startsWith("https://")) {
             monitor.warning("Status list credentials are published at '%s', which does not use https. Set '%s' to an https address."
-                    .formatted(baseUrl, CALLBACK_ADDRESS_SETTING));
+                    .formatted(callbackAddress, CALLBACK_ADDRESS_SETTING));
         }
     }
 
     @Provider(isDefault = true)
     public StatusListCredentialPublisher createInMemoryStatusListCredentialPublisher() {
-        return new LocalCredentialPublisher(baseUrl());
+        return new LocalCredentialPublisher(this::baseUrl);
     }
 
     private @NotNull String baseUrl() {

@@ -41,7 +41,7 @@ import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
 
 /**
  * Serves published status list credentials from the {@link CredentialStore}. A credential is looked up by its public URL,
- * which is the configured base URL plus the last path segment of the request. It is returned as
+ * which is the base URL, resolved for each request, plus the last path segment of the request. It is returned as
  * {@code application/vc+jwt}, or as JSON if the {@code Accept} header is {@code application/json}.
  */
 @Path("{any:.*}")
@@ -50,9 +50,9 @@ public class StatusListCredentialController {
     private final CredentialStore store;
     private final Monitor monitor;
     private final Supplier<ObjectMapper> mapper;
-    private final String baseUrl;
+    private final Supplier<String> baseUrl;
 
-    public StatusListCredentialController(CredentialStore store, Monitor monitor, Supplier<ObjectMapper> mapper, String baseUrl) {
+    public StatusListCredentialController(CredentialStore store, Monitor monitor, Supplier<ObjectMapper> mapper, Supplier<String> baseUrl) {
         this.store = store;
         this.monitor = monitor;
         this.mapper = mapper;
@@ -71,7 +71,7 @@ public class StatusListCredentialController {
 
         var httpUrl = context.getUriInfo().getAbsolutePath();
         // status list credentials are identified by their public URL, which differs from the request URL behind a proxy
-        var credentialId = StatusListCredentialUrl.createUrl(baseUrl, StatusListCredentialUrl.extractIdFromUrl(httpUrl));
+        var credentialId = StatusListCredentialUrl.createUrl(baseUrl.get(), StatusListCredentialUrl.extractIdFromUrl(httpUrl));
 
         var query = QuerySpec.Builder.newInstance()
                 .filter(new Criterion("verifiableCredential.credential.id", "=", credentialId))

@@ -23,9 +23,14 @@ import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCre
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.eclipse.edc.junit.assertions.AbstractResultAssert.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 class LocalCredentialPublisherTest {
 
@@ -41,6 +46,43 @@ class LocalCredentialPublisherTest {
         var url = publisher.publicUrl("status-list-id");
 
         assertThat(publisher.publish(statusList(url))).isSucceeded().isEqualTo(url);
+    }
+
+    @Test
+    void publicUrl_withSupplier() {
+        var publisher = new LocalCredentialPublisher(() -> "https://issuer.example.com/statuslist");
+
+        assertThat(publisher.publicUrl("status-list-id")).isEqualTo("https://issuer.example.com/statuslist/status-list-id");
+    }
+
+    @Test
+    void constructor_shouldNotResolveBaseUrl() {
+        Supplier<String> baseUrl = mock();
+
+        new LocalCredentialPublisher(baseUrl);
+
+        verifyNoInteractions(baseUrl);
+    }
+
+    @Test
+    void publicUrl_shouldResolveBaseUrlOnEachCall() {
+        Supplier<String> baseUrl = mock();
+        when(baseUrl.get()).thenReturn("https://first.example.com/statuslist", "https://second.example.com/statuslist");
+        var publisher = new LocalCredentialPublisher(baseUrl);
+
+        assertThat(publisher.publicUrl("status-list-id")).isEqualTo("https://first.example.com/statuslist/status-list-id");
+        assertThat(publisher.publicUrl("status-list-id")).isEqualTo("https://second.example.com/statuslist/status-list-id");
+    }
+
+    @Test
+    void publicUrl_whenBaseUrlCannotBeResolved_shouldThrow() {
+        var publisher = new LocalCredentialPublisher(() -> {
+            throw new IllegalStateException("host name not known yet");
+        });
+
+        assertThatThrownBy(() -> publisher.publicUrl("status-list-id"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("host name not known yet");
     }
 
     private VerifiableCredentialResource statusList(String credentialId) {

@@ -46,6 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -126,7 +127,7 @@ class LocalStatusListCredentialPublisherExtensionTest {
     void initialize_whenCallbackAddressIsNotSet_shouldWarn(ServiceExtensionContext context, ObjectFactory factory) {
         factory.constructInstance(LocalStatusListCredentialPublisherExtension.class).initialize(context);
 
-        verify(monitor).warning(contains("does not use https"));
+        verify(monitor).warning(contains("'http://<host name>:%s%s', which does not use https".formatted(DEFAULT_PORT, DEFAULT_STATUS_LIST_PATH)));
     }
 
     @Test
@@ -159,24 +160,57 @@ class LocalStatusListCredentialPublisherExtensionTest {
     }
 
     @Test
-    void initialize_whenCallbackAddressIsNotSet_shouldResolveHostname(ServiceExtensionContext context, ObjectFactory factory) {
+    void initialize_whenCallbackAddressIsNotSet_shouldNotResolveHostname(ServiceExtensionContext context, ObjectFactory factory) {
         when(hostname.get()).thenThrow(new IllegalStateException("host name not known yet"));
 
         var extension = factory.constructInstance(LocalStatusListCredentialPublisherExtension.class);
 
-        assertThatThrownBy(() -> extension.initialize(context))
+        assertThatNoException().isThrownBy(() -> extension.initialize(context));
+        assertThatNoException().isThrownBy(extension::createInMemoryStatusListCredentialPublisher);
+        verify(hostname, never()).get();
+    }
+
+    @Test
+    void initialize_whenCallbackAddressUsesHttp_shouldWarnWithAddress(ServiceExtensionContext context, ObjectFactory factory) {
+        when(context.getConfig()).thenReturn(ConfigFactory.fromMap(Map.of(CUSTOM_STATUS_LIST_CALLBACK_ADDRESS, CUSTOM_CALLBACK_ADDRESS)));
+
+        factory.constructInstance(LocalStatusListCredentialPublisherExtension.class).initialize(context);
+
+        verify(monitor).warning(contains(CUSTOM_CALLBACK_ADDRESS));
+    }
+
+    @Test
+    void publicUrl_whenCallbackAddressIsNotSet_shouldFailWhileHostnameIsUnknown(ServiceExtensionContext context, ObjectFactory factory) {
+        when(hostname.get()).thenThrow(new IllegalStateException("host name not known yet"));
+        var extension = factory.constructInstance(LocalStatusListCredentialPublisherExtension.class);
+        extension.initialize(context);
+        var publisher = extension.createInMemoryStatusListCredentialPublisher();
+
+        assertThatThrownBy(() -> publisher.publicUrl(CREDENTIAL_ID))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("host name not known yet");
     }
 
     @Test
-    void createInMemoryStatusListCredentialPublisher_whenCallbackAddressIsNotSet_shouldResolveHostname(ServiceExtensionContext context, ObjectFactory factory) {
+    void publicUrl_whenCallbackAddressIsNotSet_shouldUseHostnameKnownAfterStart(ServiceExtensionContext context, ObjectFactory factory) {
         when(hostname.get()).thenThrow(new IllegalStateException("host name not known yet"));
-
         var extension = factory.constructInstance(LocalStatusListCredentialPublisherExtension.class);
+        extension.initialize(context);
+        var publisher = extension.createInMemoryStatusListCredentialPublisher();
 
-        assertThatThrownBy(extension::createInMemoryStatusListCredentialPublisher)
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessage("host name not known yet");
+        doReturn("issuer.example.com").when(hostname).get();
+
+        assertThat(publisher.publicUrl(CREDENTIAL_ID))
+                .isEqualTo("http://issuer.example.com:%s%s/%s".formatted(DEFAULT_PORT, DEFAULT_STATUS_LIST_PATH, CREDENTIAL_ID));
+    }
+
+    @Test
+    void publicUrl_whenCallbackAddressIsNotSet_shouldFollowHostnameChanges(ObjectFactory factory) {
+        var publisher = factory.constructInstance(LocalStatusListCredentialPublisherExtension.class).createInMemoryStatusListCredentialPublisher();
+
+        when(hostname.get()).thenReturn("first.example.com", "second.example.com");
+
+        assertThat(publisher.publicUrl(CREDENTIAL_ID)).startsWith("http://first.example.com:");
+        assertThat(publisher.publicUrl(CREDENTIAL_ID)).startsWith("http://second.example.com:");
     }
 }
