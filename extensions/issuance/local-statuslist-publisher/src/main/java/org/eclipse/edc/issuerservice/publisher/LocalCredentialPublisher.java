@@ -18,17 +18,23 @@ import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCre
 import org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListCredentialPublisher;
 import org.eclipse.edc.spi.result.Result;
 
+import java.util.function.Supplier;
+
 import static org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListCredentialUrl.createUrl;
 
 /**
  * {@link StatusListCredentialPublisher} for status list credentials that this runtime serves itself, through the
  * {@code StatusListCredentialController}. Publishing does not copy the credential anywhere: it is served from the
- * {@code CredentialStore}, at the URL that identifies it.
+ * {@code CredentialStore}, at the URL that identifies it. The base URL is resolved each time a public URL is created.
  */
 public class LocalCredentialPublisher implements StatusListCredentialPublisher {
-    private final String baseUrl;
+    private final Supplier<String> baseUrl;
 
     public LocalCredentialPublisher(String baseUrl) {
+        this(() -> baseUrl);
+    }
+
+    public LocalCredentialPublisher(Supplier<String> baseUrl) {
         this.baseUrl = baseUrl;
     }
 
@@ -40,7 +46,7 @@ public class LocalCredentialPublisher implements StatusListCredentialPublisher {
 
     @Override
     public String publicUrl(String statusListId) {
-        return createUrl(baseUrl, statusListId);
+        return createUrl(baseUrl.get(), statusListId);
     }
 
 }
