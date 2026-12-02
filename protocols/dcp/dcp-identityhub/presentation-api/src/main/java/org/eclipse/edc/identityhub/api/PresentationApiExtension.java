@@ -25,6 +25,7 @@ import org.eclipse.edc.jsonld.spi.JsonLd;
 import org.eclipse.edc.jsonld.spi.JsonLdNamespace;
 import org.eclipse.edc.runtime.metamodel.annotation.Extension;
 import org.eclipse.edc.runtime.metamodel.annotation.Inject;
+import org.eclipse.edc.runtime.metamodel.annotation.Setting;
 import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.spi.types.TypeManager;
@@ -51,6 +52,11 @@ import static org.eclipse.edc.spi.constants.CoreConstants.JSON_LD;
 public class PresentationApiExtension implements ServiceExtension {
 
     public static final String NAME = "Presentation API Extension";
+    private static final int DEFAULT_MAX_SCOPES = 100;
+
+    @Setting(description = "Maximum number of scopes a presentation query may contain. Queries with more scopes are rejected.",
+            key = "edc.iam.presentation.query.scopes.max", min = 1, defaultValue = DEFAULT_MAX_SCOPES + "")
+    private int maxScopes;
 
     @Inject
     private TypeTransformerRegistry typeTransformer;
@@ -101,6 +107,6 @@ public class PresentationApiExtension implements ServiceExtension {
     }
 
     private void registerValidator(JsonLdNamespace namespace) {
-        validatorRegistry.register(namespace.toIri(PRESENTATION_QUERY_MESSAGE_TERM), new PresentationQueryValidator(namespace));
+        validatorRegistry.register(namespace.toIri(PRESENTATION_QUERY_MESSAGE_TERM), new PresentationQueryValidator(namespace, maxScopes));
     }
 }

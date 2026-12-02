@@ -16,6 +16,7 @@ package org.eclipse.edc.identityhub.api.validation;
 
 import jakarta.json.JsonArray;
 import jakarta.json.JsonObject;
+import jakarta.json.JsonString;
 import jakarta.json.JsonValue;
 import org.eclipse.edc.iam.decentralizedclaims.spi.model.PresentationQueryMessage;
 import org.eclipse.edc.jsonld.spi.JsonLdKeywords;
@@ -31,14 +32,17 @@ import static org.eclipse.edc.validator.spi.Violation.violation;
 
 /**
  * Validates, that a JsonObject representing a {@link PresentationQueryMessage} contains <em>either</em> a {@code scope} property,
- * <em>or</em> a {@code presentationDefinition} query.
+ * <em>or</em> a {@code presentationDefinition} query, and no more than a maximum number of scopes. Like the
+ * {@code PresentationQueryMessage} transformer, it counts each space-separated part of a scope string as one scope.
  */
 public class PresentationQueryValidator implements Validator<JsonObject> {
 
     private final JsonLdNamespace namespace;
+    private final int maxScopes;
 
-    public PresentationQueryValidator(JsonLdNamespace namespace) {
+    public PresentationQueryValidator(JsonLdNamespace namespace, int maxScopes) {
         this.namespace = namespace;
+        this.maxScopes = maxScopes;
     }
 
     @Override
@@ -58,7 +62,24 @@ public class PresentationQueryValidator implements Validator<JsonObject> {
             return failure(violation("Must contain either a non-null, non-empty 'scopes' property or a non-empty 'presentationDefinition' property, not both.", null));
         }
 
+        var scopeCount = countScopes(scope);
+        if (scopeCount > maxScopes) {
+            return failure(violation("Must not contain more than %d scopes, but contained %d.".formatted(maxScopes, scopeCount), PRESENTATION_QUERY_MESSAGE_SCOPE_TERM));
+        }
+
         return success();
+    }
+
+    private long countScopes(JsonValue scope) {
+        if (!(scope instanceof JsonArray scopes)) {
+            return 0;
+        }
+        return scopes.stream()
+                .filter(entry -> entry instanceof JsonObject)
+                .map(entry -> entry.asJsonObject().get(JsonLdKeywords.VALUE))
+                .filter(value -> value instanceof JsonString)
+                .mapToLong(value -> ((JsonString) value).getString().split(" ").length)
+                .sum();
     }
 
     /**
