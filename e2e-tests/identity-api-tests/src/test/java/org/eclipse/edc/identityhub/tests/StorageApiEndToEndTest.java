@@ -68,6 +68,8 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.edc.iam.decentralizedclaims.spi.DcpConstants.DSPACE_DCP_NAMESPACE_V_1_0;
+import static org.eclipse.edc.iam.did.spi.document.VerificationRelationship.ASSERTION_METHOD;
+import static org.eclipse.edc.iam.did.spi.document.VerificationRelationship.CAPABILITY_INVOCATION;
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialMessage.CREDENTIALS_TERM;
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialMessage.HOLDER_PID_TERM;
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialMessage.ISSUER_PID_TERM;
@@ -164,7 +166,8 @@ public class StorageApiEndToEndTest {
         @EnumSource(JwtDataModel.class)
         void storeCredential(JwtDataModel dataModel, IdentityHub identityHub, CredentialStore credentialStore) throws JOSEException {
 
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(ASSERTION_METHOD))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
             var credentialMessage = createCredentialMessage(createCredentialContainer(dataModel));
             identityHub.getCredentialsEndpoint().baseRequest()
                     .contentType(ContentType.JSON)
@@ -187,7 +190,8 @@ public class StorageApiEndToEndTest {
         @ParameterizedTest(name = "{displayName}: {0}")
         @EnumSource(JwtDataModel.class)
         void storeCredential_dataModelDoesNotMatchFormat_shouldReject(JwtDataModel dataModel, IdentityHub identityHub, CredentialStore credentialStore) throws JOSEException {
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(ASSERTION_METHOD))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
 
             // e.g. a VCDM 2.0 JWT declared as a VCDM 1.1 JWT, which would later be put into a VCDM 1.1 presentation
             var credentialContainer = Json.createObjectBuilder()
@@ -212,7 +216,7 @@ public class StorageApiEndToEndTest {
         @DisplayName("TOK-13: an unresolvable issuer DID is rejected with 401")
         @Test
         void storeCredential_didNotResolved(IdentityHub identityHub) {
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"))).thenReturn(Result.failure("not found"));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.failure("not found"));
             var credentialMessage = createCredentialMessage(createCredentialContainer(JwtDataModel.VCDM_1_1));
             identityHub.getCredentialsEndpoint().baseRequest()
                     .contentType(ContentType.JSON)
@@ -227,11 +231,31 @@ public class StorageApiEndToEndTest {
 
         }
 
+        @ParameterizedTest(name = "{displayName}: {0}")
+        @EnumSource(JwtDataModel.class)
+        void storeCredential_signedWithKeyNotForAssertion_shouldReject(JwtDataModel dataModel, IdentityHub identityHub, CredentialStore credentialStore) throws JOSEException {
+            // the issuer's key may sign ID tokens, but its DID document does not list it as an assertion method
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(ASSERTION_METHOD))).thenReturn(Result.failure("not an assertion method"));
+            var credentialMessage = createCredentialMessage(createCredentialContainer(dataModel));
+
+            identityHub.getCredentialsEndpoint().baseRequest()
+                    .contentType(ContentType.JSON)
+                    .header("Authorization", "Bearer " + generateSiToken())
+                    .body(credentialMessage)
+                    .post("/v1/participants/" + TEST_PARTICIPANT_CONTEXT_ID + "/credentials")
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(400);
+
+            assertThat(credentialStore.query(QuerySpec.max()).getContent()).isEmpty();
+        }
+
         @DisplayName("TOK-08: a token signed with a key absent from the sender's DID document is rejected with 401")
         @Test
         void storeCredential_tokenSignedWithWrongKey(IdentityHub identityHub) throws JOSEException {
             var wrongKey = new ECKeyGenerator(Curve.P_256).generate();
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"))).thenReturn(Result.success(wrongKey.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(wrongKey.toPublicKey()));
 
             var credentialMessage = createCredentialMessage(createCredentialContainer(JwtDataModel.VCDM_1_1));
             identityHub.getCredentialsEndpoint().baseRequest()
@@ -249,7 +273,8 @@ public class StorageApiEndToEndTest {
         @DisplayName("CredentialMessage contains an illegal format, expect HTTP 400")
         @Test
         void storeCredential_wrongCredentialFormat(IdentityHub identityHub) throws JOSEException {
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(ASSERTION_METHOD))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
 
             var credentialContainer = Json.createObjectBuilder()
                     .add("credentialType", "MembershipCredential")
@@ -272,7 +297,8 @@ public class StorageApiEndToEndTest {
         @DisplayName("CS-STOR-02: a JSON-LD credential delivery is accepted and the credential held")
         @Test
         void storeCredential_jsonLdCredential(IdentityHub identityHub, CredentialStore credentialStore) throws JOSEException {
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(ASSERTION_METHOD))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
 
             // same credential as VC_EXAMPLE_2, but issued by the Issuer the request was sent to, to the holder participant
             var ldCredential = VC_EXAMPLE_2
@@ -303,7 +329,8 @@ public class StorageApiEndToEndTest {
         @DisplayName("CS-STOR-07: a holderPid matching no pending request is rejected with 401, before the sender is authenticated")
         @Test
         void storeCredential_whenNoCredentialRequest(IdentityHub identityHub) throws JOSEException {
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(ASSERTION_METHOD))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
             var credentialMessage = createCredentialMessage("another_holder_pid", createCredentialContainer(JwtDataModel.VCDM_1_1));
 
             identityHub.getCredentialsEndpoint().baseRequest()
@@ -330,7 +357,8 @@ public class StorageApiEndToEndTest {
                     .state(ERROR.code())
                     .build());
 
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(ASSERTION_METHOD))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
             var credentialMessage = createCredentialMessage(createCredentialContainer(dataModel));
 
             identityHub.getCredentialsEndpoint().baseRequest()
@@ -357,7 +385,8 @@ public class StorageApiEndToEndTest {
                     .state(REQUESTED.code())
                     .build());
 
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(ASSERTION_METHOD))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
             var credentialMessage = createCredentialMessage(createCredentialContainer(dataModel));
 
             identityHub.getCredentialsEndpoint().baseRequest()
@@ -376,7 +405,8 @@ public class StorageApiEndToEndTest {
         @Test
         void storeCredential_whenStatusRejected_shouldNotStoreAndTransitionToError(IdentityHub identityHub, CredentialStore credentialStore, HolderCredentialRequestStore requestStore) throws JOSEException {
             // valid issuer key + a REJECTED message correlating to the pending request from setup()
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(ASSERTION_METHOD))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
 
             var rejectedMessage = Json.createObjectBuilder()
                     .add(DSPACE_DCP_NAMESPACE_V_1_0.toIri(STATUS_TERM), "REJECTED")
@@ -416,7 +446,8 @@ public class StorageApiEndToEndTest {
             // the pending request from setup() was addressed to PROVIDER_DID, but the delivery comes from another (resolvable) issuer DID
             var otherIssuerDid = "did:web:other-issuer";
             var otherIssuerKey = generateEcKey(otherIssuerDid + "#key1");
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(otherIssuerDid + "#key1"))).thenReturn(Result.success(otherIssuerKey.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(otherIssuerDid + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(otherIssuerKey.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(otherIssuerDid + "#key1"), eq(ASSERTION_METHOD))).thenReturn(Result.success(otherIssuerKey.toPublicKey()));
 
             // formally valid SI token (iss=sub=other issuer, correct aud), just not from the request's issuer
             var accessToken = generateJwt(CONSUMER_DID, CONSUMER_DID, otherIssuerDid, Map.of(), CONSUMER_KEY);
@@ -446,7 +477,8 @@ public class StorageApiEndToEndTest {
             // token verification succeeds for this issuer, but no credential request was ever sent to it
             var untrustedIssuerDid = "did:web:untrusted-issuer";
             var untrustedIssuerKey = generateEcKey(untrustedIssuerDid + "#key1");
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(untrustedIssuerDid + "#key1"))).thenReturn(Result.success(untrustedIssuerKey.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(untrustedIssuerDid + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(untrustedIssuerKey.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(untrustedIssuerDid + "#key1"), eq(ASSERTION_METHOD))).thenReturn(Result.success(untrustedIssuerKey.toPublicKey()));
 
             var accessToken = generateJwt(CONSUMER_DID, CONSUMER_DID, untrustedIssuerDid, Map.of(), CONSUMER_KEY);
             var siToken = generateJwt(CONSUMER_DID, untrustedIssuerDid, untrustedIssuerDid, Map.of("token", accessToken), untrustedIssuerKey);
@@ -472,7 +504,8 @@ public class StorageApiEndToEndTest {
         @ParameterizedTest(name = "{displayName}: {0}")
         @EnumSource(JwtDataModel.class)
         void storeCredential_tamperedCredentialSignature_shouldReject(JwtDataModel dataModel, IdentityHub identityHub, CredentialStore credentialStore) throws JOSEException {
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(ASSERTION_METHOD))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
 
             // a credential that would be accepted, but its signature segment is corrupted
             var credential = credentialIssuedTo(dataModel, CONSUMER_DID);
@@ -503,7 +536,8 @@ public class StorageApiEndToEndTest {
         @DisplayName("CS-STOR-11: a credential that is not token-based is stored without verifying its proof")
         @Test
         void storeCredential_nonTokenBasedCredential_shouldPass(IdentityHub identityHub, CredentialStore credentialStore) throws JOSEException {
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(ASSERTION_METHOD))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
 
             // issued to the holder, but with a corrupted embedded proof, which goes unnoticed for this format
             var ldCredential = VC_EXAMPLE_2
@@ -536,7 +570,8 @@ public class StorageApiEndToEndTest {
         @ParameterizedTest(name = "{displayName}: {0}")
         @EnumSource(JwtDataModel.class)
         void storeCredential_subjectNotHolderDid_shouldReject(JwtDataModel dataModel, IdentityHub identityHub, CredentialStore credentialStore) throws JOSEException {
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(ASSERTION_METHOD))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
 
             // a correctly signed VC (PROVIDER_KEY) of the requested type, but issued to a subject
             // that is NOT the holder participant's DID (the holder's DID is did:web:consumer)
@@ -567,7 +602,8 @@ public class StorageApiEndToEndTest {
         @DisplayName("TOK-12: replaying the same SI token for a second delivery returns 401")
         @Test
         void storeCredential_replayedSiToken_shouldReturn401(IdentityHub identityHub, CredentialStore credentialStore) throws JOSEException {
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(ASSERTION_METHOD))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
 
             // a single SI token that will be used for two deliveries
             var siToken = generateSiToken();

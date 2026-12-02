@@ -38,6 +38,8 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.eclipse.edc.iam.did.spi.document.VerificationRelationship.CAPABILITY_INVOCATION;
+
 /**
  * Provides the {@link DcpIssuerTokenVerifier}, with which the Holder-side DCP APIs authenticate Issuers. A token is
  * verified with the key its {@code kid} header names, which must be a key of the DID in {@code iss}. {@code iss} must
@@ -95,7 +97,8 @@ public class DcpHolderCoreExtension implements ServiceExtension {
             newRules.add(new IssuerKeyIdRule(precheck.getContent().keyId()));
             newRules.addAll(rules);
             newRules.add(new AudienceValidationRule(participantContext.getDid()));
-            return tokenValidationService.validate(tokenRepresentation.getToken(), didPublicKeyResolver, newRules);
+            // the key that signs an ID token must have the capabilityInvocation relationship with the DID of the sender
+            return tokenValidationService.validate(tokenRepresentation.getToken(), keyId -> didPublicKeyResolver.resolveKey(keyId, CAPABILITY_INVOCATION), newRules);
         };
     }
 }

@@ -55,6 +55,7 @@ import java.util.UUID;
 import static io.restassured.http.ContentType.JSON;
 import static jakarta.ws.rs.core.HttpHeaders.AUTHORIZATION;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.eclipse.edc.iam.did.spi.document.VerificationRelationship.CAPABILITY_INVOCATION;
 import static org.eclipse.edc.identityhub.tests.dcp.TestData.ISSUER_RUNTIME_NAME;
 import static org.eclipse.edc.identityhub.verifiablecredentials.testfixtures.JwtCreationUtil.generateJwt;
 import static org.eclipse.edc.identityhub.verifiablecredentials.testfixtures.VerifiableCredentialTestUtil.generateEcKey;
@@ -113,7 +114,7 @@ public class DcpCredentialRequestStatusApiEndToEndTest {
             var token = generateSiToken();
 
 
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(DID_WEB_PARTICIPANT_KEY_1))).thenReturn(Result.success(PARTICIPANT_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(DID_WEB_PARTICIPANT_KEY_1), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PARTICIPANT_KEY.toPublicKey()));
 
             var response = issuer.getIssuerApiEndpoint().baseRequest()
                     .contentType(JSON)
@@ -150,7 +151,7 @@ public class DcpCredentialRequestStatusApiEndToEndTest {
 
             var token = generateSiToken(ISSUER_DID, wrongParticipantDid, wrongParticipantKey);
 
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(wrongParticipantKeyId))).thenReturn(Result.success(wrongParticipantKey.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(wrongParticipantKeyId), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(wrongParticipantKey.toPublicKey()));
 
             issuer.getIssuerApiEndpoint().baseRequest()
                     .contentType(JSON)
@@ -202,7 +203,7 @@ public class DcpCredentialRequestStatusApiEndToEndTest {
 
             var token = generateSiToken();
 
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(DID_WEB_PARTICIPANT_KEY_1))).thenReturn(Result.success(spoofedKey.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(DID_WEB_PARTICIPANT_KEY_1), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(spoofedKey.toPublicKey()));
 
             issuer.getIssuerApiEndpoint().baseRequest()
                     .contentType(JSON)
@@ -225,7 +226,7 @@ public class DcpCredentialRequestStatusApiEndToEndTest {
 
             var token = generateSiToken(spoofedKey);
 
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(spoofedKeyId))).thenReturn(Result.success(spoofedKey.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(spoofedKeyId), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(spoofedKey.toPublicKey()));
 
             issuer.getIssuerApiEndpoint().baseRequest()
                     .contentType(JSON)
@@ -252,7 +253,7 @@ public class DcpCredentialRequestStatusApiEndToEndTest {
 
             var token = generateSiToken("wrong-audience");
 
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(DID_WEB_PARTICIPANT_KEY_1))).thenReturn(Result.success(PARTICIPANT_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(DID_WEB_PARTICIPANT_KEY_1), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PARTICIPANT_KEY.toPublicKey()));
 
             issuer.getIssuerApiEndpoint().baseRequest()
                     .contentType(JSON)

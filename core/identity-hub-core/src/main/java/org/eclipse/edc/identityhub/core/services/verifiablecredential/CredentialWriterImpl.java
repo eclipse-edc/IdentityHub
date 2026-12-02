@@ -54,6 +54,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import static org.eclipse.edc.iam.did.spi.document.VerificationRelationship.ASSERTION_METHOD;
 import static org.eclipse.edc.identityhub.spi.credential.request.model.HolderRequestState.ISSUED;
 import static org.eclipse.edc.identityhub.spi.credential.request.model.HolderRequestState.REQUESTED;
 import static org.eclipse.edc.spi.result.ServiceResult.from;
@@ -434,12 +435,12 @@ public class CredentialWriterImpl implements CredentialWriter {
     }
 
     /**
-     * Resolves only keys of the Issuer's own DID. The DID part of the key ID is compared literally, so that a key
-     * named by the credential is never resolved from a different DID document.
+     * Resolves only keys of the Issuer's own DID that have the assertionMethod relationship with it. The DID part of the
+     * key ID is compared literally, so that a key named by the credential is never resolved from a different DID document.
      */
-    private PublicKeyResolver issuerKeyResolver(PublicKeyResolver resolver, String issuerDid) {
+    private PublicKeyResolver issuerKeyResolver(DidPublicKeyResolver resolver, String issuerDid) {
         return keyId -> keyId != null && keyId.startsWith(issuerDid + "#")
-                ? resolver.resolveKey(keyId)
+                ? resolver.resolveKey(keyId, ASSERTION_METHOD)
                 : Result.failure("Key ID '%s' does not belong to Issuer '%s'".formatted(keyId, issuerDid));
     }
 

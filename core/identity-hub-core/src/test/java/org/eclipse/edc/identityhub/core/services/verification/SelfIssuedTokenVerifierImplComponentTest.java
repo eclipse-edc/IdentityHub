@@ -21,6 +21,7 @@ import com.nimbusds.jose.crypto.ECDSASigner;
 import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import org.eclipse.edc.iam.did.spi.resolution.DidPublicKeyResolver;
 import org.eclipse.edc.identityhub.accesstoken.rules.ClaimIsPresentRule;
 import org.eclipse.edc.identityhub.publickey.KeyPairResourcePublicKeyResolver;
 import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService;
@@ -28,7 +29,6 @@ import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParti
 import org.eclipse.edc.junit.annotations.ComponentTest;
 import org.eclipse.edc.jwt.validation.jti.JtiValidationEntry;
 import org.eclipse.edc.jwt.validation.jti.JtiValidationStore;
-import org.eclipse.edc.keys.spi.PublicKeyResolver;
 import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.spi.result.ServiceResult;
 import org.eclipse.edc.spi.result.StoreResult;
@@ -51,6 +51,7 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.UUID;
 
+import static org.eclipse.edc.iam.did.spi.document.VerificationRelationship.CAPABILITY_INVOCATION;
 import static org.eclipse.edc.identityhub.spi.verification.SelfIssuedTokenConstants.ACCESS_TOKEN_SCOPE_CLAIM;
 import static org.eclipse.edc.identityhub.spi.verification.SelfIssuedTokenConstants.DCP_PRESENTATION_ACCESS_TOKEN_CONTEXT;
 import static org.eclipse.edc.identityhub.spi.verification.SelfIssuedTokenConstants.DCP_PRESENTATION_SELF_ISSUED_TOKEN_CONTEXT;
@@ -75,7 +76,7 @@ class SelfIssuedTokenVerifierImplComponentTest {
     private KeyPair providerKeyPair; // this is used to sign the incoming SI token
     private KeyPairGenerator generator;
     private JtiValidationStore jtiValidationStore;
-    private PublicKeyResolver senderKeyResolver; // resolves the key of the SI token from the sender's DID
+    private DidPublicKeyResolver senderKeyResolver; // resolves the key of the SI token from the sender's DID
 
     @BeforeEach
     void setUp() throws NoSuchAlgorithmException, InvalidAlgorithmParameterException {
@@ -110,7 +111,7 @@ class SelfIssuedTokenVerifierImplComponentTest {
                 .thenReturn(ServiceResult.success(IdentityHubParticipantContext.Builder.newInstance().did(PARTICIPANT_DID).participantContextId(PARTICIPANT_CONTEXT_ID).apiTokenAlias("foobar").build()));
         when(participantContextService.rejectIfDeactivated(any())).thenCallRealMethod();
         senderKeyResolver = mock();
-        when(senderKeyResolver.resolveKey(anyString())).thenReturn(Result.success(providerKeyPair.getPublic()));
+        when(senderKeyResolver.resolveKey(anyString(), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(providerKeyPair.getPublic()));
         verifier = new SelfIssuedTokenVerifierImpl(tokenValidationService, resolverMock, ruleRegistry, senderKeyResolver, participantContextService, Clock.systemUTC());
     }
 
@@ -126,6 +127,22 @@ class SelfIssuedTokenVerifierImplComponentTest {
         assertThat(verifier.verify(selfIssuedIdToken, PARTICIPANT_CONTEXT_ID)).isFailed()
                 .detail().isEqualTo("JWT signature not valid");
 
+    }
+
+    @Test
+    void selfIssuedToken_keyNotForCapabilityInvocation() {
+        when(senderKeyResolver.resolveKey(anyString(), eq(CAPABILITY_INVOCATION)))
+                .thenReturn(Result.failure("The verification method has no 'capabilityInvocation' relationship"));
+        var selfIssuedIdToken = createSignedJwt(providerKeyPair.getPrivate(), new JWTClaimsSet.Builder()
+                .claim("token", validAccessToken())
+                .issuer(PARTICIPANT_DID)
+                .subject(PARTICIPANT_DID)
+                .expirationTime(inOneHour())
+                .audience(PARTICIPANT_DID)
+                .build());
+
+        assertThat(verifier.verify(selfIssuedIdToken, PARTICIPANT_CONTEXT_ID)).isFailed()
+                .detail().contains("has no 'capabilityInvocation' relationship");
     }
 
     @Test

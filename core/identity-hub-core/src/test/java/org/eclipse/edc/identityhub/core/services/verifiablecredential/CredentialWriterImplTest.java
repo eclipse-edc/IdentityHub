@@ -14,6 +14,8 @@
 
 package org.eclipse.edc.identityhub.core.services.verifiablecredential;
 
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.util.JSONObjectUtils;
 import com.nimbusds.jwt.JWTClaimsSet;
 import org.assertj.core.api.Assertions;
@@ -54,6 +56,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
 import java.nio.charset.StandardCharsets;
+import java.security.PublicKey;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -64,7 +67,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 
+import static org.eclipse.edc.iam.did.spi.document.VerificationRelationship.ASSERTION_METHOD;
 import static org.eclipse.edc.iam.verifiablecredentials.spi.VcConstants.VC_PREFIX_V2;
 import static org.eclipse.edc.iam.verifiablecredentials.spi.VcConstants.W3C_CREDENTIALS_URL;
 import static org.eclipse.edc.identityhub.spi.credential.request.model.HolderRequestState.ISSUED;
@@ -187,14 +192,23 @@ class CredentialWriterImplTest {
         assertThat(result).isSucceeded();
     }
 
+    @Test
+    void write_signedByKeyNotForAssertion_shouldNotStore() {
+        var result = writeSigned(claims().issuer(ISSUER_DID), ISSUER_DID + "#key-1", key -> Result.failure("The verification method has no 'assertionMethod' relationship"));
+
+        assertThat(result).isFailed().detail().contains("Could not verify the credential's proof").contains("has no 'assertionMethod' relationship");
+        Assertions.assertThat(result.reason()).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+        verify(publicKeyResolver, never()).resolveKey(anyString());
+        verifyNoInteractions(credentialStore);
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"did:web:other#key-1", "did:web:issuer:sub#key-1", "did:web:issuerX#key-1", "#key-1"})
     void write_signedByKeyOfOtherDid_shouldNotStore(String keyId) {
         var result = writeSigned(claims().issuer(ISSUER_DID), keyId);
 
         assertThat(result).isFailed().detail().contains("does not belong to Issuer");
-        verify(publicKeyResolver, never()).resolveKey(anyString());
-        verifyNoInteractions(credentialStore);
+        verifyNoInteractions(publicKeyResolver, credentialStore);
     }
 
     @Test
@@ -717,12 +731,26 @@ class CredentialWriterImplTest {
     }
 
     /**
-     * Delivers a credential signed with a key that the DID resolver returns for any key ID, and verifies it with the
-     * actual token validation.
+     * Delivers a credential signed with a key that the DID resolver returns as an assertion method for any key ID, and
+     * verifies it with the actual token validation.
      */
     private ServiceResult<Void> writeSigned(JWTClaimsSet.Builder claims, String keyId) {
+        return writeSigned(claims, keyId, key -> {
+            try {
+                return Result.success(key.toPublicKey());
+            } catch (JOSEException e) {
+                throw new AssertionError(e);
+            }
+        });
+    }
+
+    /**
+     * Delivers a credential signed with a generated key, for which the DID resolver returns the given resolution when
+     * it is asked for an assertion method.
+     */
+    private ServiceResult<Void> writeSigned(JWTClaimsSet.Builder claims, String keyId, Function<ECKey, Result<PublicKey>> resolution) {
         var key = generateEcKey(keyId);
-        when(publicKeyResolver.resolveKey(anyString())).thenAnswer(i -> Result.success(key.toPublicKey()));
+        when(publicKeyResolver.resolveKey(anyString(), eq(ASSERTION_METHOD))).thenAnswer(i -> resolution.apply(key));
         when(credentialTransformerRegistry.transform(isA(String.class), eq(VerifiableCredential.class)))
                 .thenReturn(Result.success(createCredential().build()));
         when(credentialStore.create(any())).thenReturn(StoreResult.success());

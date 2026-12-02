@@ -71,6 +71,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.eclipse.edc.iam.decentralizedclaims.spi.DcpConstants.DSPACE_DCP_NAMESPACE_V_1_0;
+import static org.eclipse.edc.iam.did.spi.document.VerificationRelationship.CAPABILITY_INVOCATION;
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.DcpConstants.CREDENTIALS_NAMESPACE_W3C;
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialObject.CREDENTIAL_OBJECT_BINDING_METHODS_TERM;
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialObject.CREDENTIAL_OBJECT_CREDENTIAL_TYPE_TERM;
@@ -142,7 +143,7 @@ public class CredentialOfferApiEndToEndTest {
         @DisplayName("CS-OFF-01: a valid CredentialOfferMessage is accepted and stored")
         @Test
         void storeCredentialOffer(IdentityHub identityHub, CredentialOfferStore credentialOfferStore) throws JOSEException {
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
 
             var offerMessage = createCredentialOfferMessage(createCredentialContainer());
             identityHub.getCredentialsEndpoint().baseRequest()
@@ -161,7 +162,7 @@ public class CredentialOfferApiEndToEndTest {
 
         @Test
         void storeCredentialOffer_issuerDiffersFromSender_expect403(IdentityHub identityHub, CredentialOfferStore credentialOfferStore) throws JOSEException {
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
 
             var offerMessage = Json.createObjectBuilder(createCredentialOfferMessage(createCredentialContainer()))
                     .add(CREDENTIALS_NAMESPACE_W3C.toIri(CREDENTIAL_ISSUER_TERM), "did:web:another-issuer")
@@ -182,7 +183,7 @@ public class CredentialOfferApiEndToEndTest {
         void storeCredentialOffer_untrustedIssuer_shouldNotRequestCredentials(IdentityHub identityHub, CredentialOfferStore credentialOfferStore) throws JOSEException {
             var issuerDid = "did:web:untrusted-issuer";
             var issuerKey = generateEcKey(issuerDid + "#key1");
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(issuerDid + "#key1"))).thenReturn(Result.success(issuerKey.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(issuerDid + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(issuerKey.toPublicKey()));
 
             var offerMessage = Json.createObjectBuilder(createCredentialOfferMessage(createCredentialContainer()))
                     .add(CREDENTIALS_NAMESPACE_W3C.toIri(CREDENTIAL_ISSUER_TERM), issuerDid)
@@ -207,7 +208,7 @@ public class CredentialOfferApiEndToEndTest {
         @DisplayName("TOK-13: an unresolvable issuer DID is rejected")
         @Test
         void storeCredentialOffer_didNotResolved(IdentityHub identityHub) {
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"))).thenReturn(Result.failure("not found"));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.failure("not found"));
             var credentialMessage = createCredentialOfferMessage(createCredentialContainer());
             identityHub.getCredentialsEndpoint().baseRequest()
                     .contentType(ContentType.JSON)
@@ -226,7 +227,7 @@ public class CredentialOfferApiEndToEndTest {
         @Test
         void storeCredentialOffer_tokenSignedWithWrongKey(IdentityHub identityHub) throws JOSEException {
             var wrongKey = new ECKeyGenerator(Curve.P_256).generate();
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"))).thenReturn(Result.success(wrongKey.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(wrongKey.toPublicKey()));
 
             var credentialMessage = createCredentialOfferMessage(createCredentialContainer());
             identityHub.getCredentialsEndpoint().baseRequest()
@@ -244,7 +245,7 @@ public class CredentialOfferApiEndToEndTest {
         @DisplayName("CredentialMessage contains an illegal format, expect HTTP 400")
         @Test
         void storeCredentialOffer_wrongCredentialFormat(IdentityHub identityHub) throws JOSEException {
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_DID + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
 
             var credentialObject = Json.createObjectBuilder()
                     .add(DSPACE_DCP_NAMESPACE_V_1_0.toIri(CREDENTIAL_OBJECT_PROFILE_TERM), Json.createArrayBuilder(List.of("profile")))
@@ -316,7 +317,7 @@ public class CredentialOfferApiEndToEndTest {
 
                 // a valid SI token from that issuer
                 var issuerKey = generateEcKey(issuerDid + "#key1");
-                when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(issuerDid + "#key1"))).thenReturn(Result.success(issuerKey.toPublicKey()));
+                when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(issuerDid + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(issuerKey.toPublicKey()));
                 var siToken = generateJwt(CONSUMER_DID, issuerDid, issuerDid, Map.of(), issuerKey);
 
                 // a sparse offer - the credential entry contains ONLY the id

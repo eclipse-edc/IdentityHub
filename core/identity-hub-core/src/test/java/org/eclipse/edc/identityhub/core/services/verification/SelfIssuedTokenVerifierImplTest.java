@@ -15,6 +15,7 @@
 package org.eclipse.edc.identityhub.core.services.verification;
 
 import org.assertj.core.api.Assertions;
+import org.eclipse.edc.iam.did.spi.resolution.DidPublicKeyResolver;
 import org.eclipse.edc.identityhub.publickey.KeyPairResourcePublicKeyResolver;
 import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
@@ -29,14 +30,17 @@ import org.eclipse.edc.token.spi.TokenValidationRulesRegistry;
 import org.eclipse.edc.token.spi.TokenValidationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.time.Clock;
 import java.util.Map;
 
+import static org.eclipse.edc.iam.did.spi.document.VerificationRelationship.CAPABILITY_INVOCATION;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -48,7 +52,7 @@ class SelfIssuedTokenVerifierImplTest {
     private static final String OTHER_PARTICIPANT_DID = "did:web:provider";
     private final TokenValidationService tokenValidationSerivce = mock();
     private final TokenValidationRulesRegistry tokenValidationRulesRegistry = mock();
-    private final PublicKeyResolver pkResolver = mock();
+    private final DidPublicKeyResolver pkResolver = mock();
     private final ClaimToken idToken = ClaimToken.Builder.newInstance()
             .claim("token", "test-at")
             .claim("scope", "org.eclipse.dspace.dcp.vc.type:AlumniCredential:read")
@@ -72,6 +76,22 @@ class SelfIssuedTokenVerifierImplTest {
                 .satisfies(strings -> Assertions.assertThat(strings).containsOnly(JwtCreationUtil.TEST_SCOPE));
         verify(tokenValidationSerivce, times(3)).validate(anyString(), any(PublicKeyResolver.class), anyList());
 
+    }
+
+    @Test
+    void verify_resolvesSiTokenKeyForCapabilityInvocation() {
+        when(tokenValidationSerivce.validate(anyString(), any(), anyList()))
+                .thenReturn(Result.success(idToken));
+        var keyId = OTHER_PARTICIPANT_DID + "#key-1";
+
+        verifier.verify(JwtCreationUtil.generateSiToken(OWN_DID, OTHER_PARTICIPANT_DID), PARTICIPANT_CONTEXT_ID);
+
+        // only the validation of the ID token resolves a key of the sender, the access token is validated with local keys
+        var resolvers = ArgumentCaptor.forClass(PublicKeyResolver.class);
+        verify(tokenValidationSerivce, times(3)).validate(anyString(), resolvers.capture(), anyList());
+        resolvers.getAllValues().forEach(resolver -> resolver.resolveKey(keyId));
+        verify(pkResolver).resolveKey(keyId, CAPABILITY_INVOCATION);
+        verify(pkResolver, never()).resolveKey(anyString());
     }
 
     @Test
