@@ -111,28 +111,39 @@ class CredentialQueryResolverImplTest {
     @Test
     void query_invalidAccessTokenScope_shouldReturnEmpty() {
         when(storeMock.query(any())).thenReturn(success(Collections.emptyList()));
-        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID, createPresentationQuery(), List.of("foobar"));
+        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID, createPresentationQuery("org.eclipse.dspace.dcp.vc.type:TestCredential:read"), List.of("foobar"));
         assertThat(res).isFailed();
         assertThat(res.reason()).isEqualTo(QueryFailure.Reason.INVALID_SCOPE);
         assertThat(res.getFailureDetail()).contains("Scope string cannot be converted: Scope string has invalid format.");
     }
 
     @Test
-    void query_noAccessTokenScope_noQueryScope_shouldReturnEmpty() {
-        when(storeMock.query(any())).thenReturn(success(Collections.emptyList()));
-        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID, createPresentationQuery(/*empty scopes*/), List.of());
-        assertThat(res).isSucceeded();
-        assertThat(res.getContent()).isEmpty();
+    void query_noQueryScope_shouldReturnFailure() {
+        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID, createPresentationQuery(/*empty scopes*/), List.of("org.eclipse.dspace.dcp.vc.type:AnotherCredential:read"));
+
+        assertThat(res).isFailed();
+        assertThat(res.reason()).isEqualTo(QueryFailure.Reason.INVALID_SCOPE);
+        assertThat(res.getFailureDetail()).contains("The query does not request any scopes.");
+        verifyNoInteractions(storeMock);
     }
 
     @Test
-    void query_noQueryScope_shouldAllPermitted() {
-        var credential = createCredentialResource("AnotherCredential");
-        when(storeMock.query(any())).thenReturn(success(List.of(credential)));
+    void query_noQueryScope_noAccessTokenScope_shouldReturnFailure() {
+        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID, createPresentationQuery(/*empty scopes*/), List.of());
 
-        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID, createPresentationQuery(/*empty scopes*/), List.of("org.eclipse.dspace.dcp.vc.type:AnotherCredential:read"));
-        assertThat(res).isSucceeded();
-        assertThat(res.getContent()).usingRecursiveFieldByFieldElementComparator().containsExactly(credential.getVerifiableCredential());
+        assertThat(res).isFailed();
+        assertThat(res.reason()).isEqualTo(QueryFailure.Reason.INVALID_SCOPE);
+        verifyNoInteractions(storeMock);
+    }
+
+    @Test
+    void query_noQueryScope_invalidAccessTokenScope_shouldReturnFailure() {
+        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID, createPresentationQuery(/*empty scopes*/), List.of("foobar"));
+
+        assertThat(res).isFailed();
+        assertThat(res.reason()).isEqualTo(QueryFailure.Reason.INVALID_SCOPE);
+        assertThat(res.getFailureDetail()).contains("The query does not request any scopes.");
+        verifyNoInteractions(storeMock);
     }
 
     @Test
@@ -581,12 +592,12 @@ class CredentialQueryResolverImplTest {
     }
 
     @Test
-    void query_noQueryScope_overlappingAccessTokenScopes_shouldReturnCredentialOnce() {
+    void query_overlappingGrantedScopes_shouldReturnCredentialOnce() {
         var resource = createCredentialResource("VerifiableCredential", "MembershipCredential");
         when(storeMock.query(any())).thenAnswer(i -> success(List.of(resource)));
+        var scopes = List.of("org.eclipse.dspace.dcp.vc.type:VerifiableCredential:read", "org.eclipse.dspace.dcp.vc.type:MembershipCredential:read");
 
-        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID, createPresentationQuery(/*empty scopes*/),
-                List.of("org.eclipse.dspace.dcp.vc.type:VerifiableCredential:read", "org.eclipse.dspace.dcp.vc.type:MembershipCredential:read"));
+        var res = resolver.query(TEST_PARTICIPANT_CONTEXT_ID, createPresentationQuery(scopes.toArray(String[]::new)), scopes);
 
         assertThat(res).isSucceeded();
         assertThat(res.getContent()).containsExactly(resource.getVerifiableCredential());
