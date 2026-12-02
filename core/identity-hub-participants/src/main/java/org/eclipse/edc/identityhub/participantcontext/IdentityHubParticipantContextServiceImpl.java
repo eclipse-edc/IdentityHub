@@ -48,10 +48,10 @@ import java.util.stream.Collectors;
 
 import static java.util.Optional.ofNullable;
 import static java.util.stream.Collectors.toMap;
-import static org.eclipse.edc.spi.result.ServiceResult.conflict;
 import static org.eclipse.edc.spi.result.ServiceResult.fromFailure;
 import static org.eclipse.edc.spi.result.ServiceResult.notFound;
 import static org.eclipse.edc.spi.result.ServiceResult.success;
+import static org.eclipse.edc.spi.result.ServiceResult.unexpected;
 
 /**
  * Default implementation of the {@link IdentityHubParticipantContextService}. Uses a {@link Vault} to store API tokens and a {@link ApiTokenGenerator}
@@ -231,7 +231,7 @@ public class IdentityHubParticipantContextServiceImpl implements IdentityHubPart
         var newToken = tokenGenerator.generate(participantContext.getParticipantContextId());
         return vault.storeSecret(participantContext.getParticipantContextId(), alias, newToken)
                 .map(unused -> success(newToken))
-                .orElse(f -> conflict("Could not store new API token: %s.".formatted(f.getFailureDetail())));
+                .orElse(f -> unexpected("Could not store new API token: %s.".formatted(f.getFailureDetail())));
     }
 
 
