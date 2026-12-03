@@ -25,7 +25,6 @@ import org.eclipse.edc.identityhub.spi.participantcontext.model.CreateParticipan
 import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyDescriptor;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyPairUsage;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.ParticipantManifest;
-import org.eclipse.edc.identityhub.spi.transformation.ScopeToCriterionTransformer;
 import org.eclipse.edc.identityhub.tests.fixtures.DefaultRuntimes;
 import org.eclipse.edc.identityhub.tests.fixtures.credentialservice.IdentityHub;
 import org.eclipse.edc.junit.extensions.ComponentRuntimeExtension;
@@ -34,7 +33,6 @@ import org.eclipse.edc.junit.utils.Endpoints;
 import org.eclipse.edc.spi.monitor.ConsoleMonitor;
 import org.eclipse.edc.spi.security.Vault;
 import org.eclipse.edc.test.e2e.tck.TckTest;
-import org.eclipse.edc.test.e2e.tck.TckTransformer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -64,7 +62,6 @@ public class DcpIssuanceFlowWithDockerTest {
     private static final String TEST_PARTICIPANT_CONTEXT_ID = "holder";
     private static final RevocationServiceRegistry REVOCATION_LIST_REGISTRY = mock();
     private static final int CALLBACK_PORT = getFreePort();
-    private static final ScopeToCriterionTransformer TCK_TRANSFORMER = new TckTransformer();
     private static final Endpoints ENDPOINTS = Endpoints.Builder.newInstance()
             .endpoint("credentials", () -> URI.create("http://host.docker.internal:" + getFreePort() + "/api/credentials"))
             .endpoint("sts", () -> URI.create("http://host.docker.internal:" + getFreePort() + "/api/sts"))
@@ -82,7 +79,6 @@ public class DcpIssuanceFlowWithDockerTest {
             .configurationProvider(DefaultRuntimes.IdentityHub::config)
             .paramProvider(IdentityHub.class, IdentityHub::forContext)
             .build()
-            .registerServiceMock(ScopeToCriterionTransformer.class, TCK_TRANSFORMER)
             .registerServiceMock(RevocationServiceRegistry.class, REVOCATION_LIST_REGISTRY);
     // the TCK derives its Issuer DID from the callback address, and it must stay resolvable there. The container binds the
     // callback port 1:1, so the Holder reaches the TCK's DID document at localhost. Pinning the DID explicitly keeps the

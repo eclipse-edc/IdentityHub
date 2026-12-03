@@ -943,6 +943,63 @@ public class PresentationApiEndToEndTest {
                                     }));
         }
 
+        // a type scope without an operation grants read access, so it is interchangeable with the forms that name one
+        @ParameterizedTest(name = "access token scope {0}, requested scope {1}")
+        @CsvSource({
+                "org.eclipse.dspace.dcp.vc.type:AlumniCredential, org.eclipse.dspace.dcp.vc.type:AlumniCredential",
+                "org.eclipse.dspace.dcp.vc.type:AlumniCredential, org.eclipse.dspace.dcp.vc.type:AlumniCredential:read",
+                "org.eclipse.dspace.dcp.vc.type:AlumniCredential:read, org.eclipse.dspace.dcp.vc.type:AlumniCredential",
+                "org.eclipse.dspace.dcp.vc.type:AlumniCredential:*, org.eclipse.dspace.dcp.vc.type:https://example.org/2026/foo/bar#AlumniCredential",
+                "org.eclipse.dspace.dcp.vc.type:https://example.org/2026/foo/bar#AlumniCredential, org.eclipse.dspace.dcp.vc.type:AlumniCredential:all"
+        })
+        void query_typeScopeWithoutOperation(String accessTokenScope, String requestedScope, IdentityHub identityHub, CredentialStore store) throws JacksonException, JOSEException {
+            storeCredential(TestData.VC_EXAMPLE, CredentialFormat.VC1_0_JWT, store);
+
+            var token = generateSiToken(accessTokenScope);
+
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq("did:web:consumer#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(CONSUMER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq("did:web:provider#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+
+            var response = identityHub.getCredentialsEndpoint().baseRequest()
+                    .contentType(JSON)
+                    .header(AUTHORIZATION, "Bearer " + token)
+                    .body(VALID_QUERY_WITH_FQCT_SCOPE_TEMPLATE.formatted(DSPACE_DCP_V_1_0_CONTEXT, requestedScope))
+                    .post("/v1/participants/%s/presentations/query".formatted(TEST_PARTICIPANT_CONTEXT_ID))
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(200)
+                    .extract().body().as(JsonObject.class);
+
+            assertThat(response)
+                    .hasEntrySatisfying("presentation", jsonValue ->
+                            assertThat(vpTokensExtractor(jsonValue)).hasSize(1)
+                                    .first()
+                                    .satisfies(vpToken -> assertThat(extractCredentials(vpToken)).hasSize(1)));
+        }
+
+        // without an operation the scope still only covers its own credential type
+        @Test
+        void query_typeScopeWithoutOperation_ofOtherType_shouldNotReturnCredential(IdentityHub identityHub, CredentialStore store) throws JacksonException, JOSEException {
+            storeCredential(TestData.VC_EXAMPLE, CredentialFormat.VC1_0_JWT, store);
+
+            var token = generateSiToken("org.eclipse.dspace.dcp.vc.type:SuperSecretCredential");
+
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq("did:web:consumer#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(CONSUMER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq("did:web:provider#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+
+            var response = identityHub.getCredentialsEndpoint().baseRequest()
+                    .contentType(JSON)
+                    .header(AUTHORIZATION, "Bearer " + token)
+                    .body(VALID_QUERY_WITH_FQCT_SCOPE_TEMPLATE.formatted(DSPACE_DCP_V_1_0_CONTEXT, "org.eclipse.dspace.dcp.vc.type:AlumniCredential"))
+                    .post("/v1/participants/%s/presentations/query".formatted(TEST_PARTICIPANT_CONTEXT_ID))
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(200)
+                    .extract().body().as(JsonObject.class);
+
+            assertThat(vpTokensExtractor(response)).allSatisfy(vpToken -> assertThat(extractCredentials(vpToken)).isEmpty());
+        }
+
         @Test
         void query_withDiscriminatorAlias(IdentityHub identityHub, CredentialStore store, DiscriminatorMappingRegistry mappingRegistry) throws JacksonException, JOSEException {
             // both these credentials have the same type, but difference namespaces/contexts
