@@ -16,6 +16,7 @@ package org.eclipse.edc.identityhub.core.services.verifiablecredential;
 
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialSubject;
+import org.eclipse.edc.iam.verifiablecredentials.spi.model.DataModelVersion;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.Issuer;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.RevocationServiceRegistry;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredential;
@@ -26,6 +27,7 @@ import org.eclipse.edc.spi.result.Result;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Clock;
@@ -77,6 +79,34 @@ class CredentialStatusCheckServiceImplTest {
                 .build());
         assertThat(result).isSucceeded()
                 .isEqualTo(VcStatus.ISSUED);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = VcStatus.class, names = { "ISSUED", "NOT_YET_VALID" })
+    void checkStatus_noIssuanceDate_isIssued(VcStatus currentStatus) {
+        var credential = createVerifiableCredential()
+                .dataModelVersion(DataModelVersion.V_2_0)
+                .issuanceDate(null)
+                .build();
+
+        var result = service.checkStatus(createCredentialBuilder(credential)
+                .state(currentStatus)
+                .build());
+        assertThat(result).isSucceeded()
+                .isEqualTo(VcStatus.ISSUED);
+    }
+
+    @Test
+    void checkStatus_noIssuanceDate_whenExpired() {
+        var credential = createVerifiableCredential()
+                .dataModelVersion(DataModelVersion.V_2_0)
+                .issuanceDate(null)
+                .expirationDate(Instant.now(clock).minus(10, ChronoUnit.MINUTES))
+                .build();
+
+        assertThat(service.checkStatus(createCredentialBuilder(credential).build()))
+                .isSucceeded()
+                .isEqualTo(VcStatus.EXPIRED);
     }
 
     @Test

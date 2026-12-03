@@ -75,15 +75,7 @@ public class CredentialStatusCheckServiceImpl implements CredentialStatusCheckSe
         if (isExpired(credential)) {
             return success(VcStatus.EXPIRED);
         }
-        VcStatus targetStatus;
-        if (isNotYetValid(credential)) {
-            targetStatus = VcStatus.NOT_YET_VALID;
-        } else {
-            targetStatus = VcStatus.ISSUED;
-        }
-
-
-        return success(targetStatus);
+        return success(isValidYet(credential) ? VcStatus.ISSUED : VcStatus.NOT_YET_VALID);
     }
 
     // returns true if the expiration date is not null and is before NOW
@@ -98,16 +90,15 @@ public class CredentialStatusCheckServiceImpl implements CredentialStatusCheckSe
         return cred.getExpirationDate() != null && cred.getExpirationDate().isBefore(now);
     }
 
-    // returns true if the issuance date is after NOW
-    private boolean isNotYetValid(VerifiableCredentialResource resource) {
+    // returns true if the issuance date is not after NOW. A credential without an issuance date is valid from the start.
+    private boolean isValidYet(VerifiableCredentialResource resource) {
         var cred = resource.getVerifiableCredential().credential();
-        if (cred == null) {
-            return false;
+        if (cred == null || cred.getIssuanceDate() == null) {
+            return true;
         }
 
         var now = clock.instant();
-        // issuance date can not be null, due to builder validation
-        return cred.getIssuanceDate().isAfter(now);
+        return !cred.getIssuanceDate().isAfter(now);
     }
 
     // returns the purposes of all status entries that are set, e.g. "revocation" or "suspension"

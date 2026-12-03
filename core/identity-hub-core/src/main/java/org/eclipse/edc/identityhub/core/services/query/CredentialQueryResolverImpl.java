@@ -165,8 +165,7 @@ public class CredentialQueryResolverImpl implements CredentialQueryResolver {
         }
         var now = clock.instant();
         var credential = verifiableCredentialResource.getVerifiableCredential().credential();
-        // issuance date can not be null, due to builder validation
-        if (credential.getIssuanceDate().isAfter(now)) {
+        if (credential.getIssuanceDate() != null && credential.getIssuanceDate().isAfter(now)) {
             monitor.warning("Credential '%s' is not yet valid.".formatted(credential.getId()));
             return false;
         }
