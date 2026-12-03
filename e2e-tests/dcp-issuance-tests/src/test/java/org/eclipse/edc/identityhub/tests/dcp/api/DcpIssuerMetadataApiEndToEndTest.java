@@ -45,6 +45,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import java.util.UUID;
 
 import static io.restassured.http.ContentType.JSON;
+import static org.eclipse.edc.iam.did.spi.document.VerificationRelationship.CAPABILITY_INVOCATION;
 import static org.eclipse.edc.identityhub.tests.dcp.TestData.ISSUER_RUNTIME_NAME;
 import static org.eclipse.edc.identityhub.verifiablecredentials.testfixtures.VerifiableCredentialTestUtil.generateEcKey;
 import static org.hamcrest.Matchers.equalTo;
@@ -101,7 +102,7 @@ public class DcpIssuerMetadataApiEndToEndTest {
             holderService.createHolder(createHolder(PARTICIPANT_DID, PARTICIPANT_DID, "Participant"));
 
 
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(DID_WEB_PARTICIPANT_KEY_1))).thenReturn(Result.success(PARTICIPANT_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(DID_WEB_PARTICIPANT_KEY_1), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PARTICIPANT_KEY.toPublicKey()));
 
             issuer.getIssuerApiEndpoint().baseRequest()
                     .contentType(JSON)

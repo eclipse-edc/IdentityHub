@@ -504,6 +504,8 @@ public class DcpIssuanceFlowAllInOneTest {
                             .controller(consumerDid)
                             .type("JsonWebKey2020")
                             .build()))
+                    // the consumer signs its ID token with this key
+                    .capabilityInvocation(List.of(consumerDid + "#key"))
                     .build()));
             issuer.getService(DidResolverRegistry.class).register(exampleResolverMock);
 

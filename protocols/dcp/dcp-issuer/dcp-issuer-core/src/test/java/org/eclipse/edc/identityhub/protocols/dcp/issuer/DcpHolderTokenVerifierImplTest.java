@@ -21,6 +21,7 @@ import com.nimbusds.jose.crypto.ECDSASigner;
 import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import org.eclipse.edc.iam.did.spi.resolution.DidPublicKeyResolver;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.DcpHolderTokenVerifier;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
 import org.eclipse.edc.identityhub.verification.IssuerKeyIdRule;
@@ -47,6 +48,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.entry;
+import static org.eclipse.edc.iam.did.spi.document.VerificationRelationship.CAPABILITY_INVOCATION;
 import static org.eclipse.edc.identityhub.verifiablecredentials.testfixtures.JwtCreationUtil.generateJwt;
 import static org.eclipse.edc.identityhub.verifiablecredentials.testfixtures.VerifiableCredentialTestUtil.generateEcKey;
 import static org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationContext.SELF_ISSUED_TOKEN_CLAIMS;
@@ -69,7 +71,7 @@ public class DcpHolderTokenVerifierImplTest {
     private static final String ISSUER_PARTICIPANT_CONTEXT_ID = "holderId";
     private final TokenValidationRulesRegistry rulesRegistry = mock();
     private final TokenValidationService tokenValidationService = mock();
-    private final PublicKeyResolver publicKeyResolver = mock();
+    private final DidPublicKeyResolver publicKeyResolver = mock();
 
     private final HolderStore holderStore = mock();
     private final DcpHolderTokenVerifier dcpIssuerTokenVerifier = new DcpHolderTokenVerifierImpl(rulesRegistry, tokenValidationService, publicKeyResolver, holderStore, false);
@@ -244,6 +246,21 @@ public class DcpHolderTokenVerifierImplTest {
 
         assertThat(result).isFailed();
 
+    }
+
+    @Test
+    void verify_resolvesKeyForCapabilityInvocation() {
+        var token = TokenRepresentation.Builder.newInstance().token(generateToken()).build();
+        when(holderStore.query(any())).thenReturn(StoreResult.success(List.of(createHolder(PARTICIPANT_DID, PARTICIPANT_DID, PARTICIPANT_DID))));
+        when(publicKeyResolver.resolveKey(DID_WEB_PARTICIPANT_KEY_1, CAPABILITY_INVOCATION)).thenReturn(Result.failure("no 'capabilityInvocation' relationship"));
+        // stands in for the token validation, which resolves the key named by the token
+        when(tokenValidationService.validate(anyString(), any(), anyList()))
+                .thenAnswer(i -> i.getArgument(1, PublicKeyResolver.class).resolveKey(DID_WEB_PARTICIPANT_KEY_1).mapEmpty());
+
+        var result = dcpIssuerTokenVerifier.verify(participantContext, token);
+
+        assertThat(result).isFailed().detail().contains("no 'capabilityInvocation' relationship");
+        Mockito.verify(publicKeyResolver, never()).resolveKey(anyString());
     }
 
     @Test

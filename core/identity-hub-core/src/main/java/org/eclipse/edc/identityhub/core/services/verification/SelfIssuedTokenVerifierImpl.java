@@ -14,6 +14,7 @@
 
 package org.eclipse.edc.identityhub.core.services.verification;
 
+import org.eclipse.edc.iam.did.spi.resolution.DidPublicKeyResolver;
 import org.eclipse.edc.identityhub.publickey.KeyPairResourcePublicKeyResolver;
 import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService;
 import org.eclipse.edc.identityhub.spi.verification.SelfIssuedTokenVerifier;
@@ -21,7 +22,6 @@ import org.eclipse.edc.identityhub.verification.IssuerKeyIdRule;
 import org.eclipse.edc.identityhub.verification.SelfIssuedTokenPrecheck;
 import org.eclipse.edc.identityhub.verification.SelfIssuedTokenPrecheck.UnverifiedToken;
 import org.eclipse.edc.jwt.spi.JwtRegisteredClaimNames;
-import org.eclipse.edc.keys.spi.PublicKeyResolver;
 import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.token.rules.AudienceValidationRule;
 import org.eclipse.edc.token.rules.ExpirationIssuedAtValidationRule;
@@ -38,6 +38,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
+import static org.eclipse.edc.iam.did.spi.document.VerificationRelationship.CAPABILITY_INVOCATION;
 import static org.eclipse.edc.identityhub.spi.verification.SelfIssuedTokenConstants.ACCESS_TOKEN_SCOPE_CLAIM;
 import static org.eclipse.edc.identityhub.spi.verification.SelfIssuedTokenConstants.DCP_PRESENTATION_ACCESS_TOKEN_CONTEXT;
 import static org.eclipse.edc.identityhub.spi.verification.SelfIssuedTokenConstants.DCP_PRESENTATION_SELF_ISSUED_TOKEN_CONTEXT;
@@ -54,14 +55,14 @@ public class SelfIssuedTokenVerifierImpl implements SelfIssuedTokenVerifier {
     private final TokenValidationService tokenValidationService;
     private final KeyPairResourcePublicKeyResolver localPublicKeyService;
     private final TokenValidationRulesRegistry tokenValidationRulesRegistry;
-    private final PublicKeyResolver publicKeyResolver;
+    private final DidPublicKeyResolver publicKeyResolver;
     private final IdentityHubParticipantContextService participantContextService;
     private final Clock clock;
 
     public SelfIssuedTokenVerifierImpl(TokenValidationService tokenValidationService,
                                        KeyPairResourcePublicKeyResolver localPublicKeyService,
                                        TokenValidationRulesRegistry tokenValidationRulesRegistry,
-                                       PublicKeyResolver publicKeyResolver,
+                                       DidPublicKeyResolver publicKeyResolver,
                                        IdentityHubParticipantContextService participantContextService,
                                        Clock clock) {
         this.tokenValidationService = tokenValidationService;
@@ -101,7 +102,8 @@ public class SelfIssuedTokenVerifierImpl implements SelfIssuedTokenVerifier {
         idTokenRules.add(new IssuerEqualsSubjectRule());
         idTokenRules.add(new SubJwkIsNullRule());
         idTokenRules.add(new AudienceValidationRule(participantDid));
-        var res = tokenValidationService.validate(token, publicKeyResolver, idTokenRules);
+        // the key that signs an ID token must have the capabilityInvocation relationship with the DID of the sender
+        var res = tokenValidationService.validate(token, keyId -> publicKeyResolver.resolveKey(keyId, CAPABILITY_INVOCATION), idTokenRules);
 
         if (res.failed()) {
             return res.mapFailure();

@@ -70,6 +70,7 @@ import static jakarta.ws.rs.core.HttpHeaders.AUTHORIZATION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.eclipse.edc.iam.decentralizedclaims.spi.DcpConstants.DSPACE_DCP_NAMESPACE_V_1_0;
+import static org.eclipse.edc.iam.did.spi.document.VerificationRelationship.CAPABILITY_INVOCATION;
 import static org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat.VC2_0_JOSE;
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.DcpConstants.CREDENTIALS_NAMESPACE_W3C;
 import static org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialObject.CREDENTIAL_OBJECT_BINDING_METHODS_TERM;
@@ -130,7 +131,7 @@ public class DcpCredentialOfferApiEndToEndTest {
             identityHub.createParticipant(PARTICIPANT_CONTEXT_ID, participantDid, participantDid + "#key");
 
             // fallback for key ids that are not explicitly stubbed in the individual tests
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(any())).thenReturn(Result.failure("not found"));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(any(), eq(CAPABILITY_INVOCATION))).thenReturn(Result.failure("not found"));
         }
 
         @AfterEach
@@ -143,7 +144,7 @@ public class DcpCredentialOfferApiEndToEndTest {
         @Test
         @DisplayName("CS-OFF-01 / RT-02: an issuer-sent CredentialOfferMessage is accepted by the holder, which initiates the matching credential request")
         void offerCredential(IssuerService issuer, IdentityHub identityHub) throws JOSEException {
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(issuerKey.getKeyID()))).thenReturn(Result.success(issuerKey.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(issuerKey.getKeyID()), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(issuerKey.toPublicKey()));
 
             var credentialObjectId = "credential-object-id-" + UUID.randomUUID();
 
@@ -253,7 +254,7 @@ public class DcpCredentialOfferApiEndToEndTest {
         @Test
         @DisplayName("CS-OFF-03: an offer without an issuer is rejected with 400")
         void offerCredential_missingIssuer_shouldReturn400(IdentityHub identityHub) throws JOSEException {
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(issuerKey.getKeyID()))).thenReturn(Result.success(issuerKey.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(issuerKey.getKeyID()), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(issuerKey.toPublicKey()));
             var message = Json.createObjectBuilder()
                     .add(DSPACE_DCP_NAMESPACE_V_1_0.toIri(CREDENTIALS_TERM), Json.createArrayBuilder().add(createCredentialObject(UUID.randomUUID().toString())))
                     .build();
@@ -270,7 +271,7 @@ public class DcpCredentialOfferApiEndToEndTest {
 
         @Test
         void offerCredential_missingCredentialType_shouldReturn400(IdentityHub identityHub) throws JOSEException {
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(issuerKey.getKeyID()))).thenReturn(Result.success(issuerKey.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(issuerKey.getKeyID()), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(issuerKey.toPublicKey()));
             var credentialObject = Json.createObjectBuilder()
                     .add(JsonLdKeywords.ID, UUID.randomUUID().toString())
                     .add(DSPACE_DCP_NAMESPACE_V_1_0.toIri(CREDENTIAL_OBJECT_PROFILE_TERM), Json.createArrayBuilder(List.of(TEST_PROFILE)))
@@ -316,7 +317,7 @@ public class DcpCredentialOfferApiEndToEndTest {
         @Test
         void offerCredential_tokenVerificationFails_shouldReturn401(IdentityHub identityHub) throws JOSEException {
             var spoofedKey = new ECKeyGenerator(Curve.P_256).keyID(PROVIDER_KEY_ID).generate();
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_KEY_ID))).thenReturn(Result.success(spoofedKey.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_KEY_ID), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(spoofedKey.toPublicKey()));
 
             identityHub.getCredentialsEndpoint().baseRequest()
                     .contentType(JSON)
@@ -331,7 +332,7 @@ public class DcpCredentialOfferApiEndToEndTest {
         @Test
         @DisplayName("TOK-05: an 'aud' that is not the receiver's DID is rejected with 401")
         void offerCredential_wrongTokenAudience_shouldReturn401(IdentityHub identityHub) throws JOSEException {
-            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_KEY_ID))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
+            when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(PROVIDER_KEY_ID), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(PROVIDER_KEY.toPublicKey()));
 
             identityHub.getCredentialsEndpoint().baseRequest()
                     .contentType(JSON)

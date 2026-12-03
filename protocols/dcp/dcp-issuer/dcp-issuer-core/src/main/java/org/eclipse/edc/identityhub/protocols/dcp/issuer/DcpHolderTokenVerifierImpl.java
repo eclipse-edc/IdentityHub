@@ -14,6 +14,7 @@
 
 package org.eclipse.edc.identityhub.protocols.dcp.issuer;
 
+import org.eclipse.edc.iam.did.spi.resolution.DidPublicKeyResolver;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.DcpHolderTokenVerifier;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.model.DcpRequestContext;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
@@ -22,7 +23,6 @@ import org.eclipse.edc.identityhub.verification.SelfIssuedTokenPrecheck;
 import org.eclipse.edc.issuerservice.spi.holder.model.Holder;
 import org.eclipse.edc.issuerservice.spi.holder.store.HolderStore;
 import org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationContext;
-import org.eclipse.edc.keys.spi.PublicKeyResolver;
 import org.eclipse.edc.spi.iam.ClaimToken;
 import org.eclipse.edc.spi.iam.TokenRepresentation;
 import org.eclipse.edc.spi.query.Criterion;
@@ -39,6 +39,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.eclipse.edc.iam.did.spi.document.VerificationRelationship.CAPABILITY_INVOCATION;
 import static org.eclipse.edc.identityhub.protocols.dcp.issuer.DcpIssuerCoreExtension.DCP_ISSUER_SELF_ISSUED_TOKEN_CONTEXT;
 import static org.eclipse.edc.identityhub.spi.verification.SelfIssuedTokenConstants.TOKEN_CLAIM;
 import static org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationContext.SELF_ISSUED_TOKEN_CLAIMS;
@@ -55,11 +56,11 @@ public class DcpHolderTokenVerifierImpl implements DcpHolderTokenVerifier {
 
     private final TokenValidationRulesRegistry rulesRegistry;
     private final TokenValidationService tokenValidationService;
-    private final PublicKeyResolver publicKeyResolver;
+    private final DidPublicKeyResolver publicKeyResolver;
     private final HolderStore store;
     private final boolean allowAnonymous;
 
-    public DcpHolderTokenVerifierImpl(TokenValidationRulesRegistry rulesRegistry, TokenValidationService tokenValidationService, PublicKeyResolver publicKeyResolver, HolderStore store, boolean allowAnonymous) {
+    public DcpHolderTokenVerifierImpl(TokenValidationRulesRegistry rulesRegistry, TokenValidationService tokenValidationService, DidPublicKeyResolver publicKeyResolver, HolderStore store, boolean allowAnonymous) {
         this.rulesRegistry = rulesRegistry;
         this.tokenValidationService = tokenValidationService;
         this.publicKeyResolver = publicKeyResolver;
@@ -129,7 +130,8 @@ public class DcpHolderTokenVerifierImpl implements DcpHolderTokenVerifier {
         newRules.add(new IssuerKeyIdRule(kid));
         newRules.addAll(rulesRegistry.getRules(DCP_ISSUER_SELF_ISSUED_TOKEN_CONTEXT));
         newRules.add(new AudienceValidationRule(issuerContext.getDid()));
-        var res = tokenValidationService.validate(token.getToken(), publicKeyResolver, newRules);
+        // the key that signs an ID token must have the capabilityInvocation relationship with the DID of the sender
+        var res = tokenValidationService.validate(token.getToken(), keyId -> publicKeyResolver.resolveKey(keyId, CAPABILITY_INVOCATION), newRules);
         if (res.failed()) {
             return ServiceResult.unauthorized("Token validation failed: " + res.getFailureDetail());
         }

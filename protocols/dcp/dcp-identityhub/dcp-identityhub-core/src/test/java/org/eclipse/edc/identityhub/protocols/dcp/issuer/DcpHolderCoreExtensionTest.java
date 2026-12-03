@@ -23,9 +23,11 @@ import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import org.eclipse.edc.boot.system.injection.ObjectFactory;
+import org.eclipse.edc.iam.did.spi.resolution.DidPublicKeyResolver;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
 import org.eclipse.edc.identityhub.verification.IssuerKeyIdRule;
 import org.eclipse.edc.junit.extensions.DependencyInjectionExtension;
+import org.eclipse.edc.keys.spi.PublicKeyResolver;
 import org.eclipse.edc.spi.iam.ClaimToken;
 import org.eclipse.edc.spi.iam.TokenRepresentation;
 import org.eclipse.edc.spi.result.Result;
@@ -42,10 +44,12 @@ import java.util.Date;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.eclipse.edc.iam.did.spi.document.VerificationRelationship.CAPABILITY_INVOCATION;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -57,6 +61,7 @@ class DcpHolderCoreExtensionTest {
     private static final String ISSUER_DID = "did:web:issuer";
 
     private final TokenValidationService tokenValidationService = mock();
+    private final DidPublicKeyResolver didPublicKeyResolver = mock();
 
     private final IdentityHubParticipantContext participantContext = IdentityHubParticipantContext.Builder.newInstance()
             .participantContextId("holder-context")
@@ -67,6 +72,7 @@ class DcpHolderCoreExtensionTest {
     @BeforeEach
     void setUp(ServiceExtensionContext context) {
         context.registerService(TokenValidationService.class, tokenValidationService);
+        context.registerService(DidPublicKeyResolver.class, didPublicKeyResolver);
     }
 
     // TOK-09/TOK-11: the signing key is resolved from the DID named in the 'kid' header, so a token whose 'kid' points at
@@ -108,6 +114,23 @@ class DcpHolderCoreExtensionTest {
         assertThat(rules.get(0)).as("the key binding rule must run before all other rules").isInstanceOf(IssuerKeyIdRule.class);
         var claims = ClaimToken.Builder.newInstance().claim("iss", ISSUER_DID).build();
         assertThat(keyBindingRule(rules).checkRule(claims, null).succeeded()).isTrue();
+    }
+
+    @Test
+    void createTokenVerifier_resolvesKeyForCapabilityInvocation(ServiceExtensionContext context, ObjectFactory factory) throws JOSEException {
+        var keyId = ISSUER_DID + "#key1";
+        when(didPublicKeyResolver.resolveKey(keyId, CAPABILITY_INVOCATION)).thenReturn(Result.failure("no 'capabilityInvocation' relationship"));
+        var extension = factory.constructInstance(DcpHolderCoreExtension.class);
+        extension.initialize(context);
+        // stands in for the token validation, which resolves the key named by the token
+        when(tokenValidationService.validate(anyString(), any(), anyList()))
+                .thenAnswer(invocation -> invocation.getArgument(1, PublicKeyResolver.class).resolveKey(keyId).mapEmpty());
+
+        var result = extension.createTokenVerifier().verify(participantContext, TokenRepresentation.Builder.newInstance().token(signedToken(ISSUER_DID, keyId)).build());
+
+        assertThat(result.failed()).isTrue();
+        assertThat(result.getFailureDetail()).contains("no 'capabilityInvocation' relationship");
+        verify(didPublicKeyResolver, never()).resolveKey(anyString());
     }
 
     @Test
