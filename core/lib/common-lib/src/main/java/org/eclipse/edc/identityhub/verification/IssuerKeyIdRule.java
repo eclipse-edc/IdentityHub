@@ -31,6 +31,9 @@ import java.util.regex.Pattern;
  * </pre>
  * where {@code iss} must be a DID and {@code key-id} a non-empty fragment. The comparison is literal: the part of the
  * {@code kid} before the first {@code #} must be equal to {@code iss}.
+ * <p>
+ * The key of a JWT without a {@code kid} is resolved from the {@code iss} itself, so for such a JWT only the {@code iss}
+ * is checked.
  */
 public class IssuerKeyIdRule implements TokenValidationRule {
 
@@ -45,7 +48,7 @@ public class IssuerKeyIdRule implements TokenValidationRule {
 
     private final String keyId;
 
-    public IssuerKeyIdRule(String tokenKeyIdHeader) {
+    public IssuerKeyIdRule(@Nullable String tokenKeyIdHeader) {
         this.keyId = tokenKeyIdHeader;
     }
 
@@ -64,7 +67,7 @@ public class IssuerKeyIdRule implements TokenValidationRule {
         if (keyId.length() > MAX_LENGTH) {
             return Result.failure("Header 'kid' exceeds the maximum length of %d characters.".formatted(MAX_LENGTH));
         }
-        var issuerResult = validateIssuer(issuer);
+        var issuerResult = checkIssuer(issuer);
         if (issuerResult.failed()) {
             return issuerResult;
         }
@@ -76,7 +79,13 @@ public class IssuerKeyIdRule implements TokenValidationRule {
         return Result.success();
     }
 
-    private static Result<Void> validateIssuer(@Nullable String issuer) {
+    /**
+     * Checks that the {@code iss} is a syntactically valid DID, without path, query or fragment, that does not exceed
+     * {@link #MAX_LENGTH}.
+     *
+     * @param issuer the {@code iss} claim
+     */
+    public static Result<Void> checkIssuer(@Nullable String issuer) {
         if (issuer == null || issuer.isBlank()) {
             return Result.failure("Claim '%s' is missing.".formatted(JwtRegisteredClaimNames.ISSUER));
         }
@@ -91,6 +100,7 @@ public class IssuerKeyIdRule implements TokenValidationRule {
 
     @Override
     public Result<Void> checkRule(@NotNull ClaimToken toVerify, @Nullable Map<String, Object> additional) {
-        return checkKeyBinding(keyId, toVerify.getStringClaim(JwtRegisteredClaimNames.ISSUER));
+        var issuer = toVerify.getStringClaim(JwtRegisteredClaimNames.ISSUER);
+        return keyId == null ? checkIssuer(issuer) : checkKeyBinding(keyId, issuer);
     }
 }

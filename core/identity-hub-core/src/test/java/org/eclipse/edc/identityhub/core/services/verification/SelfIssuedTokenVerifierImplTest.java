@@ -82,7 +82,8 @@ class SelfIssuedTokenVerifierImplTest {
     void verify_resolvesSiTokenKeyForCapabilityInvocation() {
         when(tokenValidationSerivce.validate(anyString(), any(), anyList()))
                 .thenReturn(Result.success(idToken));
-        var keyId = OTHER_PARTICIPANT_DID + "#key-1";
+        // the key ID of the generated ID token
+        var keyId = OTHER_PARTICIPANT_DID + "#key1";
 
         verifier.verify(JwtCreationUtil.generateSiToken(OWN_DID, OTHER_PARTICIPANT_DID), PARTICIPANT_CONTEXT_ID);
 

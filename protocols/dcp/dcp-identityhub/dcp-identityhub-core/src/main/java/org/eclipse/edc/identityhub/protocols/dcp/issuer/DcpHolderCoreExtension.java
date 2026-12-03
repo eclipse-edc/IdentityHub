@@ -42,7 +42,8 @@ import static org.eclipse.edc.iam.did.spi.document.VerificationRelationship.CAPA
 
 /**
  * Provides the {@link DcpIssuerTokenVerifier}, with which the Holder-side DCP APIs authenticate Issuers. A token is
- * verified with the key its {@code kid} header names, which must be a key of the DID in {@code iss}. {@code iss} must
+ * verified with the key its {@code kid} header names, which must be a key of the DID in {@code iss}. Without a
+ * {@code kid} it is verified with the only key of that DID. {@code iss} must
  * equal {@code sub}, the token must be valid at the current time and its audience must be the DID of the participant
  * context. If {@code edc.iam.accesstoken.jti.validation} is enabled, a token must carry a {@code jti} and is accepted
  * only once.
@@ -87,18 +88,20 @@ public class DcpHolderCoreExtension implements ServiceExtension {
             // the signing key is resolved from the DID named in the 'kid' header, while the sender identifies itself
             // with the 'iss' claim. Unless the two are tied together, anyone holding a resolvable DID could sign a
             // message that claims to come from somebody else. Resolving the DID is an outbound request, so the binding is
-            // checked on the unverified token before that, and again on the verified one.
+            // checked on the unverified token before that, and again on the verified one. The key of a token without a
+            // 'kid' is resolved from the 'iss' itself.
             var precheck = SelfIssuedTokenPrecheck.check(tokenRepresentation.getToken());
             if (precheck.failed()) {
                 return precheck.mapFailure();
             }
 
+            var unverified = precheck.getContent();
             var newRules = new ArrayList<TokenValidationRule>();
-            newRules.add(new IssuerKeyIdRule(precheck.getContent().keyId()));
+            newRules.add(new IssuerKeyIdRule(unverified.keyId()));
             newRules.addAll(rules);
             newRules.add(new AudienceValidationRule(participantContext.getDid()));
             // the key that signs an ID token must have the capabilityInvocation relationship with the DID of the sender
-            return tokenValidationService.validate(tokenRepresentation.getToken(), keyId -> didPublicKeyResolver.resolveKey(keyId, CAPABILITY_INVOCATION), newRules);
+            return tokenValidationService.validate(tokenRepresentation.getToken(), keyId -> didPublicKeyResolver.resolveKey(unverified.signingKeyId(), CAPABILITY_INVOCATION), newRules);
         };
     }
 }

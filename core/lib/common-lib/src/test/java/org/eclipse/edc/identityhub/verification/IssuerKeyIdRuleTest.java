@@ -63,8 +63,26 @@ class IssuerKeyIdRuleTest {
     }
 
     @Test
-    void checkRule_whenKidMissing() {
-        assertThat(new IssuerKeyIdRule(null).checkRule(issuer("did:web:acme.com"), null)).isFailed()
+    void checkRule_whenKidMissing_checksIssuerOnly() {
+        assertThat(new IssuerKeyIdRule(null).checkRule(issuer("did:web:acme.com"), null)).isSucceeded();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"acme.com", "did:web:acme.com#key-1", "did:web:acme.com/path", "did:web:acme.com?service=x"})
+    void checkRule_whenKidMissing_issuerNotDid(String iss) {
+        assertThat(new IssuerKeyIdRule(null).checkRule(issuer(iss), null)).isFailed()
+                .detail().isEqualTo("Claim 'iss' is not a valid DID.");
+    }
+
+    @Test
+    void checkRule_whenKidBlank() {
+        assertThat(new IssuerKeyIdRule(" ").checkRule(issuer("did:web:acme.com"), null)).isFailed()
+                .detail().isEqualTo("Header 'kid' is missing.");
+    }
+
+    @Test
+    void checkKeyBinding_whenKidMissing() {
+        assertThat(IssuerKeyIdRule.checkKeyBinding(null, "did:web:acme.com")).isFailed()
                 .detail().isEqualTo("Header 'kid' is missing.");
     }
 

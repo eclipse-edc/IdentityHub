@@ -80,8 +80,37 @@ class SelfIssuedTokenPrecheckTest {
     }
 
     @Test
-    void check_missingKid_fails() {
-        assertThat(SelfIssuedTokenPrecheck.check(token(null, ISSUER))).isFailed().detail().isEqualTo("Kid not present");
+    void check_missingKid_succeeds() {
+        assertThat(SelfIssuedTokenPrecheck.check(token(null, ISSUER))).isSucceeded()
+                .satisfies(unverified -> {
+                    org.assertj.core.api.Assertions.assertThat(unverified.keyId()).isNull();
+                    // the key of a token without 'kid' is resolved from the DID of its issuer
+                    org.assertj.core.api.Assertions.assertThat(unverified.signingKeyId()).isEqualTo(ISSUER);
+                });
+    }
+
+    @Test
+    void check_withKid_signingKeyIdIsKid() {
+        assertThat(SelfIssuedTokenPrecheck.check(token(ISSUER + "#key-1", ISSUER))).isSucceeded()
+                .satisfies(unverified -> org.assertj.core.api.Assertions.assertThat(unverified.signingKeyId()).isEqualTo(ISSUER + "#key-1"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "", " " })
+    void check_blankKid_fails(String kid) {
+        assertThat(SelfIssuedTokenPrecheck.check(token(kid, ISSUER))).isFailed().detail().isEqualTo("Header 'kid' is missing.");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { ISSUER + "#key-1", ISSUER + "/path", ISSUER + "?service=files", "issuer.example.com" })
+    void check_missingKid_issuerNotDid_fails(String issuer) {
+        assertThat(SelfIssuedTokenPrecheck.check(token(null, issuer))).isFailed().detail().isEqualTo("Claim 'iss' is not a valid DID.");
+    }
+
+    @Test
+    void check_missingKid_malformedDidWeb_fails() {
+        assertThat(SelfIssuedTokenPrecheck.check(token(null, "did:web:example.com%2Fadmin"))).isFailed()
+                .detail().startsWith("Malformed did:web identifier");
     }
 
     @Test

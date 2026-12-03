@@ -75,7 +75,7 @@ class DcpHolderCoreExtensionTest {
         context.registerService(DidPublicKeyResolver.class, didPublicKeyResolver);
     }
 
-    // TOK-09/TOK-11: the signing key is resolved from the DID named in the 'kid' header, so a token whose 'kid' points at
+    // TOK-09: the signing key is resolved from the DID named in the 'kid' header, so a token whose 'kid' points at
     // a different DID than the 'iss' claim must not authenticate as that issuer
     @Test
     @DisplayName("TOK-09: a token whose 'kid' names a verification method outside the 'iss' DID document is rejected")
@@ -146,18 +146,34 @@ class DcpHolderCoreExtensionTest {
         verifyNoInteractions(tokenValidationService);
     }
 
-    // a token without a 'kid' cannot be bound to its issuer at all, so it never reaches validation
     @Test
-    @DisplayName("TOK-11: a token without a 'kid' header is rejected before validation")
-    void createTokenVerifier_withoutKid_isRejected(ServiceExtensionContext context, ObjectFactory factory) throws JOSEException {
+    @DisplayName("TOK-11: a token without a 'kid' header is verified with the only key of its issuer")
+    void createTokenVerifier_withoutKid_resolvesKeyFromIssuer(ServiceExtensionContext context, ObjectFactory factory) throws JOSEException {
+        when(didPublicKeyResolver.resolveKey(ISSUER_DID, CAPABILITY_INVOCATION)).thenReturn(Result.failure("The key ID ('kid') is mandatory if DID contains >1 verification methods."));
+        var extension = factory.constructInstance(DcpHolderCoreExtension.class);
+        extension.initialize(context);
+        // stands in for the token validation, which asks for the key with the 'kid' of the token, here null
+        when(tokenValidationService.validate(anyString(), any(), anyList()))
+                .thenAnswer(invocation -> invocation.getArgument(1, PublicKeyResolver.class).resolveKey(null).mapEmpty());
+
+        var result = extension.createTokenVerifier().verify(participantContext, TokenRepresentation.Builder.newInstance().token(signedToken(ISSUER_DID, null)).build());
+
+        assertThat(result.failed()).isTrue();
+        assertThat(result.getFailureDetail()).contains("'kid') is mandatory");
+        verify(didPublicKeyResolver).resolveKey(ISSUER_DID, CAPABILITY_INVOCATION);
+    }
+
+    @Test
+    void createTokenVerifier_withoutKid_issuerWithFragment_isRejected(ServiceExtensionContext context, ObjectFactory factory) throws JOSEException {
         var extension = factory.constructInstance(DcpHolderCoreExtension.class);
         extension.initialize(context);
 
-        var token = signedToken(ISSUER_DID, null);
+        // without a 'kid' the 'iss' is what gets resolved, so it must be a DID and nothing more
+        var token = signedToken(ISSUER_DID + "#key1", null);
         var result = extension.createTokenVerifier().verify(participantContext, TokenRepresentation.Builder.newInstance().token(token).build());
 
         assertThat(result.failed()).isTrue();
-        verifyNoInteractions(tokenValidationService);
+        verifyNoInteractions(tokenValidationService, didPublicKeyResolver);
     }
 
     private TokenValidationRule keyBindingRule(List<TokenValidationRule> rules) {
