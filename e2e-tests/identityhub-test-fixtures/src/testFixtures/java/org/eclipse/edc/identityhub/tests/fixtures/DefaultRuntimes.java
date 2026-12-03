@@ -54,7 +54,6 @@ public interface DefaultRuntimes {
         static Config config() {
             return ConfigFactory.fromMap(new HashMap<>() {
                 {
-                    put("edc.iam.accesstoken.jti.validation", String.valueOf(true));
                     put("edc.iam.did.web.use.https", "false");
                     put("edc.encryption.strict", "false");
                     put("edc.issuer.issuance.state-machine.iteration-wait-millis", "100");
@@ -79,7 +78,6 @@ public interface DefaultRuntimes {
         static Config config() {
             return ConfigFactory.fromMap(new HashMap<>() {
                 {
-                    put("edc.iam.accesstoken.jti.validation", String.valueOf(true));
                     put("edc.iam.sts.publickey.id", "test-public-key");
                     put("edc.iam.sts.privatekey.alias", "user1-alias"); //this must be "username"-alias
                     put("edc.iam.did.web.use.https", "false");

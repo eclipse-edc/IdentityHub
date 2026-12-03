@@ -45,7 +45,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isA;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -65,8 +64,10 @@ class DefaultServicesExtensionTest {
     }
 
     @Test
-    void initialize_verifyTokenRules(DefaultServicesExtension extension, ServiceExtensionContext context) {
-        extension.initialize(context);
+    void initialize_verifyTokenRules_jtiCheckSwitchedOff(ServiceExtensionContext context, ObjectFactory factory) {
+        when(context.getConfig()).thenReturn(ConfigFactory.fromMap(Map.of(ACCESSTOKEN_JTI_VALIDATION_ACTIVATE, "false")));
+
+        factory.constructInstance(DefaultServicesExtension.class).initialize(context);
         verify(registry).addRule(eq("dcp-si"), isA(ClaimIsPresentRule.class));
         verify(registry).addRule(eq("dcp-si"), isA(ExpirationIssuedAtValidationRule.class));
         verify(registry).addRule(eq("dcp-si"), isA(NotBeforeValidationRule.class));
@@ -77,11 +78,8 @@ class DefaultServicesExtensionTest {
     }
 
     @Test
-    void initialize_verifyTokenRules_withJtiRule(ServiceExtensionContext context, ObjectFactory factory) {
-        when(context.getConfig()).thenReturn(ConfigFactory.fromMap(Map.of(ACCESSTOKEN_JTI_VALIDATION_ACTIVATE, Boolean.TRUE.toString())));
-
-
-        factory.constructInstance(DefaultServicesExtension.class).initialize(context);
+    void initialize_verifyTokenRules_jtiCheckIsDefault(DefaultServicesExtension extension, ServiceExtensionContext context) {
+        extension.initialize(context);
         verify(registry).addRule(eq("dcp-si"), isA(ClaimIsPresentRule.class));
         verify(registry).addRule(eq("dcp-si"), isA(ExpirationIssuedAtValidationRule.class));
         verify(registry).addRule(eq("dcp-si"), isA(NotBeforeValidationRule.class));
@@ -132,6 +130,7 @@ class DefaultServicesExtensionTest {
 
         extension.start();
 
-        verifyNoInteractions(executorInstrumentation, jtiValidationStore);
+        verify(executorInstrumentation).instrument(any(), eq("JTI Validation Entry Reaper"));
+        verifyNoMoreInteractions(executorInstrumentation, jtiValidationStore);
     }
 }

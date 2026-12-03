@@ -598,7 +598,7 @@ public class StorageApiEndToEndTest {
             assertThat(credentialStore.query(QuerySpec.max()).getContent()).isEmpty();
         }
 
-        // TOK-12: replaying the exact same SI token for a second delivery -> 401. The shared runtime enables "edc.iam.accesstoken.jti.validation=true" (see DefaultRuntimes.IdentityHub.config())
+        // TOK-12: replaying the exact same SI token for a second delivery -> 401. The jti check is active by default.
         @DisplayName("TOK-12: replaying the same SI token for a second delivery returns 401")
         @Test
         void storeCredential_replayedSiToken_shouldReturn401(IdentityHub identityHub, CredentialStore credentialStore) throws JOSEException {

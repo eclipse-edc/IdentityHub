@@ -26,12 +26,14 @@ import org.eclipse.edc.boot.system.injection.ObjectFactory;
 import org.eclipse.edc.iam.did.spi.resolution.DidPublicKeyResolver;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
 import org.eclipse.edc.identityhub.verification.IssuerKeyIdRule;
+import org.eclipse.edc.identityhub.verification.RequiredJtiValidationRule;
 import org.eclipse.edc.junit.extensions.DependencyInjectionExtension;
 import org.eclipse.edc.keys.spi.PublicKeyResolver;
 import org.eclipse.edc.spi.iam.ClaimToken;
 import org.eclipse.edc.spi.iam.TokenRepresentation;
 import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
+import org.eclipse.edc.spi.system.configuration.ConfigFactory;
 import org.eclipse.edc.token.spi.TokenValidationRule;
 import org.eclipse.edc.token.spi.TokenValidationService;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,9 +44,11 @@ import org.mockito.ArgumentCaptor;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.edc.iam.did.spi.document.VerificationRelationship.CAPABILITY_INVOCATION;
+import static org.eclipse.edc.identityhub.protocols.dcp.issuer.DcpHolderCoreExtension.ACCESSTOKEN_JTI_VALIDATION_ACTIVATE;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -114,6 +118,33 @@ class DcpHolderCoreExtensionTest {
         assertThat(rules.get(0)).as("the key binding rule must run before all other rules").isInstanceOf(IssuerKeyIdRule.class);
         var claims = ClaimToken.Builder.newInstance().claim("iss", ISSUER_DID).build();
         assertThat(keyBindingRule(rules).checkRule(claims, null).succeeded()).isTrue();
+    }
+
+    @Test
+    void createTokenVerifier_checksJtiByDefault(ServiceExtensionContext context, ObjectFactory factory) throws JOSEException {
+        var extension = factory.constructInstance(DcpHolderCoreExtension.class);
+        extension.initialize(context);
+
+        assertThat(rulesOf(extension)).hasAtLeastOneElementOfType(RequiredJtiValidationRule.class);
+    }
+
+    @Test
+    void createTokenVerifier_jtiCheckSwitchedOff(ServiceExtensionContext context, ObjectFactory factory) throws JOSEException {
+        when(context.getConfig()).thenReturn(ConfigFactory.fromMap(Map.of(ACCESSTOKEN_JTI_VALIDATION_ACTIVATE, "false")));
+        var extension = factory.constructInstance(DcpHolderCoreExtension.class);
+        extension.initialize(context);
+
+        assertThat(rulesOf(extension)).doesNotHaveAnyElementsOfTypes(RequiredJtiValidationRule.class);
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<TokenValidationRule> rulesOf(DcpHolderCoreExtension extension) throws JOSEException {
+        when(tokenValidationService.validate(anyString(), any(), anyList())).thenReturn(Result.success(ClaimToken.Builder.newInstance().build()));
+        var token = signedToken(ISSUER_DID, ISSUER_DID + "#key1");
+        extension.createTokenVerifier().verify(participantContext, TokenRepresentation.Builder.newInstance().token(token).build());
+        var rules = ArgumentCaptor.forClass(List.class);
+        verify(tokenValidationService).validate(anyString(), any(), rules.capture());
+        return (List<TokenValidationRule>) rules.getValue();
     }
 
     @Test
