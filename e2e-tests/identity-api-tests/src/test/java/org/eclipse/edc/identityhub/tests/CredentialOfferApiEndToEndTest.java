@@ -58,6 +58,8 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Arrays;
 import java.util.List;
@@ -153,7 +155,7 @@ public class CredentialOfferApiEndToEndTest {
                     .post("/v1/participants/" + TEST_PARTICIPANT_CONTEXT_ID + "/offers")
                     .then()
                     .log().ifValidationFails()
-                    .statusCode(204);
+                    .statusCode(200);
 
             await().untilAsserted(() -> assertThat(credentialOfferStore.query(QuerySpec.max()))
                     .hasSize(1)
@@ -195,7 +197,7 @@ public class CredentialOfferApiEndToEndTest {
                     .post("/v1/participants/" + TEST_PARTICIPANT_CONTEXT_ID + "/offers")
                     .then()
                     .log().ifValidationFails()
-                    .statusCode(204);
+                    .statusCode(200);
 
             // the offer is kept for manual handling, but no credentials are requested from its issuer
             assertThat(credentialOfferStore.query(QuerySpec.max()))
@@ -266,11 +268,12 @@ public class CredentialOfferApiEndToEndTest {
                     .body(containsString("Invalid format"));
         }
 
-        // CS-OFF-02: SPARSE offer (credentials entries containing only an id) -> the holder must resolve the remaining CredentialObject properties (type, profile)
+        // CS-OFF-02: SPARSE offer (credentials entries containing only an id, and at most a type) -> the holder must resolve the remaining CredentialObject properties (type, profile)
         // from the issuer's Issuer Metadata endpoint (spec MUST); the stored offer/auto-request must carry the resolved type and format
         @DisplayName("CS-OFF-02: a sparse offer is completed by resolving type and profile from the issuer's Issuer Metadata")
-        @Test
-        void storeCredentialOffer_sparseOffer_shouldResolveCredentialObjectFromIssuerMetadata(IdentityHub identityHub, CredentialOfferStore credentialOfferStore) throws JOSEException {
+        @ParameterizedTest(name = "credential object with type: {0}")
+        @ValueSource(booleans = { false, true })
+        void storeCredentialOffer_sparseOffer_shouldResolveCredentialObjectFromIssuerMetadata(boolean withType, IdentityHub identityHub, CredentialOfferStore credentialOfferStore) throws JOSEException {
             var port = getFreePort();
             // a did:web DID that resolves against the WireMock server below (edc.iam.did.web.use.https=false)
             var issuerDid = "did:web:localhost%3A" + port;
@@ -320,12 +323,21 @@ public class CredentialOfferApiEndToEndTest {
                 when(DID_PUBLIC_KEY_RESOLVER.resolveKey(eq(issuerDid + "#key1"), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(issuerKey.toPublicKey()));
                 var siToken = generateJwt(CONSUMER_DID, issuerDid, issuerDid, Map.of(), issuerKey);
 
-                // a sparse offer - the credential entry contains ONLY the id
-                var offerMessage = Json.createObjectBuilder()
-                        .add(CREDENTIALS_NAMESPACE_W3C.toIri(CREDENTIAL_ISSUER_TERM), issuerDid)
-                        .add(DSPACE_DCP_NAMESPACE_V_1_0.toIri(CredentialOfferMessage.CREDENTIALS_TERM), Json.createArrayBuilder()
-                                .add(Json.createObjectBuilder().add(JsonLdKeywords.ID, credentialObjectId)))
-                        .build();
+                // a sparse offer - the credential entry contains the id, and at most the type
+                var offerMessage = withType ?
+                        """
+                                {
+                                  "@context": ["https://w3id.org/dspace-dcp/v1.0/dcp.jsonld"],
+                                  "type": "CredentialOfferMessage",
+                                  "issuer": "%s",
+                                  "credentials": [{ "id": "%s", "type": "CredentialObject" }]
+                                }
+                                """.formatted(issuerDid, credentialObjectId) :
+                        Json.createObjectBuilder()
+                                .add(CREDENTIALS_NAMESPACE_W3C.toIri(CREDENTIAL_ISSUER_TERM), issuerDid)
+                                .add(DSPACE_DCP_NAMESPACE_V_1_0.toIri(CredentialOfferMessage.CREDENTIALS_TERM), Json.createArrayBuilder()
+                                        .add(Json.createObjectBuilder().add(JsonLdKeywords.ID, credentialObjectId)))
+                                .build().toString();
 
                 // sparse offers MUST be accepted (DCP spec)
                 identityHub.getCredentialsEndpoint().baseRequest()
@@ -335,7 +347,7 @@ public class CredentialOfferApiEndToEndTest {
                         .post("/v1/participants/" + TEST_PARTICIPANT_CONTEXT_ID + "/offers")
                         .then()
                         .log().ifValidationFails()
-                        .statusCode(204);
+                        .statusCode(200);
 
                 // the stored offer carries the CredentialObject properties (type, profile) resolved from the
                 // issuer's Issuer Metadata endpoint; the auto-initiated request then references the same values

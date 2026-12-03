@@ -200,7 +200,7 @@ public class DcpCredentialOfferApiEndToEndTest {
                     .post(offerUrl(PARTICIPANT_CONTEXT_ID))
                     .then()
                     .log().ifValidationFails()
-                    .statusCode(204);
+                    .statusCode(200);
 
 
             var credentialOfferStore = identityHub.getService(CredentialOfferStore.class);

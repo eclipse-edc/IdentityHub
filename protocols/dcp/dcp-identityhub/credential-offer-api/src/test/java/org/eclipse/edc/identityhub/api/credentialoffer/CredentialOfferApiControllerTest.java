@@ -108,7 +108,7 @@ class CredentialOfferApiControllerTest extends RestControllerTestBase {
                 .post()
                 .then()
                 .log().ifValidationFails()
-                .statusCode(204);
+                .statusCode(200);
     }
 
     @Test

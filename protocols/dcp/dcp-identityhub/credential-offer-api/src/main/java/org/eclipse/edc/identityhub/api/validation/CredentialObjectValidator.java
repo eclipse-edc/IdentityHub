@@ -26,8 +26,8 @@ import static org.eclipse.edc.validator.spi.ValidationResult.success;
 import static org.eclipse.edc.validator.spi.Violation.violation;
 
 /**
- * Validates an expanded {@code CredentialObject}: it must have an {@code @id} and, unless that is its only entry, a
- * {@code credentialType}.
+ * Validates an expanded {@code CredentialObject}: it must have an {@code @id} and, unless it is sparse, a
+ * {@code credentialType}. A sparse {@code CredentialObject} has no entries other than {@code @id} and {@code @type}.
  */
 public class CredentialObjectValidator extends JsonValidator {
     private final JsonLdNamespace namespace = DSPACE_DCP_NAMESPACE_V_1_0;
@@ -42,7 +42,9 @@ public class CredentialObjectValidator extends JsonValidator {
         if (isNullObject(id)) {
             return failure(violation("Invalid format: must contain an '@id' property.", null));
         }
-        if (input.size() > 1) {
+        // an entry that has an '@id', and at most a '@type' besides it, is sparse
+        var isSparse = input.keySet().stream().allMatch(key -> JsonLdKeywords.ID.equals(key) || JsonLdKeywords.TYPE.equals(key));
+        if (!isSparse) {
             var credentialType = input.get(namespace.toIri(CREDENTIAL_OBJECT_CREDENTIAL_TYPE_TERM));
             if (isNullObject(credentialType)) {
                 return failure(violation("Invalid format: must contain a '%s' property if non-sparse CredentialObjects are sent.".formatted(CREDENTIAL_OBJECT_CREDENTIAL_TYPE_TERM), null));
