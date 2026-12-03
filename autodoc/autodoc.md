@@ -1,6 +1,6 @@
 Module `attestation-api`
 ------------------------
-**Artifact:** org.eclipse.edc:attestation-api:1.0.0-RC8
+**Artifact:** org.eclipse.edc:attestation-api:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -11,7 +11,9 @@ _None_
 #### Class: `org.eclipse.edc.issuerservice.api.admin.credentials.IssuerAttestationAdminApiExtension`
 **Name:** "Issuer Service Credentials Admin API Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the {@link IssuerAttestationAdminApiController} on the Issuer Admin API and the
+ {@link AttestationDefinition} lookup function on the {@link AuthorizationService}.
+
 
 
 ### Configuration_None_
@@ -26,7 +28,7 @@ _None_
 
 Module `common-core`
 --------------------
-**Artifact:** org.eclipse.edc:common-core:1.0.0-RC8
+**Artifact:** org.eclipse.edc:common-core:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -37,14 +39,18 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.DefaultServicesExtension`
 **Name:** "IdentityHub Default Services Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the in-memory default stores and the default {@link ScopeToCriterionTransformer},
+ {@link SignatureSuiteRegistry} and {@link JwsSignerProvider}. Registers the validation rules for the self-issued
+ tokens and the access tokens of DCP presentation requests, and caches the JSON-LD context documents that are bundled
+ on the classpath.
+
 
 
 ### Configuration
 
 | Key                                  | Required | Type     | Default | Pattern | Min | Max | Description                                                                                      |
 | ------------------------------------ | -------- | -------- | ------- | ------- | --- | --- | ------------------------------------------------------------------------------------------------ |
-| `edc.iam.accesstoken.jti.validation` | `*`      | `string` | `false` |         |     |     | Activates the JTI check: access tokens can only be used once to guard against replay attacks     |
+| `edc.iam.accesstoken.jti.validation` | `*`      | `string` | `true`  |         |     |     | Activates the JTI check: access tokens can only be used once to guard against replay attacks     |
 | `edc.sql.store.jti.cleanup.period`   | `*`      | `string` | `60`    |         |     |     | The period in seconds, in which expired JTI entries are deleted while the JTI check is activated |
 
 #### Provided services
@@ -67,29 +73,14 @@ _None_
 - `org.eclipse.edc.identityhub.spi.transformation.ScopeMappingRegistry` (required)
 - `org.eclipse.edc.spi.system.ExecutorInstrumentation` (required)
 
-#### Class: `org.eclipse.edc.identityhub.DiscriminatorMappingExtension`
-**Name:** "Discriminator Mapping Extension"
-
-**Overview:** No overview provided.
-
-
-### Configuration
-
-| Key                                           | Required | Type     | Default | Pattern | Min | Max | Description                          |
-| --------------------------------------------- | -------- | -------- | ------- | ------- | --- | --- | ------------------------------------ |
-| `edc.identityhub.discriminator.<alias>.value` | `*`      | `string` | ``      |         |     |     | the full value for the discriminator |
-| `edc.identityhub.discriminator.<alias>.alias` | `*`      | `string` | ``      |         |     |     | the discriminator alias              |
-
-#### Provided services
-- `org.eclipse.edc.identityhub.spi.transformation.DiscriminatorMappingRegistry`
-
-#### Referenced (injected) services
-- `org.eclipse.edc.spi.event.EventRouter` (required)
-
 #### Class: `org.eclipse.edc.identityhub.ScopeMappingExtension`
 **Name:** "Scope Mapping Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the in-memory default stores and the default {@link ScopeToCriterionTransformer},
+ {@link SignatureSuiteRegistry} and {@link JwsSignerProvider}. Registers the validation rules for the self-issued
+ tokens and the access tokens of DCP presentation requests, and caches the JSON-LD context documents that are bundled
+ on the classpath.
+
 
 
 ### Configuration
@@ -107,9 +98,32 @@ _None_
 #### Referenced (injected) services
 _None_
 
+#### Class: `org.eclipse.edc.identityhub.DiscriminatorMappingExtension`
+**Name:** "Discriminator Mapping Extension"
+
+**Overview:**  Provides the in-memory default stores and the default {@link ScopeToCriterionTransformer},
+ {@link SignatureSuiteRegistry} and {@link JwsSignerProvider}. Registers the validation rules for the self-issued
+ tokens and the access tokens of DCP presentation requests, and caches the JSON-LD context documents that are bundled
+ on the classpath.
+
+
+
+### Configuration
+
+| Key                                           | Required | Type     | Default | Pattern | Min | Max | Description                          |
+| --------------------------------------------- | -------- | -------- | ------- | ------- | --- | --- | ------------------------------------ |
+| `edc.identityhub.discriminator.<alias>.value` | `*`      | `string` | ``      |         |     |     | the full value for the discriminator |
+| `edc.identityhub.discriminator.<alias>.alias` | `*`      | `string` | ``      |         |     |     | the discriminator alias              |
+
+#### Provided services
+- `org.eclipse.edc.identityhub.spi.transformation.DiscriminatorMappingRegistry`
+
+#### Referenced (injected) services
+- `org.eclipse.edc.spi.event.EventRouter` (required)
+
 Module `credential-definition-api`
 ----------------------------------
-**Artifact:** org.eclipse.edc:credential-definition-api:1.0.0-RC8
+**Artifact:** org.eclipse.edc:credential-definition-api:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -120,7 +134,9 @@ _None_
 #### Class: `org.eclipse.edc.issuerservice.api.admin.credentialdefinition.IssuerCredentialDefinitionAdminApiExtension`
 **Name:** "Issuer Service Credential Definition Admin API Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the {@link IssuerCredentialDefinitionAdminApiController} on the Issuer Admin API and the
+ {@link CredentialDefinition} lookup function on the {@link AuthorizationService}.
+
 
 
 ### Configuration_None_
@@ -136,7 +152,7 @@ _None_
 
 Module `credential-offer-api`
 -----------------------------
-**Artifact:** org.eclipse.edc:credential-offer-api:1.0.0-RC8
+**Artifact:** org.eclipse.edc:credential-offer-api:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -147,7 +163,11 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.api.CredentialOfferApiExtension`
 **Name:** "Storage API Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the {@link CredentialOfferApiController} in the {@code credentials} web context, the
+ {@link CredentialOfferMessageValidator} and the transformers that read a {@code CredentialOfferMessage}, its
+ credential objects and the Issuer's metadata. If {@link IssuerEndpoints#RESTRICT_SETTING} is enabled, the Issuer's
+ metadata is fetched with an HTTP client restricted by {@link IssuerEndpoints}.
+
 
 
 ### Configuration
@@ -176,7 +196,7 @@ _None_
 
 Module `credential-offer-handler`
 ---------------------------------
-**Artifact:** org.eclipse.edc:credential-offer-handler:1.0.0-RC8
+**Artifact:** org.eclipse.edc:credential-offer-handler:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -187,7 +207,10 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.credential.offer.handler.CredentialOfferHandlerExtension`
 **Name:** "CredentialOfferHandlerExtension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the {@link CredentialOfferHandler} as synchronous subscriber for {@link CredentialOfferReceived} events. Its
+ trusted issuers are read from {@code edc.iam.credential.offer.trusted.issuers}; if none are set, every issuer is
+ trusted.
+
 
 
 ### Configuration
@@ -210,7 +233,7 @@ _None_
 
 Module `credential-watchdog`
 ----------------------------
-**Artifact:** org.eclipse.edc:credential-watchdog:1.0.0-RC8
+**Artifact:** org.eclipse.edc:credential-watchdog:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -221,7 +244,9 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.common.credentialwatchdog.CredentialWatchdogExtension`
 **Name:** "VerifiableCredential Watchdog Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Schedules the {@link CredentialWatchdog} on a single thread, with {@code edc.iam.credential.status.check.period}
+ seconds between two runs and an initial delay that is random unless configured. A period of 0 disables the watchdog.
+
 
 
 ### Configuration
@@ -245,7 +270,7 @@ _None_
 
 Module `credentials-api`
 ------------------------
-**Artifact:** org.eclipse.edc:credentials-api:1.0.0-RC8
+**Artifact:** org.eclipse.edc:credentials-api:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -256,7 +281,10 @@ _None_
 #### Class: `org.eclipse.edc.issuerservice.api.admin.credentials.IssuerCredentialsAdminApiExtension`
 **Name:** "Issuer Service Credentials Admin API Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the {@link IssuerCredentialsAdminApiController} on the Issuer Admin API, the
+ {@link VerifiableCredentialResource} lookup function on the {@link AuthorizationService} and the
+ {@link JsonObjectFromCredentialOfferMessageTransformer} for the credential offers that are sent to holders.
+
 
 
 ### Configuration_None_
@@ -273,7 +301,7 @@ _None_
 
 Module `credentials-api-configuration`
 --------------------------------------
-**Artifact:** org.eclipse.edc:credentials-api-configuration:1.0.0-RC8
+**Artifact:** org.eclipse.edc:credentials-api-configuration:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -284,7 +312,10 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.api.CredentialsApiConfigurationExtension`
 **Name:** "Storage API Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Configures the {@code credentials} web context: registers its port mapping and a {@link RequestBodySizeLimitFilter},
+ registers the DCP v1.0 JSON-LD context for the {@code dcp-api:v1.0} scope and adds the version records from
+ {@code credentials-api-version.json} to the {@link ApiVersionService}.
+
 
 
 ### Configuration
@@ -307,7 +338,7 @@ _None_
 
 Module `dcp-core`
 -----------------
-**Artifact:** org.eclipse.edc:dcp-core:1.0.0-RC8
+**Artifact:** org.eclipse.edc:dcp-core:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -318,7 +349,10 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.protocols.dcp.DcpCoreExtension`
 **Name:** "DCP Core Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the {@link DcpProfileRegistry} and registers the DCP profiles {@link #VC_20_BSSL_JWT}
+ ({@link CredentialFormat#VC2_0_JOSE} with {@link BitstringStatusListStatus}) and {@link #VC_11_SL_2021_JWT}
+ ({@link CredentialFormat#VC1_0_JWT} with {@link StatusList2021Status}).
+
 
 
 ### Configuration_None_
@@ -331,7 +365,7 @@ _None_
 
 Module `dcp-identityhub-core`
 -----------------------------
-**Artifact:** org.eclipse.edc:dcp-identityhub-core:1.0.0-RC8
+**Artifact:** org.eclipse.edc:dcp-identityhub-core:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -342,14 +376,20 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.protocols.dcp.issuer.DcpHolderCoreExtension`
 **Name:** "DCP Holder Core Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the {@link DcpIssuerTokenVerifier}, with which the Holder-side DCP APIs authenticate Issuers. A token is
+ verified with the key its {@code kid} header names, which must be a key of the DID in {@code iss}. Without a
+ {@code kid} it is verified with the only key of that DID. {@code iss} must
+ equal {@code sub}, the token must be valid at the current time and its audience must be the DID of the participant
+ context. If {@code edc.iam.accesstoken.jti.validation} is enabled, a token must carry a {@code jti} and is accepted
+ only once.
+
 
 
 ### Configuration
 
 | Key                                  | Required | Type     | Default | Pattern | Min | Max | Description                                                                                  |
 | ------------------------------------ | -------- | -------- | ------- | ------- | --- | --- | -------------------------------------------------------------------------------------------- |
-| `edc.iam.accesstoken.jti.validation` | `*`      | `string` | `false` |         |     |     | Activates the JTI check: access tokens can only be used once to guard against replay attacks |
+| `edc.iam.accesstoken.jti.validation` | `*`      | `string` | `true`  |         |     |     | Activates the JTI check: access tokens can only be used once to guard against replay attacks |
 
 #### Provided services
 - `org.eclipse.edc.identityhub.protocols.dcp.spi.DcpIssuerTokenVerifier`
@@ -362,7 +402,7 @@ _None_
 
 Module `dcp-issuer-api`
 -----------------------
-**Artifact:** org.eclipse.edc:dcp-issuer-api:1.0.0-RC8
+**Artifact:** org.eclipse.edc:dcp-issuer-api:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -373,7 +413,12 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.protocols.dcp.issuer.IssuerApiExtension`
 **Name:** "Issuer API extension"
 
-**Overview:** No overview provided.
+**Overview:**  Sets up the {@code issuance} web context with the DCP Issuer APIs: registers its port mapping, a
+ {@link RequestBodySizeLimitFilter}, the JSON-LD providers and the controllers of the Credential Request, Credential
+ Request Status and Issuer Metadata APIs. Also registers the DCP transformers these use, the
+ {@link CredentialRequestMessageValidator}, the DCP v1.0 JSON-LD context for the {@code dcp-api:v1.0} scope and the
+ version records from {@code issuer-api-version.json}.
+
 
 
 ### Configuration
@@ -403,7 +448,7 @@ _None_
 
 Module `dcp-issuer-core`
 ------------------------
-**Artifact:** org.eclipse.edc:dcp-issuer-core:1.0.0-RC8
+**Artifact:** org.eclipse.edc:dcp-issuer-core:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -414,7 +459,11 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.protocols.dcp.issuer.DcpIssuerCoreExtension`
 **Name:** "DCP Issuer Core Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the Issuer-side DCP services: {@link DcpIssuerService}, {@link DcpIssuerMetadataService},
+ {@link DcpHolderTokenVerifier}, {@link CredentialStorageClient}, {@link CredentialServiceUrlResolver} and the
+ configured {@link DcpIssuerProfile}. Registers the validation rules for the Self-Issued ID tokens of Holders under
+ {@link #DCP_ISSUER_SELF_ISSUED_TOKEN_CONTEXT}.
+
 
 
 ### Configuration
@@ -430,7 +479,7 @@ _None_
 | `edc.issuer.issuance.send.connect-timeout.ms`             | `*`      | `string` | `5000`          |         |     |     | How long it may take to connect to the counterparty when a message is sent, in milliseconds.                                                                                                                                                       |
 | `edc.issuer.issuance.send.call-timeout.ms`                | `*`      | `string` | `15000`         |         |     |     | How long it may take to send a message and receive the response, in milliseconds. A message that times out is not retried right away, but by the state machine, like any other failure.                                                            |
 | `edc.issuer.dcp.profile`                                  | `*`      | `string` | `vc20-bssl/jwt` |         |     |     | The DCP profile of the issuer, e.g. 'vc20-bssl/jwt' (VCDM 2.0 Bitstring Status List) or 'vc11-sl2021/jwt' (VCDM 1.1 StatusList2021). It determines the kind of status list that holds the status of the issued credentials, whatever their format. |
-| `edc.iam.accesstoken.jti.validation`                      | `*`      | `string` | `false`         |         |     |     | Activates the JTI check: access tokens can only be used once to guard against replay attacks                                                                                                                                                       |
+| `edc.iam.accesstoken.jti.validation`                      | `*`      | `string` | `true`          |         |     |     | Activates the JTI check: access tokens can only be used once to guard against replay attacks                                                                                                                                                       |
 | `edc.issuance.anonymous.allowed`                          | `*`      | `string` | `false`         |         |     |     | Allow anonymous onboarding                                                                                                                                                                                                                         |
 
 #### Provided services
@@ -467,7 +516,7 @@ _None_
 
 Module `did-api`
 ----------------
-**Artifact:** org.eclipse.edc:did-api:1.0.0-RC8
+**Artifact:** org.eclipse.edc:did-api:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -478,7 +527,9 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.api.didmanagement.DidManagementApiExtension`
 **Name:** "DID management Identity API Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the {@link DidManagementApiController} and the {@link GetAllDidsApiController} on the Identity API and the
+ {@link DidResource} lookup function on the {@link AuthorizationService}.
+
 
 
 ### Configuration_None_
@@ -494,19 +545,19 @@ _None_
 Module `did-spi`
 ----------------
 **Name:** Identity Hub DID services
-**Artifact:** org.eclipse.edc:did-spi:1.0.0-RC8
+**Artifact:** org.eclipse.edc:did-spi:1.0.0-RC9
 
 **Categories:** _None_
 
 ### Extension points
+  - `org.eclipse.edc.identityhub.spi.did.DidWebParser`
   - `org.eclipse.edc.identityhub.spi.did.DidDocumentPublisher`
   - `org.eclipse.edc.identityhub.spi.did.store.DidResourceStore`
-  - `org.eclipse.edc.identityhub.spi.did.DidWebParser`
 
 ### Extensions
 Module `holder-api`
 -------------------
-**Artifact:** org.eclipse.edc:holder-api:1.0.0-RC8
+**Artifact:** org.eclipse.edc:holder-api:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -517,7 +568,9 @@ _None_
 #### Class: `org.eclipse.edc.issuerservice.api.admin.holder.IssuerHolderAdminApiExtension`
 **Name:** "Issuer Service Participant Admin API Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the {@link IssuerHolderAdminApiController} on the Issuer Admin API and the {@link Holder} lookup function
+ on the {@link AuthorizationService}.
+
 
 
 ### Configuration_None_
@@ -532,7 +585,7 @@ _None_
 
 Module `holder-credential-offer-store-sql`
 ------------------------------------------
-**Artifact:** org.eclipse.edc:holder-credential-offer-store-sql:1.0.0-RC8
+**Artifact:** org.eclipse.edc:holder-credential-offer-store-sql:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -543,8 +596,13 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.store.sql.credentialoffer.schema.SqlCredentialOfferStoreExtension`
 **Name:** "Holder Credential Offer SQL Store Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the SQL-backed {@link CredentialOfferStore} and registers its schema with the {@link SqlSchemaBootstrapper}.
+ Falls back to the {@link PostgresDialectStatements} if no {@link CredentialOfferStoreStatements} are provided. The
+ store leases offers in the name of the runtime ID. Bound to {@code edc.feature.persistence=postgres}.
 
+
+
+**Feature:** `edc.feature.persistence=postgres`
 
 ### Configuration
 
@@ -566,7 +624,7 @@ _None_
 
 Module `holder-credential-request-store-sql`
 --------------------------------------------
-**Artifact:** org.eclipse.edc:holder-credential-request-store-sql:1.0.0-RC8
+**Artifact:** org.eclipse.edc:holder-credential-request-store-sql:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -577,8 +635,15 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.store.sql.credentialrequest.schema.SqlHolderCredentialRequestStoreExtension`
 **Name:** "Holder Credential Request SQL Store Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the SQL-backed {@link HolderCredentialRequestStore} and registers its schema with the
+ {@link SqlSchemaBootstrapper}. Falls back to the {@link PostgresDialectStatements} if no
+ {@link HolderCredentialRequestStoreStatements} are provided. The store leases requests in the name of the runtime ID,
+ for the duration set by {@code edc.iam.credential.request.state-machine.lease-duration-millis}. Bound to
+ {@code edc.feature.persistence=postgres}.
 
+
+
+**Feature:** `edc.feature.persistence=postgres`
 
 ### Configuration
 
@@ -608,7 +673,7 @@ _None_
 
 Module `identity-api-authentication-oauth2`
 -------------------------------------------
-**Artifact:** org.eclipse.edc:identity-api-authentication-oauth2:1.0.0-RC8
+**Artifact:** org.eclipse.edc:identity-api-authentication-oauth2:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -619,7 +684,11 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.api.Oauth2JwtAuthenticationExtension`
 **Name:** "Identity API OAuth2/JWT Authentication Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the OAuth2 authentication of the Identity API. Bearer tokens are verified against the JWKS of the OAuth2
+ server and the {@link Oauth2TokenRules}. The principal is taken from the {@code sub} claim, its scopes from the
+ {@code scope} claim. Unless the scopes satisfy {@link IdentityApiScopes#ADMIN}, {@code sub} must reference a
+ participant context that exists and is not deactivated.
+
 
 
 ### Configuration
@@ -645,7 +714,7 @@ _None_
 
 Module `identity-api-authorization-oauth2`
 ------------------------------------------
-**Artifact:** org.eclipse.edc:identity-api-authorization-oauth2:1.0.0-RC8
+**Artifact:** org.eclipse.edc:identity-api-authorization-oauth2:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -656,7 +725,10 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.api.Oauth2AuthorizationExtension`
 **Name:** "Identity API OAuth2 Authorization Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the {@link ScopeBasedAccessFeature} on the Identity API and provides an {@link AuthorizationService} that
+ restricts a principal to the resources of its own participant context, unless its scopes satisfy
+ {@link IdentityApiScopes#ADMIN}.
+
 
 
 ### Configuration_None_
@@ -669,7 +741,7 @@ _None_
 
 Module `identity-api-configuration`
 -----------------------------------
-**Artifact:** org.eclipse.edc:identity-api-configuration:1.0.0-RC8
+**Artifact:** org.eclipse.edc:identity-api-configuration:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -680,7 +752,10 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.api.configuration.IdentityApiConfigurationExtension`
 **Name:** "Identity API Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Configures the web context of the Identity API: registers its port mapping, its API version records and an
+ {@link ApiScopeFilter} that narrows the scopes of a principal to those of the {@code identity-api} namespace.
+ Provides the {@link AllowAllAuthorizationService} as default {@link AuthorizationService}.
+
 
 
 ### Configuration
@@ -701,7 +776,7 @@ _None_
 
 Module `identity-hub-core`
 --------------------------
-**Artifact:** org.eclipse.edc:identity-hub-core:1.0.0-RC8
+**Artifact:** org.eclipse.edc:identity-hub-core:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -784,7 +859,7 @@ _None_
 
 Module `identity-hub-credentials-store-sql`
 -------------------------------------------
-**Artifact:** org.eclipse.edc:identity-hub-credentials-store-sql:1.0.0-RC8
+**Artifact:** org.eclipse.edc:identity-hub-credentials-store-sql:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -795,8 +870,13 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.store.sql.credentials.SqlCredentialStoreExtension`
 **Name:** "CredentialResource SQL Store Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the SQL-backed {@link CredentialStore} and registers its schema with the {@link SqlSchemaBootstrapper}. Falls
+ back to the {@link PostgresDialectStatements} if no {@link CredentialStoreStatements} are provided. Bound to
+ {@code edc.feature.persistence=postgres}.
 
+
+
+**Feature:** `edc.feature.persistence=postgres`
 
 ### Configuration
 
@@ -817,7 +897,7 @@ _None_
 
 Module `identity-hub-did`
 -------------------------
-**Artifact:** org.eclipse.edc:identity-hub-did:1.0.0-RC8
+**Artifact:** org.eclipse.edc:identity-hub-did:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -825,10 +905,30 @@ Module `identity-hub-did`
 _None_
 
 ### Extensions
+#### Class: `org.eclipse.edc.identityhub.did.defaults.DidDefaultServicesExtension`
+**Name:** "DID Default Services Extension"
+
+**Overview:**  Provides the {@link DidDocumentService} and the {@link DidDocumentPublisherRegistry}. The service is subscribed to
+ {@link ParticipantContextUpdated}, {@link KeyPairActivated} and {@link KeyPairRevoked} events, to keep the DID
+ documents of a participant context and their publication in line with its state and its key pairs.
+
+
+
+### Configuration_None_
+
+#### Provided services
+- `org.eclipse.edc.identityhub.spi.did.store.DidResourceStore`
+
+#### Referenced (injected) services
+- `org.eclipse.edc.spi.query.CriterionOperatorRegistry` (required)
+
 #### Class: `org.eclipse.edc.identityhub.did.DidServicesExtension`
 **Name:** "DID Service Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the {@link DidDocumentService} and the {@link DidDocumentPublisherRegistry}. The service is subscribed to
+ {@link ParticipantContextUpdated}, {@link KeyPairActivated} and {@link KeyPairRevoked} events, to keep the DID
+ documents of a participant context and their publication in line with its state and its key pairs.
+
 
 
 ### Configuration_None_
@@ -845,23 +945,9 @@ _None_
 - `org.eclipse.edc.participantcontext.spi.store.ParticipantContextStore` (required)
 - `org.eclipse.edc.spi.telemetry.Telemetry` (required)
 
-#### Class: `org.eclipse.edc.identityhub.did.defaults.DidDefaultServicesExtension`
-**Name:** "DID Default Services Extension"
-
-**Overview:** No overview provided.
-
-
-### Configuration_None_
-
-#### Provided services
-- `org.eclipse.edc.identityhub.spi.did.store.DidResourceStore`
-
-#### Referenced (injected) services
-- `org.eclipse.edc.spi.query.CriterionOperatorRegistry` (required)
-
 Module `identity-hub-did-store-sql`
 -----------------------------------
-**Artifact:** org.eclipse.edc:identity-hub-did-store-sql:1.0.0-RC8
+**Artifact:** org.eclipse.edc:identity-hub-did-store-sql:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -872,8 +958,13 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.did.store.sql.SqlDidResourceStoreExtension`
 **Name:** "DID Resource SQL Store Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the SQL-backed {@link DidResourceStore} and registers its schema with the {@link SqlSchemaBootstrapper}. Falls
+ back to the {@link PostgresDialectStatements} if no {@link DidResourceStatements} are provided. Bound to
+ {@code edc.feature.persistence=postgres}.
 
+
+
+**Feature:** `edc.feature.persistence=postgres`
 
 ### Configuration
 
@@ -894,7 +985,7 @@ _None_
 
 Module `identity-hub-keypair-store-sql`
 ---------------------------------------
-**Artifact:** org.eclipse.edc:identity-hub-keypair-store-sql:1.0.0-RC8
+**Artifact:** org.eclipse.edc:identity-hub-keypair-store-sql:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -905,8 +996,13 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.store.sql.keypair.SqlKeyPairResourceStoreExtension`
 **Name:** "KeyPair Resource SQL Store Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the SQL-backed {@link KeyPairResourceStore} and registers its schema with the {@link SqlSchemaBootstrapper}.
+ Falls back to the {@link PostgresDialectStatements} if no {@link KeyPairResourceStoreStatements} are provided. Bound to
+ {@code edc.feature.persistence=postgres}.
 
+
+
+**Feature:** `edc.feature.persistence=postgres`
 
 ### Configuration
 
@@ -927,7 +1023,7 @@ _None_
 
 Module `identity-hub-keypairs`
 ------------------------------
-**Artifact:** org.eclipse.edc:identity-hub-keypairs:1.0.0-RC8
+**Artifact:** org.eclipse.edc:identity-hub-keypairs:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -938,7 +1034,9 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.keypairs.KeyPairServiceExtension`
 **Name:** "KeyPair Service Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the default {@link KeyPairService} and the {@link KeyPairObservable}. Key pair changes are published as events
+ on the {@link EventRouter}.
+
 
 
 ### Configuration_None_
@@ -957,7 +1055,7 @@ _None_
 
 Module `identity-hub-keypairs-transit`
 --------------------------------------
-**Artifact:** org.eclipse.edc:identity-hub-keypairs-transit:1.0.0-RC8
+**Artifact:** org.eclipse.edc:identity-hub-keypairs-transit:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -968,8 +1066,13 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.keypairs.TransitKeyPairServiceExtension`
 **Name:** "Hashicorp Transit KeyPair Service Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the {@link TransitEngine} for the HashiCorp Vault at {@code edc.vault.hashicorp.url}, and a
+ {@link JwsSignerProvider} that signs with the keys in it. Only loaded if {@code edc.feature.keypairs} is set to
+ {@code transit}.
 
+
+
+**Feature:** `edc.feature.keypairs=transit`
 
 ### Configuration_None_
 
@@ -988,8 +1091,13 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.TransitSecurityExtension`
 **Name:** "Hashicorp Transit Security Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the {@link TransitEngine} for the HashiCorp Vault at {@code edc.vault.hashicorp.url}, and a
+ {@link JwsSignerProvider} that signs with the keys in it. Only loaded if {@code edc.feature.keypairs} is set to
+ {@code transit}.
 
+
+
+**Feature:** `edc.feature.keypairs=transit`
 
 ### Configuration
 
@@ -1008,7 +1116,7 @@ _None_
 
 Module `identity-hub-participants`
 ----------------------------------
-**Artifact:** org.eclipse.edc:identity-hub-participants:1.0.0-RC8
+**Artifact:** org.eclipse.edc:identity-hub-participants:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1016,10 +1124,37 @@ Module `identity-hub-participants`
 _None_
 
 ### Extensions
+#### Class: `org.eclipse.edc.identityhub.participantcontext.ParticipantContextCoordinatorExtension`
+**Name:** "ParticipantContext Coordinator Extension"
+
+**Overview:**  Subscribes the {@link ParticipantContextEventCoordinator} to {@link ParticipantContextCreated} and
+ {@link ParticipantContextDeleting} events. The coordinator creates the DID document and the key pairs of a
+ participant context that is created, and deletes the DID document and revokes the key pairs of one that is about to be
+ deleted.
+
+
+
+### Configuration_None_
+
+#### Provided services
+_None_
+
+#### Referenced (injected) services
+- `org.eclipse.edc.identityhub.spi.did.DidDocumentService` (required)
+- `org.eclipse.edc.identityhub.spi.keypair.KeyPairService` (required)
+- `java.time.Clock` (required)
+- `org.eclipse.edc.spi.event.EventRouter` (required)
+- `org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService` (required)
+- `org.eclipse.edc.spi.telemetry.Telemetry` (required)
+
 #### Class: `org.eclipse.edc.identityhub.participantcontext.ParticipantContextExtension`
 **Name:** "ParticipantContext Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Subscribes the {@link ParticipantContextEventCoordinator} to {@link ParticipantContextCreated} and
+ {@link ParticipantContextDeleting} events. The coordinator creates the DID document and the key pairs of a
+ participant context that is created, and deletes the DID document and revokes the key pairs of one that is about to be
+ deleted.
+
 
 
 ### Configuration_None_
@@ -1040,28 +1175,9 @@ _None_
 - `org.eclipse.edc.spi.telemetry.Telemetry` (required)
 - `org.eclipse.edc.spi.monitor.Monitor` (required)
 
-#### Class: `org.eclipse.edc.identityhub.participantcontext.ParticipantContextCoordinatorExtension`
-**Name:** "ParticipantContext Extension"
-
-**Overview:** No overview provided.
-
-
-### Configuration_None_
-
-#### Provided services
-_None_
-
-#### Referenced (injected) services
-- `org.eclipse.edc.identityhub.spi.did.DidDocumentService` (required)
-- `org.eclipse.edc.identityhub.spi.keypair.KeyPairService` (required)
-- `java.time.Clock` (required)
-- `org.eclipse.edc.spi.event.EventRouter` (required)
-- `org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService` (required)
-- `org.eclipse.edc.spi.telemetry.Telemetry` (required)
-
 Module `identityhub-api-authentication`
 ---------------------------------------
-**Artifact:** org.eclipse.edc:identityhub-api-authentication:1.0.0-RC8
+**Artifact:** org.eclipse.edc:identityhub-api-authentication:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1072,7 +1188,12 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.api.ApiAuthenticationExtension`
 **Name:** "Identity API Authentication Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the API key authentication of the Identity API: a {@link ServicePrincipalAuthenticationFilter} that reads
+ the participant context ID from the key in the {@code x-api-key} header and compares the key with the API token that
+ the {@link Vault} holds for that participant context, and the {@link ScopeBasedAccessFeature} that enforces the scope
+ each endpoint requires. The principal gets the scopes of its participant context; deactivated participant contexts
+ cannot authenticate.
+
 
 
 ### Configuration_None_
@@ -1087,7 +1208,7 @@ _None_
 
 Module `identityhub-api-authorization`
 --------------------------------------
-**Artifact:** org.eclipse.edc:identityhub-api-authorization:1.0.0-RC8
+**Artifact:** org.eclipse.edc:identityhub-api-authorization:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1098,7 +1219,9 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.api.ApiAuthorizationExtension`
 **Name:** "Identity API Authorization Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides an {@link AuthorizationService} that restricts a principal to the resources of its own participant context,
+ unless its scopes satisfy {@link IdentityApiScopes#ADMIN} or {@link IssuerAdminApiScopes#ADMIN}.
+
 
 
 ### Configuration_None_
@@ -1111,7 +1234,7 @@ _None_
 
 Module `issuance-process-api`
 -----------------------------
-**Artifact:** org.eclipse.edc:issuance-process-api:1.0.0-RC8
+**Artifact:** org.eclipse.edc:issuance-process-api:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1122,7 +1245,9 @@ _None_
 #### Class: `org.eclipse.edc.issuerservice.api.admin.issuance.IssuanceProcessAdminApiExtension`
 **Name:** "Issuer Service Issuance Process Admin API Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the {@link IssuanceProcessAdminApiController} on the Issuer Admin API and the {@link IssuanceProcess}
+ lookup function on the {@link AuthorizationService}.
+
 
 
 ### Configuration_None_
@@ -1137,7 +1262,7 @@ _None_
 
 Module `issuance-process-store-sql`
 -----------------------------------
-**Artifact:** org.eclipse.edc:issuance-process-store-sql:1.0.0-RC8
+**Artifact:** org.eclipse.edc:issuance-process-store-sql:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1148,8 +1273,14 @@ _None_
 #### Class: `org.eclipse.edc.issuerservice.store.sql.issuanceprocess.SqlIssuanceProcessStoreExtension`
 **Name:** "Issuance Process SQL Store Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the SQL-backed {@link IssuanceProcessStore} and registers its schema with the {@link SqlSchemaBootstrapper}.
+ Falls back to the {@link PostgresDialectStatements} if no {@link IssuanceProcessStoreStatements} are provided. The
+ store leases processes in the name of the runtime ID, for the duration set by
+ {@code edc.issuer.issuance.state-machine.lease-duration-millis}. Bound to {@code edc.feature.persistence=postgres}.
 
+
+
+**Feature:** `edc.feature.persistence=postgres`
 
 ### Configuration
 
@@ -1179,7 +1310,7 @@ _None_
 
 Module `issuer-admin-api-authentication`
 ----------------------------------------
-**Artifact:** org.eclipse.edc:issuer-admin-api-authentication:1.0.0-RC8
+**Artifact:** org.eclipse.edc:issuer-admin-api-authentication:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1190,7 +1321,12 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.api.IssuerAdminApiAuthenticationExtension`
 **Name:** "Issuer Admin API Authentication Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the API key authentication of the Issuer Admin API: a {@link ServicePrincipalAuthenticationFilter} that
+ reads the participant context ID from the key in the {@code x-api-key} header and compares the key with the API token
+ that the {@link Vault} holds for that participant context, and the {@link ScopeBasedAccessFeature} that enforces the
+ scope each endpoint requires. The principal gets the scopes of its participant context; deactivated participant
+ contexts cannot authenticate.
+
 
 
 ### Configuration_None_
@@ -1205,7 +1341,7 @@ _None_
 
 Module `issuer-admin-api-authentication-oauth2`
 -----------------------------------------------
-**Artifact:** org.eclipse.edc:issuer-admin-api-authentication-oauth2:1.0.0-RC8
+**Artifact:** org.eclipse.edc:issuer-admin-api-authentication-oauth2:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1216,7 +1352,11 @@ _None_
 #### Class: `org.eclipse.edc.issuerservice.api.Oauth2JwtAuthenticationExtension`
 **Name:** "Issuer Admin API OAuth2/JWT Authentication Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the OAuth2 authentication of the Issuer Admin API. Bearer tokens are verified against the JWKS of the OAuth2
+ server and the {@link Oauth2TokenRules}. The principal is taken from the {@code sub} claim, its scopes from the
+ {@code scope} claim. Unless the scopes satisfy {@link IssuerAdminApiScopes#ADMIN}, {@code sub} must reference a
+ participant context that exists and is not deactivated.
+
 
 
 ### Configuration
@@ -1242,7 +1382,7 @@ _None_
 
 Module `issuer-admin-api-authorization-oauth2`
 ----------------------------------------------
-**Artifact:** org.eclipse.edc:issuer-admin-api-authorization-oauth2:1.0.0-RC8
+**Artifact:** org.eclipse.edc:issuer-admin-api-authorization-oauth2:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1253,7 +1393,10 @@ _None_
 #### Class: `org.eclipse.edc.issuerservice.api.Oauth2AuthorizationExtension`
 **Name:** "Issuer Admin API OAuth2 Authorization Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the {@link ScopeBasedAccessFeature} on the Issuer Admin API and provides an {@link AuthorizationService}
+ that restricts a principal to the resources of its own participant context, unless its scopes satisfy
+ {@link IssuerAdminApiScopes#ADMIN}.
+
 
 
 ### Configuration_None_
@@ -1266,7 +1409,7 @@ _None_
 
 Module `issuer-admin-api-configuration`
 ---------------------------------------
-**Artifact:** org.eclipse.edc:issuer-admin-api-configuration:1.0.0-RC8
+**Artifact:** org.eclipse.edc:issuer-admin-api-configuration:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1277,7 +1420,11 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.api.configuration.IssuerAdminApiConfigurationExtension`
 **Name:** "Issuer Admin API Configuration Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Configures the web context of the Issuer Admin API: registers its port mapping, its API version records, the
+ {@link JsonMapperProvider} and an {@link ApiScopeFilter} that narrows the scopes of a principal to those of the
+ {@code issuer-admin-api} namespace. Provides the {@link AllowAllAuthorizationService} as default
+ {@link AuthorizationService}.
+
 
 
 ### Configuration
@@ -1298,7 +1445,7 @@ _None_
 
 Module `issuerservice-attestation-definition-store-sql`
 -------------------------------------------------------
-**Artifact:** org.eclipse.edc:issuerservice-attestation-definition-store-sql:1.0.0-RC8
+**Artifact:** org.eclipse.edc:issuerservice-attestation-definition-store-sql:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1309,8 +1456,13 @@ _None_
 #### Class: `org.eclipse.edc.issuerservice.store.sql.attestationdefinition.SqlAttestationDefinitionStoreExtension`
 **Name:** "IssuerService Attestation Definition SQL Store Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the SQL-backed {@link AttestationDefinitionStore} and registers its schema with the
+ {@link SqlSchemaBootstrapper}. Falls back to the {@link PostgresDialectStatements} if no
+ {@link AttestationDefinitionStoreStatements} are provided. Bound to {@code edc.feature.persistence=postgres}.
 
+
+
+**Feature:** `edc.feature.persistence=postgres`
 
 ### Configuration
 
@@ -1331,7 +1483,7 @@ _None_
 
 Module `issuerservice-core`
 ---------------------------
-**Artifact:** org.eclipse.edc:issuerservice-core:1.0.0-RC8
+**Artifact:** org.eclipse.edc:issuerservice-core:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1342,7 +1494,9 @@ _None_
 #### Class: `org.eclipse.edc.issuerservice.defaults.DefaultServiceExtension`
 **Name:** "IssuerService Default Services Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the in-memory default stores of the IssuerService: {@link HolderStore}, {@link AttestationDefinitionStore},
+ {@link CredentialDefinitionStore} and {@link IssuanceProcessStore}.
+
 
 
 ### Configuration_None_
@@ -1359,7 +1513,7 @@ _None_
 
 Module `issuerservice-credential-definition-store-sql`
 ------------------------------------------------------
-**Artifact:** org.eclipse.edc:issuerservice-credential-definition-store-sql:1.0.0-RC8
+**Artifact:** org.eclipse.edc:issuerservice-credential-definition-store-sql:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1370,8 +1524,13 @@ _None_
 #### Class: `org.eclipse.edc.issuerservice.store.sql.credentialdefinition.SqlCredentialDefinitionStoreExtension`
 **Name:** "IssuerService Credential definition SQL Store Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the SQL-backed {@link CredentialDefinitionStore} and registers its schema with the
+ {@link SqlSchemaBootstrapper}. Falls back to the {@link PostgresDialectStatements} if no
+ {@link CredentialDefinitionStoreStatements} are provided. Bound to {@code edc.feature.persistence=postgres}.
 
+
+
+**Feature:** `edc.feature.persistence=postgres`
 
 ### Configuration
 
@@ -1393,7 +1552,7 @@ _None_
 
 Module `issuerservice-credentials`
 ----------------------------------
-**Artifact:** org.eclipse.edc:issuerservice-credentials:1.0.0-RC8
+**Artifact:** org.eclipse.edc:issuerservice-credentials:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1404,7 +1563,11 @@ _None_
 #### Class: `org.eclipse.edc.issuerservice.credentials.CredentialServiceExtension`
 **Name:** "Issuer Service Credential Service"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the {@link StatusListInfoFactoryRegistry} and, as the default {@link StatusListManager}, a
+ {@link BitstringStatusListManager} for the status list type of the issuer's DCP profile. While that default is in
+ use, status list credentials that are about to expire are renewed periodically, unless the configured renewal period
+ is 0 or less.
+
 
 
 ### Configuration_None_
@@ -1432,7 +1595,11 @@ _None_
 #### Class: `org.eclipse.edc.issuerservice.credentials.CredentialDefaultServiceExtension`
 **Name:** "Issuer Service Credential Default Services"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the {@link StatusListInfoFactoryRegistry} and, as the default {@link StatusListManager}, a
+ {@link BitstringStatusListManager} for the status list type of the issuer's DCP profile. While that default is in
+ use, status list credentials that are about to expire are renewed periodically, unless the configured renewal period
+ is 0 or less.
+
 
 
 ### Configuration
@@ -1461,7 +1628,7 @@ _None_
 
 Module `issuerservice-database-attestations`
 --------------------------------------------
-**Artifact:** org.eclipse.edc:issuerservice-database-attestations:1.0.0-RC8
+**Artifact:** org.eclipse.edc:issuerservice-database-attestations:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1472,8 +1639,12 @@ _None_
 #### Class: `org.eclipse.edc.issuerservice.issuance.DatabaseAttestationExtension`
 **Name:** "Database Attestations Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the {@link DatabaseAttestationSourceFactory} and the {@link DatabaseAttestationSourceValidator} for
+ attestations of type {@code database}. Bound to {@code edc.feature.persistence=postgres}.
 
+
+
+**Feature:** `edc.feature.persistence=postgres`
 
 ### Configuration_None_
 
@@ -1490,7 +1661,7 @@ _None_
 
 Module `issuerservice-holder-attestations`
 ------------------------------------------
-**Artifact:** org.eclipse.edc:issuerservice-holder-attestations:1.0.0-RC8
+**Artifact:** org.eclipse.edc:issuerservice-holder-attestations:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1501,7 +1672,9 @@ _None_
 #### Class: `org.eclipse.edc.issuerservice.issuance.attestation.holder.HolderAttestationExtension`
 **Name:** "Holder Attestation"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the {@link HolderAttestationFactory} for attestations of type {@code holder}, together with a validator that
+ accepts every definition of that type.
+
 
 
 ### Configuration_None_
@@ -1515,7 +1688,7 @@ _None_
 
 Module `issuerservice-holder-store-sql`
 ---------------------------------------
-**Artifact:** org.eclipse.edc:issuerservice-holder-store-sql:1.0.0-RC8
+**Artifact:** org.eclipse.edc:issuerservice-holder-store-sql:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1526,8 +1699,13 @@ _None_
 #### Class: `org.eclipse.edc.issuerservice.store.sql.holder.SqlHolderStoreExtension`
 **Name:** "IssuerService Holder SQL Store Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the SQL-backed {@link HolderStore} and registers its schema with the {@link SqlSchemaBootstrapper}. Falls back
+ to the {@link PostgresDialectStatements} if no {@link HolderStoreStatements} are provided. Bound to
+ {@code edc.feature.persistence=postgres}.
 
+
+
+**Feature:** `edc.feature.persistence=postgres`
 
 ### Configuration
 
@@ -1548,7 +1726,7 @@ _None_
 
 Module `issuerservice-holders`
 ------------------------------
-**Artifact:** org.eclipse.edc:issuerservice-holders:1.0.0-RC8
+**Artifact:** org.eclipse.edc:issuerservice-holders:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1559,7 +1737,8 @@ _None_
 #### Class: `org.eclipse.edc.issuerservice.holder.HolderServiceExtension`
 **Name:** "IssuerService Holder Service Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the {@link HolderService}, which is backed by the {@link HolderStore}.
+
 
 
 ### Configuration_None_
@@ -1573,7 +1752,7 @@ _None_
 
 Module `issuerservice-issuance`
 -------------------------------
-**Artifact:** org.eclipse.edc:issuerservice-issuance:1.0.0-RC8
+**Artifact:** org.eclipse.edc:issuerservice-issuance:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1584,7 +1763,9 @@ _None_
 #### Class: `org.eclipse.edc.issuerservice.issuance.IssuanceCoreExtension`
 **Name:** "Issuance Core Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the {@link IssuanceProcessService} and the {@link IssuanceProcessManager}, and starts and stops the latter's
+ state machine with the runtime. The state machine is configured under {@code edc.issuer.issuance}.
+
 
 
 ### Configuration
@@ -1623,7 +1804,9 @@ _None_
 #### Class: `org.eclipse.edc.issuerservice.issuance.IssuanceServicesExtension`
 **Name:** "IssuerService Issuance Services Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the {@link IssuanceProcessService} and the {@link IssuanceProcessManager}, and starts and stops the latter's
+ state machine with the runtime. The state machine is configured under {@code edc.issuer.issuance}.
+
 
 
 ### Configuration_None_
@@ -1654,7 +1837,7 @@ _None_
 
 Module `issuerservice-issuance-rules`
 -------------------------------------
-**Artifact:** org.eclipse.edc:issuerservice-issuance-rules:1.0.0-RC8
+**Artifact:** org.eclipse.edc:issuerservice-issuance-rules:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1665,7 +1848,9 @@ _None_
 #### Class: `org.eclipse.edc.issuerservice.issuance.rules.IssuanceRulesExtension`
 **Name:** "Issuance Rules Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the {@link ExpressionCredentialRuleFactory} and the {@link ExpressionCredentialRuleDefinitionValidator} for
+ credential rules of type {@code expression}.
+
 
 
 ### Configuration_None_
@@ -1679,7 +1864,7 @@ _None_
 
 Module `keypair-api`
 --------------------
-**Artifact:** org.eclipse.edc:keypair-api:1.0.0-RC8
+**Artifact:** org.eclipse.edc:keypair-api:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1690,7 +1875,9 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.api.keypair.KeyPairResourceManagementApiExtension`
 **Name:** "KeyPairResource management Identity API Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the {@link KeyPairResourceApiController} and the {@link GetAllKeyPairsApiController} on the Identity API
+ and the {@link KeyPairResource} lookup function on the {@link AuthorizationService}.
+
 
 
 ### Configuration_None_
@@ -1706,7 +1893,7 @@ _None_
 
 Module `local-did-publisher`
 ----------------------------
-**Artifact:** org.eclipse.edc:local-did-publisher:1.0.0-RC8
+**Artifact:** org.eclipse.edc:local-did-publisher:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1717,7 +1904,10 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.publisher.did.local.LocalDidPublisherExtension`
 **Name:** "Local DID publisher extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the {@link LocalDidPublisher} for {@code did:web} DIDs, and the {@link DidWebController} that serves their
+ documents on the {@code did} web context. Provides the {@link DidDocumentObservable}, whose notifications are published
+ as events on the {@link EventRouter}.
+
 
 
 ### Configuration
@@ -1741,7 +1931,7 @@ _None_
 
 Module `local-statuslist-publisher`
 -----------------------------------
-**Artifact:** org.eclipse.edc:local-statuslist-publisher:1.0.0-RC8
+**Artifact:** org.eclipse.edc:local-statuslist-publisher:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1752,7 +1942,12 @@ _None_
 #### Class: `org.eclipse.edc.issuerservice.publisher.LocalStatusListCredentialPublisherExtension`
 **Name:** "IssuerService Default Services Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the {@link StatusListCredentialController} on the {@code statuslist} web context and provides the
+ {@link LocalCredentialPublisher} as default {@link StatusListCredentialPublisher}. The base URL of the status list
+ credentials is {@code edc.statuslist.callback.address} if set, otherwise it is built from the host name and the port
+ and path of the web context. It is resolved on each use, so the host name only needs to be known when a status list
+ is served or referenced.
+
 
 
 ### Configuration
@@ -1776,7 +1971,7 @@ _None_
 
 Module `participant-context-api`
 --------------------------------
-**Artifact:** org.eclipse.edc:participant-context-api:1.0.0-RC8
+**Artifact:** org.eclipse.edc:participant-context-api:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1787,7 +1982,9 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.api.verifiablecredential.ParticipantContextManagementApiExtension`
 **Name:** "ParticipantContext management Identity API Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the {@link ParticipantContextApiController} on the Identity API and the
+ {@link IdentityHubParticipantContext} lookup function on the {@link AuthorizationService}.
+
 
 
 ### Configuration_None_
@@ -1803,7 +2000,7 @@ _None_
 
 Module `presentation-api`
 -------------------------
-**Artifact:** org.eclipse.edc:presentation-api:1.0.0-RC8
+**Artifact:** org.eclipse.edc:presentation-api:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1814,10 +2011,17 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.api.PresentationApiExtension`
 **Name:** "Presentation API Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the {@link PresentationApiController} in the {@code credentials} web context, the
+ {@link PresentationQueryValidator} and the transformers that read a {@code PresentationQueryMessage} and write a
+ {@code PresentationResponseMessage}.
 
 
-### Configuration_None_
+
+### Configuration
+
+| Key                                     | Required | Type     | Default | Pattern | Min | Max | Description                                                                                       |
+| --------------------------------------- | -------- | -------- | ------- | ------- | --- | --- | ------------------------------------------------------------------------------------------------- |
+| `edc.iam.presentation.query.scopes.max` | `*`      | `string` | `100`   |         |     |     | Maximum number of scopes a presentation query may contain. Queries with more scopes are rejected. |
 
 #### Provided services
 _None_
@@ -1834,7 +2038,7 @@ _None_
 
 Module `storage-api`
 --------------------
-**Artifact:** org.eclipse.edc:storage-api:1.0.0-RC8
+**Artifact:** org.eclipse.edc:storage-api:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1845,7 +2049,11 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.api.StorageApiExtension`
 **Name:** "Storage API Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the {@link StorageApiController} in the {@code credentials} web context, the
+ {@link CredentialMessageValidator} and the transformers that read and write a {@code CredentialMessage}, write a
+ {@code CredentialRequestMessage} and read a {@code CredentialStatus}. Also registers the
+ {@link JwtToVerifiableCredentialTransformer}.
+
 
 
 ### Configuration_None_
@@ -1866,7 +2074,7 @@ _None_
 
 Module `sts-account-provisioner`
 --------------------------------
-**Artifact:** org.eclipse.edc:sts-account-provisioner:1.0.0-RC8
+**Artifact:** org.eclipse.edc:sts-account-provisioner:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1877,7 +2085,11 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.common.provisioner.StsAccountProvisionerExtension`
 **Name:** "STS Account Provisioner Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the {@link StsAccountProvisioner}, which creates the STS account and the client secret of a participant
+ context, and deletes the account on {@link ParticipantContextDeleted}. Client secrets are generated by the
+ {@link StsClientSecretGenerator} of the runtime. If there is none, they are random alphanumeric strings of
+ {@link #DEFAULT_CLIENT_SECRET_LENGTH} characters.
+
 
 
 ### Configuration_None_
@@ -1894,7 +2106,7 @@ _None_
 
 Module `sts-account-service-local`
 ----------------------------------
-**Artifact:** org.eclipse.edc:sts-account-service-local:1.0.0-RC8
+**Artifact:** org.eclipse.edc:sts-account-service-local:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1905,7 +2117,9 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.sts.accountservice.StsAccountServiceExtension`
 **Name:** "Local (embedded) STS Account Service Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the {@link StsAccountService} of the embedded STS, which keeps the accounts in the {@link StsAccountStore}
+ and their client secrets in the {@link Vault}.
+
 
 
 ### Configuration_None_
@@ -1921,7 +2135,7 @@ _None_
 
 Module `sts-api`
 ----------------
-**Artifact:** org.eclipse.edc:sts-api:1.0.0-RC8
+**Artifact:** org.eclipse.edc:sts-api:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1932,7 +2146,10 @@ _None_
 #### Class: `org.eclipse.edc.api.iam.decentralizedclaims.sts.StsApiConfigurationExtension`
 **Name:** "Secure Token Service API configuration"
 
-**Overview:** No overview provided.
+**Overview:**  Configures the {@link IdentityHubApiContext#STS} web context from the {@code web.http.sts.*} settings: registers its
+ port mapping, binds it to the configured host, if any, and registers the versions of the STS API with the
+ {@link ApiVersionService}.
+
 
 
 ### Configuration
@@ -1955,7 +2172,10 @@ _None_
 #### Class: `org.eclipse.edc.api.iam.decentralizedclaims.sts.SecureTokenServiceApiExtension`
 **Name:** "Secure Token Service API"
 
-**Overview:** No overview provided.
+**Overview:**  Configures the {@link IdentityHubApiContext#STS} web context from the {@code web.http.sts.*} settings: registers its
+ port mapping, binds it to the configured host, if any, and registers the versions of the STS API with the
+ {@link ApiVersionService}.
+
 
 
 ### Configuration_None_
@@ -1970,7 +2190,7 @@ _None_
 
 Module `sts-client-store-sql`
 -----------------------------
-**Artifact:** org.eclipse.edc:sts-client-store-sql:1.0.0-RC8
+**Artifact:** org.eclipse.edc:sts-client-store-sql:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -1981,8 +2201,13 @@ _None_
 #### Class: `org.eclipse.edc.iam.decentralizedclaims.sts.store.SqlStsClientStoreExtension`
 **Name:** "SQL sts accounts store"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the SQL-backed {@link StsAccountStore} and adds its schema to the {@link SqlSchemaBootstrapper}. Falls back
+ to the {@link PostgresDialectStatements} if no {@link StsClientStatements} are provided. Bound to
+ {@code edc.feature.persistence=postgres}.
 
+
+
+**Feature:** `edc.feature.persistence=postgres`
 
 ### Configuration
 
@@ -2003,7 +2228,7 @@ _None_
 
 Module `sts-core`
 -----------------
-**Artifact:** org.eclipse.edc:sts-core:1.0.0-RC8
+**Artifact:** org.eclipse.edc:sts-core:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -2014,7 +2239,9 @@ _None_
 #### Class: `org.eclipse.edc.iam.decentralizedclaims.sts.defaults.StsDefaultServicesExtension`
 **Name:** "Secure Token Service Default Services"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the {@link EmbeddedSecureTokenService} as default {@link ParticipantSecureTokenService}, so that Self-Issued
+ ID tokens are created in this runtime. Their validity is configured with {@code edc.iam.sts.token.expiration}.
+
 
 
 ### Configuration_None_
@@ -2028,7 +2255,9 @@ _None_
 #### Class: `org.eclipse.edc.iam.decentralizedclaims.sts.StsClientTokenGeneratorExtension`
 **Name:** "STS Client Token Generator Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the {@link EmbeddedSecureTokenService} as default {@link ParticipantSecureTokenService}, so that Self-Issued
+ ID tokens are created in this runtime. Their validity is configured with {@code edc.iam.sts.token.expiration}.
+
 
 
 ### Configuration
@@ -2046,7 +2275,9 @@ _None_
 #### Class: `org.eclipse.edc.iam.decentralizedclaims.sts.EmbeddedStsServiceExtension`
 **Name:** "Local (embedded) STS Account Service Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Provides the {@link EmbeddedSecureTokenService} as default {@link ParticipantSecureTokenService}, so that Self-Issued
+ ID tokens are created in this runtime. Their validity is configured with {@code edc.iam.sts.token.expiration}.
+
 
 
 ### Configuration
@@ -2067,7 +2298,7 @@ _None_
 
 Module `test-attestations`
 --------------------------
-**Artifact:** org.eclipse.edc:test-attestations:1.0.0-RC8
+**Artifact:** org.eclipse.edc:test-attestations:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -2078,7 +2309,9 @@ _None_
 #### Class: `org.eclipse.edc.test.e2e.tck.attestation.TckTestAttestationsExtension`
 **Name:** "TCK Test Attestations Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the {@code tck-test} attestation type for the DCP TCK, with a source that returns fixed attestation data and
+ a validator that accepts every definition.
+
 
 
 ### Configuration_None_
@@ -2092,7 +2325,7 @@ _None_
 
 Module `verifiable-credentials-api`
 -----------------------------------
-**Artifact:** org.eclipse.edc:verifiable-credentials-api:1.0.0-RC8
+**Artifact:** org.eclipse.edc:verifiable-credentials-api:1.0.0-RC9
 
 **Categories:** _None_
 
@@ -2103,7 +2336,10 @@ _None_
 #### Class: `org.eclipse.edc.identityhub.api.verifiablecredentials.VerifiableCredentialApiExtension`
 **Name:** "VerifiableCredentials API Extension"
 
-**Overview:** No overview provided.
+**Overview:**  Registers the {@link VerifiableCredentialsApiController} and the {@link GetAllCredentialsApiController} on the
+ Identity API, the {@link VerifiableCredentialResource} lookup function on the {@link AuthorizationService} and the
+ {@link VerifiableCredentialManifestToVerifiableCredentialResourceTransformer}.
+
 
 
 ### Configuration_None_
