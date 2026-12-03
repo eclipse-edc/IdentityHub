@@ -146,6 +146,56 @@ class SelfIssuedTokenVerifierImplComponentTest {
     }
 
     @Test
+    void selfIssuedToken_withoutKid_verifiedWithOnlyKeyOfIssuer() {
+        // without a 'kid', the key is resolved from the DID of the issuer
+        when(senderKeyResolver.resolveKey(eq(PARTICIPANT_DID), eq(CAPABILITY_INVOCATION))).thenReturn(Result.success(providerKeyPair.getPublic()));
+        var selfIssuedIdToken = createSignedJwt(providerKeyPair.getPrivate(), null, new JWTClaimsSet.Builder()
+                .claim("token", validAccessToken())
+                .issuer(PARTICIPANT_DID)
+                .subject(PARTICIPANT_DID)
+                .expirationTime(inOneHour())
+                .audience(PARTICIPANT_DID)
+                .build());
+
+        assertThat(verifier.verify(selfIssuedIdToken, PARTICIPANT_CONTEXT_ID)).isSucceeded();
+    }
+
+    @Test
+    void selfIssuedToken_withoutKid_issuerHasSeveralKeys() {
+        when(senderKeyResolver.resolveKey(eq(PARTICIPANT_DID), eq(CAPABILITY_INVOCATION)))
+                .thenReturn(Result.failure("The key ID ('kid') is mandatory if DID contains >1 verification methods."));
+        var selfIssuedIdToken = createSignedJwt(providerKeyPair.getPrivate(), null, new JWTClaimsSet.Builder()
+                .claim("token", validAccessToken())
+                .issuer(PARTICIPANT_DID)
+                .subject(PARTICIPANT_DID)
+                .expirationTime(inOneHour())
+                .audience(PARTICIPANT_DID)
+                .build());
+
+        assertThat(verifier.verify(selfIssuedIdToken, PARTICIPANT_CONTEXT_ID)).isFailed()
+                .detail().contains("'kid') is mandatory");
+    }
+
+    @Test
+    void selfIssuedToken_withoutKid_accessTokenNotIssuedByParticipant_senderDidNotResolved() {
+        var foreignKey = generator.generateKeyPair().getPrivate();
+        var accessToken = createSignedJwt(foreignKey, new JWTClaimsSet.Builder()
+                .claim("scope", "foobar")
+                .expirationTime(inOneHour())
+                .audience(PARTICIPANT_DID)
+                .build());
+        var siToken = createSignedJwt(providerKeyPair.getPrivate(), null, new JWTClaimsSet.Builder()
+                .claim("token", accessToken)
+                .issuer("did:web:attacker.internal")
+                .audience(PARTICIPANT_DID)
+                .build());
+
+        assertThat(verifier.verify(siToken, PARTICIPANT_CONTEXT_ID)).isFailed()
+                .detail().isEqualTo("JWT signature not valid");
+        verifyNoInteractions(senderKeyResolver);
+    }
+
+    @Test
     void selfIssuedToken_noAccessTokenClaim() {
         var selfIssuedIdToken = createSignedJwt(providerKeyPair.getPrivate(), new JWTClaimsSet.Builder()
                 .issuer(PARTICIPANT_DID)

@@ -17,14 +17,15 @@ package org.eclipse.edc.identityhub.verification;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import org.eclipse.edc.spi.result.Result;
+import org.jetbrains.annotations.Nullable;
 
 import java.text.ParseException;
 import java.util.regex.Pattern;
 
 /**
  * Checks that can be run on a self-issued token before its signing key is resolved. Resolving the key means resolving
- * the DID named in the {@code kid} header, which for {@code did:web} is an outbound HTTP request, so it should only be
- * done for tokens that pass these checks.
+ * the DID of the token's issuer, which for {@code did:web} is an outbound HTTP request, so it should only be done for
+ * tokens that pass these checks.
  * <p>
  * The claims returned by {@link #check(String)} are <em>not</em> verified. They must only be used to decide whether a
  * token is worth verifying, never to grant access.
@@ -42,7 +43,8 @@ public final class SelfIssuedTokenPrecheck {
     /**
      * Parses the token without verifying it and checks that the {@code kid} header names a key of the DID in the
      * {@code iss} claim (see {@link IssuerKeyIdRule#checkKeyBinding(String, String)}), and that a {@code did:web} issuer
-     * is well-formed.
+     * is well-formed. A token may omit the {@code kid}, its key is then resolved from the {@code iss}, see
+     * {@link UnverifiedToken#signingKeyId()}.
      *
      * @param token the serialized JWT
      * @return the unverified header and claims, or a failure if the token must not be verified any further
@@ -58,14 +60,12 @@ public final class SelfIssuedTokenPrecheck {
         }
 
         var kid = jwt.getHeader().getKeyID();
-        if (kid == null) {
-            return Result.failure("Kid not present");
-        }
         var issuer = claims.getIssuer();
         if (issuer == null) {
             return Result.failure("Issuer claim not present");
         }
-        return IssuerKeyIdRule.checkKeyBinding(kid, issuer)
+        var keyBinding = kid == null ? IssuerKeyIdRule.checkIssuer(issuer) : IssuerKeyIdRule.checkKeyBinding(kid, issuer);
+        return keyBinding
                 .compose(v -> checkDid(issuer))
                 .map(v -> new UnverifiedToken(kid, issuer, claims));
     }
@@ -83,7 +83,17 @@ public final class SelfIssuedTokenPrecheck {
 
     /**
      * The header and claims of a token that passed {@link #check(String)}, read without verifying the signature.
+     *
+     * @param keyId the {@code kid} header, null if the token has none
      */
-    public record UnverifiedToken(String keyId, String issuer, JWTClaimsSet claims) {
+    public record UnverifiedToken(@Nullable String keyId, String issuer, JWTClaimsSet claims) {
+
+        /**
+         * The ID to resolve the signing key of the token with: its {@code kid}, or the DID of its issuer if it has no
+         * {@code kid}. A DID identifies a key only if its DID document contains a single verification method.
+         */
+        public String signingKeyId() {
+            return keyId != null ? keyId : issuer;
+        }
     }
 }

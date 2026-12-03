@@ -20,6 +20,7 @@ import org.eclipse.edc.identityhub.protocols.dcp.spi.model.DcpRequestContext;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
 import org.eclipse.edc.identityhub.verification.IssuerKeyIdRule;
 import org.eclipse.edc.identityhub.verification.SelfIssuedTokenPrecheck;
+import org.eclipse.edc.identityhub.verification.SelfIssuedTokenPrecheck.UnverifiedToken;
 import org.eclipse.edc.issuerservice.spi.holder.model.Holder;
 import org.eclipse.edc.issuerservice.spi.holder.store.HolderStore;
 import org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationContext;
@@ -85,7 +86,7 @@ public class DcpHolderTokenVerifierImpl implements DcpHolderTokenVerifier {
                     if (holder.isEmpty() && !allowAnonymous) {
                         return ServiceResult.unauthorized("Participant not found");
                     }
-                    return validateToken(issuerContext, tokenRepresentation, unverified.keyId())
+                    return validateToken(issuerContext, tokenRepresentation, unverified)
                             // an anonymous Holder is only recorded once it has proven control over its DID
                             .compose(claims -> holder.map(ServiceResult::success)
                                     .orElseGet(() -> createAnonymousHolder(participantContextId, unverified.issuer()))
@@ -124,14 +125,14 @@ public class DcpHolderTokenVerifierImpl implements DcpHolderTokenVerifier {
         return new DcpRequestContext(holder, Map.of(SELF_ISSUED_TOKEN_CLAIMS, claims), claims.getStringClaim(TOKEN_CLAIM));
     }
 
-    private ServiceResult<ClaimToken> validateToken(IdentityHubParticipantContext issuerContext, TokenRepresentation token, String kid) {
+    private ServiceResult<ClaimToken> validateToken(IdentityHubParticipantContext issuerContext, TokenRepresentation token, UnverifiedToken unverified) {
 
         var newRules = new ArrayList<TokenValidationRule>();
-        newRules.add(new IssuerKeyIdRule(kid));
+        newRules.add(new IssuerKeyIdRule(unverified.keyId()));
         newRules.addAll(rulesRegistry.getRules(DCP_ISSUER_SELF_ISSUED_TOKEN_CONTEXT));
         newRules.add(new AudienceValidationRule(issuerContext.getDid()));
         // the key that signs an ID token must have the capabilityInvocation relationship with the DID of the sender
-        var res = tokenValidationService.validate(token.getToken(), keyId -> publicKeyResolver.resolveKey(keyId, CAPABILITY_INVOCATION), newRules);
+        var res = tokenValidationService.validate(token.getToken(), keyId -> publicKeyResolver.resolveKey(unverified.signingKeyId(), CAPABILITY_INVOCATION), newRules);
         if (res.failed()) {
             return ServiceResult.unauthorized("Token validation failed: " + res.getFailureDetail());
         }

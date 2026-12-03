@@ -103,7 +103,7 @@ public class SelfIssuedTokenVerifierImpl implements SelfIssuedTokenVerifier {
         idTokenRules.add(new SubJwkIsNullRule());
         idTokenRules.add(new AudienceValidationRule(participantDid));
         // the key that signs an ID token must have the capabilityInvocation relationship with the DID of the sender
-        var res = tokenValidationService.validate(token, keyId -> publicKeyResolver.resolveKey(keyId, CAPABILITY_INVOCATION), idTokenRules);
+        var res = tokenValidationService.validate(token, keyId -> publicKeyResolver.resolveKey(unverified.signingKeyId(), CAPABILITY_INVOCATION), idTokenRules);
 
         if (res.failed()) {
             return res.mapFailure();

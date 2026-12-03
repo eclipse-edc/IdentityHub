@@ -244,6 +244,34 @@ class StorageApiControllerTest extends RestControllerTestBase {
     }
 
     @Test
+    void storeCredential_tokenWithoutKid_expect200() {
+        when(validatorRegistry.validate(any(), any())).thenReturn(ValidationResult.success());
+        baseRequest()
+                .header("Authorization", "Bearer " + generateJwt(null))
+                .body(credentialMessageJson())
+                .post()
+                .then()
+                .log().ifValidationFails()
+                .statusCode(200);
+        verify(credentialWriter).checkOrigin(anyString(), eq(ISSUER_DID), anyString());
+    }
+
+    @Test
+    void storeCredential_tokenWithoutKid_requestNotSentToIssuer_shouldReturn401WithoutVerifyingToken() {
+        when(validatorRegistry.validate(any(), any())).thenReturn(ValidationResult.success());
+        when(credentialWriter.checkOrigin(anyString(), anyString(), anyString())).thenReturn(ServiceResult.notFound("no such request"));
+        baseRequest()
+                .header("Authorization", "Bearer " + generateJwt(null))
+                .body(credentialMessageJson())
+                .post()
+                .then()
+                .log().ifValidationFails()
+                .statusCode(401);
+        verify(credentialWriter).checkOrigin(anyString(), eq(ISSUER_DID), anyString());
+        verifyNoInteractions(issuerTokenVerifier);
+    }
+
+    @Test
     @Disabled
     void storeCredential_whenWriteFails_shouldReturn500() {
         // todo: add mock for credential storing service

@@ -31,6 +31,7 @@ import org.eclipse.edc.keys.spi.PublicKeyResolver;
 import org.eclipse.edc.spi.iam.ClaimToken;
 import org.eclipse.edc.spi.iam.TokenRepresentation;
 import org.eclipse.edc.spi.result.Result;
+import org.eclipse.edc.spi.result.ServiceFailure;
 import org.eclipse.edc.spi.result.StoreResult;
 import org.eclipse.edc.token.spi.TokenValidationRule;
 import org.eclipse.edc.token.spi.TokenValidationRulesRegistry;
@@ -274,32 +275,57 @@ public class DcpHolderTokenVerifierImplTest {
 
     }
 
-    // TOK-11: token without a 'kid' JOSE header -> unauthorized
-    @DisplayName("TOK-11: a token without a 'kid' JOSE header is rejected as unauthorized")
+    @DisplayName("TOK-11: a token without a 'kid' JOSE header is verified with the only key of its issuer")
     @Test
-    void verify_missingKidHeader_returnsUnauthorized() throws JOSEException {
-        // signed JWT whose JOSE header does NOT carry a 'kid' (the generateJwt() fixture always sets one)
-        var claims = new JWTClaimsSet.Builder()
-                .audience(ISSUER_DID)
-                .issuer(PARTICIPANT_DID)
-                .subject(PARTICIPANT_DID)
-                .jwtID(UUID.randomUUID().toString())
-                .expirationTime(Date.from(Instant.now().plusSeconds(3600)))
-                .build();
-        var jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.ES256).build(), claims);
-        jwt.sign(new ECDSASigner(PARTICIPANT_KEY.toECPrivateKey()));
-        var token = TokenRepresentation.Builder.newInstance().token(jwt.serialize()).build();
-
+    void verify_missingKidHeader_resolvesKeyFromIssuer() throws JOSEException {
+        var token = TokenRepresentation.Builder.newInstance().token(signedToken(PARTICIPANT_DID, null)).build();
         when(holderStore.query(any())).thenReturn(StoreResult.success(List.of(createHolder(PARTICIPANT_DID, PARTICIPANT_DID, PARTICIPANT_DID))));
+        when(publicKeyResolver.resolveKey(PARTICIPANT_DID, CAPABILITY_INVOCATION)).thenReturn(Result.success(PARTICIPANT_KEY.toPublicKey()));
+        // stands in for the token validation, which asks for the key with the 'kid' of the token, here null
+        when(tokenValidationService.validate(anyString(), any(), anyList()))
+                .thenAnswer(i -> i.getArgument(1, PublicKeyResolver.class).resolveKey(null).map(key -> ClaimToken.Builder.newInstance().build()));
 
         var result = dcpIssuerTokenVerifier.verify(participantContext, token);
 
-        assertThat(result).isFailed().detail().isEqualTo("Kid not present");
-        verifyNoInteractions(tokenValidationService);
+        assertThat(result).isSucceeded();
+        Mockito.verify(publicKeyResolver).resolveKey(PARTICIPANT_DID, CAPABILITY_INVOCATION);
     }
 
-    // B2.10: holder exists but is registered under a DIFFERENT participant context than the issuer context being addressed -> must be rejected
-    @DisplayName("B2.10: a holder registered under a different participant context must not authenticate against this issuer context")
+    @Test
+    void verify_missingKidHeader_issuerHasSeveralKeys_returnsUnauthorized() throws JOSEException {
+        var token = TokenRepresentation.Builder.newInstance().token(signedToken(PARTICIPANT_DID, null)).build();
+        when(holderStore.query(any())).thenReturn(StoreResult.success(List.of(createHolder(PARTICIPANT_DID, PARTICIPANT_DID, PARTICIPANT_DID))));
+        when(publicKeyResolver.resolveKey(PARTICIPANT_DID, CAPABILITY_INVOCATION)).thenReturn(Result.failure("The key ID ('kid') is mandatory if DID contains >1 verification methods."));
+        when(tokenValidationService.validate(anyString(), any(), anyList()))
+                .thenAnswer(i -> i.getArgument(1, PublicKeyResolver.class).resolveKey(null).mapEmpty());
+
+        var result = dcpIssuerTokenVerifier.verify(participantContext, token);
+
+        assertThat(result).isFailed().detail().contains("'kid') is mandatory");
+        assertThat(result.reason()).isEqualTo(ServiceFailure.Reason.UNAUTHORIZED);
+    }
+
+    @Test
+    void verify_missingKidHeader_participantNotFound_doesNotValidateToken() throws JOSEException {
+        var token = TokenRepresentation.Builder.newInstance().token(signedToken(PARTICIPANT_DID, null)).build();
+        when(holderStore.query(any())).thenReturn(StoreResult.success(List.of()));
+
+        var result = dcpIssuerTokenVerifier.verify(participantContext, token);
+
+        assertThat(result).isFailed().detail().isEqualTo("Participant not found");
+        verifyNoInteractions(tokenValidationService, publicKeyResolver);
+    }
+
+    @Test
+    void verify_missingKidHeader_issuerWithFragment_shouldBeRejectedBeforeHolderLookup() throws JOSEException {
+        var token = TokenRepresentation.Builder.newInstance().token(signedToken(PARTICIPANT_DID + "#key1", null)).build();
+
+        var result = dcpIssuerTokenVerifier.verify(participantContext, token);
+
+        assertThat(result).isFailed().detail().isEqualTo("Claim 'iss' is not a valid DID.");
+        verifyNoInteractions(holderStore, tokenValidationService, publicKeyResolver);
+    }
+
     @Test
     void verify_holderRegisteredUnderDifferentParticipantContext_shouldBeRejected() {
         var token = TokenRepresentation.Builder.newInstance().token(generateToken()).build();
