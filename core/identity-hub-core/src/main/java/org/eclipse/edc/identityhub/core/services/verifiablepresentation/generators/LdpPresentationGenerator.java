@@ -179,12 +179,8 @@ public class LdpPresentationGenerator implements PresentationGenerator<JsonObjec
 
     private JsonObject signPresentation(JsonObject presentationObject, SignatureSuite suite, PrivateKey pk, String publicKeyId, String controller,
                                         @Nullable String audience) {
-        var composedKeyId = publicKeyId;
-        if (!publicKeyId.startsWith(controller)) {
-            composedKeyId = controller + "#" + publicKeyId;
-        }
 
-        var keyIdUri = URI.create(composedKeyId);
+        var keyIdUri = URI.create(publicKeyId);
         var controllerUri = URI.create(controller);
 
         var jwk = CryptoConverter.createJwk(new KeyPair(null, pk));

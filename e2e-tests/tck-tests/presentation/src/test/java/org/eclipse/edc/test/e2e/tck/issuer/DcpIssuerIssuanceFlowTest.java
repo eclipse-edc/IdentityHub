@@ -57,7 +57,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -211,7 +210,7 @@ public class DcpIssuerIssuanceFlowTest {
                 .did(issuerDid)
                 .scopes(List.of("identity-api:admin", "issuer-admin-api:admin"))
                 .active(true)
-                .serviceEndpoint(new Service(UUID.randomUUID().toString(), "IssuerService", issuerServiceUrl))
+                .serviceEndpoint(new Service(issuerDid + "#issuer-service", "IssuerService", issuerServiceUrl))
                 .key(KeyDescriptor.Builder.newInstance()
                         .usage(Set.of(CREDENTIAL_SIGNING, TOKEN_SIGNING))
                         .publicKeyJwk(issuerKey.toPublicJWK().toJSONObject())

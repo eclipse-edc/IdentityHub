@@ -107,7 +107,7 @@ class JoseVcdm20CredentialGeneratorTest {
         var extractedClaims = extractJwtClaims(container.rawVc());
 
         REQUIRED_CLAIMS.forEach(claim -> assertThat(extractedClaims.getClaim(claim)).describedAs("Claim '%s' cannot be null", claim).isNotNull());
-        assertThat(extractJwtHeader(container.rawVc()).getKeyID()).isEqualTo("did:example:issuer#%s".formatted(PUBLIC_KEY_ID));
+        assertThat(extractJwtHeader(container.rawVc()).getKeyID()).isEqualTo(PUBLIC_KEY_ID);
         assertThat(extractJwtHeader(container.rawVc()).getType()).hasToString("vc+jwt");
 
         assertThat(extractedClaims.getStringArrayClaim(TYPE)).contains("MembershipCredential");
@@ -170,9 +170,9 @@ class JoseVcdm20CredentialGeneratorTest {
 
         var extractedClaims = extractJwtClaims(container.rawVc());
 
-        assertThat(extractJwtHeader(container.rawVc()).getKeyID()).isEqualTo("did:example:issuer#%s".formatted(PUBLIC_KEY_ID));
+        assertThat(extractJwtHeader(container.rawVc()).getKeyID()).isEqualTo(PUBLIC_KEY_ID);
         REQUIRED_CLAIMS.forEach(claim -> assertThat(extractedClaims.getClaim(claim)).describedAs("Claim '%s' cannot be null", claim).isNotNull());
-        assertThat(extractJwtHeader(container.rawVc()).getKeyID()).isEqualTo("did:example:issuer#%s".formatted(PUBLIC_KEY_ID));
+        assertThat(extractJwtHeader(container.rawVc()).getKeyID()).isEqualTo(PUBLIC_KEY_ID);
         assertThat(extractedClaims.getClaims()).doesNotContainKey(CREDENTIAL_STATUS);
     }
 
@@ -247,7 +247,7 @@ class JoseVcdm20CredentialGeneratorTest {
 
         assertThat(res).isSucceeded().satisfies(jwt -> {
             assertThatNoException().isThrownBy(() -> SignedJWT.parse(jwt));
-            assertThat(SignedJWT.parse(jwt).getHeader().getKeyID()).endsWith(PUBLIC_KEY_ID);
+            assertThat(SignedJWT.parse(jwt).getHeader().getKeyID()).isEqualTo(PUBLIC_KEY_ID);
             assertThat(extractJwtClaims(jwt).getJSONObjectClaim(CREDENTIAL_STATUS))
                     .containsEntry(ID, "status-id")
                     .containsEntry(TYPE, "StatusTypeEntry")
@@ -348,7 +348,7 @@ class JoseVcdm20CredentialGeneratorTest {
 
         assertThat(res).isSucceeded().satisfies(jwt -> {
             assertThatNoException().isThrownBy(() -> SignedJWT.parse(jwt));
-            assertThat(SignedJWT.parse(jwt).getHeader().getKeyID()).endsWith(PUBLIC_KEY_ID);
+            assertThat(SignedJWT.parse(jwt).getHeader().getKeyID()).isEqualTo(PUBLIC_KEY_ID);
         });
     }
 

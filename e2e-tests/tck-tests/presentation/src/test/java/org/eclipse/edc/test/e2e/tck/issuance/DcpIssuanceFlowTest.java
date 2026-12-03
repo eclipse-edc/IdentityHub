@@ -43,7 +43,6 @@ import java.net.URI;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static org.eclipse.edc.identityhub.verifiablecredentials.testfixtures.VerifiableCredentialTestUtil.generateEcKey;
@@ -148,7 +147,7 @@ public class DcpIssuanceFlowTest {
                 .participantContextId(TEST_PARTICIPANT_CONTEXT_ID)
                 .did(holderDid)
                 .active(true)
-                .serviceEndpoint(new Service(UUID.randomUUID().toString(), "CredentialService", credentialServiceUrl))
+                .serviceEndpoint(new Service(holderDid + "#credential-service", "CredentialService", credentialServiceUrl))
                 .key(KeyDescriptor.Builder.newInstance()
                         .usage(Set.of(KeyPairUsage.PRESENTATION_SIGNING))
                         .publicKeyJwk(holderKey.toPublicJWK().toJSONObject())

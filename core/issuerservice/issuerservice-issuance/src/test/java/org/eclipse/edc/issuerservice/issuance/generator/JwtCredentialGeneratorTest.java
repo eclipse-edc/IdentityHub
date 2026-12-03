@@ -57,7 +57,7 @@ import static org.mockito.Mockito.when;
 public class JwtCredentialGeneratorTest {
 
     public static final String PRIVATE_KEY_ALIAS = "private-key";
-    public static final String PUBLIC_KEY_ID = "key-1";
+    public static final String PUBLIC_KEY_ID = "did:example:issuer#key-1";
     public static final List<String> REQUIRED_CLAIMS = asList("exp", "iss", "nbf", "jti", "sub", VERIFIABLE_CREDENTIAL_CLAIM);
     private static final String TEST_PARTICIPANT = "test-participant";
     private final JwsSignerProvider signerProvider = mock();
@@ -104,7 +104,7 @@ public class JwtCredentialGeneratorTest {
 
         REQUIRED_CLAIMS.forEach(claim -> assertThat(extractedClaims.getClaim(claim)).describedAs("Claim '%s' cannot be null", claim).isNotNull());
         assertThat(extractedClaims.getJWTID()).isEqualTo(container.credential().getId());
-        assertThat(extractJwtHeader(container.rawVc()).getKeyID()).isEqualTo("did:example:issuer#%s".formatted(PUBLIC_KEY_ID));
+        assertThat(extractJwtHeader(container.rawVc()).getKeyID()).isEqualTo(PUBLIC_KEY_ID);
         assertThat(extractedClaims.getClaim(VERIFIABLE_CREDENTIAL_CLAIM)).isInstanceOfSatisfying(Map.class, vcClaim -> {
             assertThat((List) vcClaim.get("type")).contains("MembershipCredential");
             assertThat(vcClaim.get("id")).isEqualTo(container.credential().getId());
@@ -147,7 +147,7 @@ public class JwtCredentialGeneratorTest {
         var extractedClaims = extractJwtClaims(container.rawVc());
 
         REQUIRED_CLAIMS.forEach(claim -> assertThat(extractedClaims.getClaim(claim)).describedAs("Claim '%s' cannot be null", claim).isNotNull());
-        assertThat(extractJwtHeader(container.rawVc()).getKeyID()).isEqualTo("did:example:issuer#%s".formatted(PUBLIC_KEY_ID));
+        assertThat(extractJwtHeader(container.rawVc()).getKeyID()).isEqualTo(PUBLIC_KEY_ID);
         assertThat(extractedClaims.getClaim(VERIFIABLE_CREDENTIAL_CLAIM)).isInstanceOfSatisfying(Map.class, vcClaim -> {
             assertThat((List) vcClaim.get("type")).contains("MembershipCredential");
             assertThat((Map) vcClaim.get("credentialSubject")).containsAllEntriesOf(subjectClaims);
@@ -185,7 +185,7 @@ public class JwtCredentialGeneratorTest {
         var extractedClaims = extractJwtClaims(container.rawVc());
 
         REQUIRED_CLAIMS.forEach(claim -> assertThat(extractedClaims.getClaim(claim)).describedAs("Claim '%s' cannot be null", claim).isNotNull());
-        assertThat(extractJwtHeader(container.rawVc()).getKeyID()).isEqualTo("did:example:issuer#%s".formatted(PUBLIC_KEY_ID));
+        assertThat(extractJwtHeader(container.rawVc()).getKeyID()).isEqualTo(PUBLIC_KEY_ID);
         assertThat(extractedClaims.getClaim(VERIFIABLE_CREDENTIAL_CLAIM)).isInstanceOfSatisfying(Map.class, vcClaim -> {
             assertThat((List) vcClaim.get("type")).contains("MembershipCredential");
             assertThat((Map) vcClaim.get("credentialSubject")).containsAllEntriesOf(subjectClaims);
@@ -258,7 +258,7 @@ public class JwtCredentialGeneratorTest {
 
         assertThat(res).isSucceeded().satisfies(jwt -> {
             assertThatNoException().isThrownBy(() -> SignedJWT.parse(jwt));
-            assertThat(SignedJWT.parse(jwt).getHeader().getKeyID()).endsWith(PUBLIC_KEY_ID);
+            assertThat(SignedJWT.parse(jwt).getHeader().getKeyID()).isEqualTo(PUBLIC_KEY_ID);
             assertThat(extractJwtClaims(jwt).getClaim(VERIFIABLE_CREDENTIAL_CLAIM))
                     .isInstanceOfSatisfying(Map.class, vcClaim -> assertThat(vcClaim.get("credentialStatus"))
                             .isInstanceOfSatisfying(Map.class, status -> assertThat((Map) status)
@@ -339,7 +339,7 @@ public class JwtCredentialGeneratorTest {
 
         assertThat(res).isSucceeded().satisfies(jwt -> {
             assertThatNoException().isThrownBy(() -> SignedJWT.parse(jwt));
-            assertThat(SignedJWT.parse(jwt).getHeader().getKeyID()).endsWith(PUBLIC_KEY_ID);
+            assertThat(SignedJWT.parse(jwt).getHeader().getKeyID()).isEqualTo(PUBLIC_KEY_ID);
         });
     }
 

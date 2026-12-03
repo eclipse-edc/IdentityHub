@@ -101,12 +101,7 @@ public class JwtEnvelopedPresentationGenerator implements PresentationGenerator<
             throw new IllegalArgumentException("Must provide additional data: '%s'".formatted(CONTROLLER_ADDITIONAL_DATA));
         }
 
-        var controller = additionalData.get(CONTROLLER_ADDITIONAL_DATA).toString();
-        var composedKeyId = publicKeyId;
-        if (!publicKeyId.startsWith(controller)) {
-            composedKeyId = controller + "#" + publicKeyId;
-        }
-        var keyIdDecorator = new KeyIdDecorator(composedKeyId);
+        var keyIdDecorator = new KeyIdDecorator(publicKeyId);
 
         // create the enveloped VC JSON structure
         var rawVc = credentials.stream().map(VerifiableCredentialContainer::rawVc);

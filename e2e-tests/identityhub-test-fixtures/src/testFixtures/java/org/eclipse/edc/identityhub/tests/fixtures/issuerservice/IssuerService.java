@@ -88,9 +88,9 @@ public class IssuerService extends AbstractIdentityHub {
                 .orElseThrow(f -> new RuntimeException(f.getFailureDetail()));
     }
 
-    public Service createServiceEndpoint(String participantContextId) {
+    public Service createServiceEndpoint(String participantContextId, String did) {
         var issuerEndpoint = format("%s/%s", issuerApiEndpoint.get().getUrl(), issuanceBasePath(participantContextId));
-        return new Service("issuer-id", "IssuerService", issuerEndpoint);
+        return new Service(did + "#issuer-service", "IssuerService", issuerEndpoint);
     }
 
     public List<IssuanceProcess> getIssuanceProcessesForParticipant(String participantContextId, String holderPid) {

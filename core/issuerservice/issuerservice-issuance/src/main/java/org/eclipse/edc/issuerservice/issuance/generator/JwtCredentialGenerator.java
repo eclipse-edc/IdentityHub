@@ -96,8 +96,6 @@ public class JwtCredentialGenerator implements CredentialGenerator {
     }
 
     private Result<String> signCredentialInternal(String participantContextId, VerifiableCredential credential, String privateKeyAlias, String publicKeyId, String issuerId, String holderDid, String... types) {
-        var composedKeyId = publicKeyId.startsWith(issuerId) ? publicKeyId : issuerId + "#" + publicKeyId;
-
         TokenDecorator tokenDecorator = tokenBuilder -> {
             var builder = tokenBuilder
                     .claims(ISSUER, credential.getIssuer().id())
@@ -115,7 +113,7 @@ public class JwtCredentialGenerator implements CredentialGenerator {
             return builder;
         };
 
-        return tokenGenerationService.generate(participantContextId, privateKeyAlias, tokenDecorator, new KeyIdDecorator(composedKeyId))
+        return tokenGenerationService.generate(participantContextId, privateKeyAlias, tokenDecorator, new KeyIdDecorator(publicKeyId))
                 .map(TokenRepresentation::getToken);
     }
 

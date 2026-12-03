@@ -63,20 +63,24 @@ public class TestFunctions {
     }
 
     public static ParticipantManifest.Builder createNewParticipant() {
+        return createNewParticipant("did:web:another:participant:" + UUID.randomUUID());
+    }
+
+    public static ParticipantManifest.Builder createNewParticipant(String did) {
         return ParticipantManifest.Builder.newInstance()
                 .participantContextId("another-participant")
                 .active(false)
-                .did("did:web:another:participant:" + UUID.randomUUID())
-                .serviceEndpoint(new Service("test-service", "test-service-type", "https://test.com"))
-                .key(createKeyDescriptor().build());
+                .did(did)
+                .serviceEndpoint(new Service(did + "#test-service", "test-service-type", "https://test.com"))
+                .key(createKeyDescriptor(did).build());
     }
 
-    public static KeyDescriptor.Builder createKeyDescriptor() {
+    public static KeyDescriptor.Builder createKeyDescriptor(String did) {
         return KeyDescriptor.Builder.newInstance()
                 .usage(Set.of(KeyPairUsage.PRESENTATION_SIGNING))
                 .privateKeyAlias("another-alias")
                 .keyGeneratorParams(Map.of("algorithm", "EdDSA", "curve", "Ed25519"))
-                .keyId("another-keyid");
+                .keyId(did + "#another-keyid");
     }
 
     public static VerifiableCredential createCredential() {

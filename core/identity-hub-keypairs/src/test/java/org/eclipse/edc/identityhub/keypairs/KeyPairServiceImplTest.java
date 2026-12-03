@@ -76,7 +76,7 @@ import static org.mockito.Mockito.when;
 class KeyPairServiceImplTest {
 
     public static final String PARTICIPANT_ID = "test-participant";
-    private static final String NEW_KEY_ID = "test-kid";
+    private static final String NEW_KEY_ID = "did:example:123#test-kid";
     private final KeyPairResourceStore keyPairResourceStore = mock(i -> StoreResult.success());
     private final Vault vault = mock();
     private final KeyPairObservable observableMock = mock();
@@ -462,6 +462,53 @@ class KeyPairServiceImplTest {
 
         assertThat(keyPairService.addKeyPair(PARTICIPANT_ID, key, true)).isSucceeded();
         verify(keyPairResourceStore).create(any());
+    }
+
+    // the key ID becomes the id of the verification method and the kid of signed tokens, which must be a DID URL of the participant
+    @ParameterizedTest
+    @ValueSource(strings = { "test-kid", "#test-kid", "did:example:123", "did:example:123#", "did:example:1234#test-kid", "did:example:other#test-kid" })
+    void addKeyPair_whenKeyIdIsNotDidUrlOfParticipant_shouldFailWithoutStoringKeyMaterial(String keyId) {
+        var key = createKey().keyId(keyId).publicKeyJwk(null).publicKeyPem(null).keyGeneratorParams(Map.of(
+                "algorithm", "EdDSA",
+                "curve", "Ed25519"
+        )).build();
+
+        assertThat(keyPairService.addKeyPair(PARTICIPANT_ID, key, true)).isFailed()
+                .satisfies(failure -> {
+                    assertThat(failure.getReason()).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+                    assertThat(failure.getFailureDetail()).contains("'%s'".formatted(keyId), "did:example:123#<fragment>");
+                });
+        verify(vault, never()).storeSecret(anyString(), anyString(), anyString());
+        verify(keyPairResourceStore, never()).create(any());
+        verifyNoInteractions(observableMock);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "test-kid", "#test-kid", "did:example:other#test-kid" })
+    void rotateKeyPair_whenSuccessorKeyIdIsNotDidUrlOfParticipant_shouldFailWithoutRotating(String keyId) {
+        var oldId = "old-id";
+        storeFinds(createKeyPairResource().id(oldId).build());
+
+        assertThat(keyPairService.rotateKeyPair(oldId, createKey().keyId(keyId).build(), Duration.ofDays(100).toMillis())).isFailed()
+                .extracting(ServiceFailure::getReason).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+        verify(vault, never()).deleteSecret(anyString(), anyString());
+        verify(keyPairResourceStore, never()).update(any());
+        verify(keyPairResourceStore, never()).create(any());
+        verifyNoInteractions(observableMock);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "test-kid", "#test-kid", "did:example:other#test-kid" })
+    void revokeKey_whenSuccessorKeyIdIsNotDidUrlOfParticipant_shouldFailWithoutRevoking(String keyId) {
+        var oldId = "old-id";
+        storeFinds(createKeyPairResource().id(oldId).build());
+
+        assertThat(keyPairService.revokeKey(oldId, createKey().keyId(keyId).build())).isFailed()
+                .extracting(ServiceFailure::getReason).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+        verify(vault, never()).deleteSecret(anyString(), anyString());
+        verify(keyPairResourceStore, never()).update(any());
+        verify(keyPairResourceStore, never()).create(any());
+        verifyNoInteractions(observableMock);
     }
 
     @Test
@@ -923,7 +970,7 @@ class KeyPairServiceImplTest {
     private KeyPairResource.Builder createKeyPairResource() {
         return KeyPairResource.Builder.newTokenSigning()
                 .id(UUID.randomUUID().toString())
-                .keyId("test-key-1")
+                .keyId("did:example:123#test-key-1")
                 .privateKeyAlias("private-key-alias")
                 .privateKeyManaged(true)
                 .participantContextId(PARTICIPANT_ID)

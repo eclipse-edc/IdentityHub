@@ -87,7 +87,7 @@ class JwtEnvelopedPresentationGeneratorTest extends PresentationGeneratorTest {
         assertThat(vpJwt).isNotNull();
 
         var header = extractJwtHeader(vpJwt);
-        assertThat(header.getKeyID()).isEqualTo("did:web:test#" + PUBLIC_KEY_ID);
+        assertThat(header.getKeyID()).isEqualTo(PUBLIC_KEY_ID);
         assertThat(header.getType()).hasToString("vp+jwt");
         var claims = extractJwtClaims(vpJwt);
 
@@ -124,6 +124,13 @@ class JwtEnvelopedPresentationGeneratorTest extends PresentationGeneratorTest {
         });
     }
 
+    @Test
+    void createPresentation_shouldUseKeyIdAsIs() {
+        var vpJwt = generator.generatePresentation(participantContextId, List.of(), PRIVATE_KEY_ALIAS, "key-1", issuerId, ADDITIONAL_DATA);
+
+        assertThat(extractJwtHeader(vpJwt).getKeyID()).isEqualTo("key-1");
+    }
+
     @SuppressWarnings("unchecked")
     @Test
     void createPresentation_plainVpJwt() {
@@ -135,7 +142,7 @@ class JwtEnvelopedPresentationGeneratorTest extends PresentationGeneratorTest {
         var vpJwt = plainGenerator.generatePresentation(participantContextId, List.of(vcc), PRIVATE_KEY_ALIAS, PUBLIC_KEY_ID, issuerId, ADDITIONAL_DATA);
 
         var header = extractJwtHeader(vpJwt);
-        assertThat(header.getKeyID()).isEqualTo("did:web:test#" + PUBLIC_KEY_ID);
+        assertThat(header.getKeyID()).isEqualTo(PUBLIC_KEY_ID);
         assertThat(header.getType()).hasToString("vp+jwt");
 
         var vpClaims = extractJwtClaims(vpJwt);
@@ -190,7 +197,7 @@ class JwtEnvelopedPresentationGeneratorTest extends PresentationGeneratorTest {
         var vpJwt = generator.generatePresentation(participantContextId, List.of(), PRIVATE_KEY_ALIAS, PUBLIC_KEY_ID, issuerId, ADDITIONAL_DATA);
         assertThat(vpJwt).isNotNull();
         var header = extractJwtHeader(vpJwt);
-        assertThat(header.getKeyID()).isEqualTo("did:web:test#" + PUBLIC_KEY_ID);
+        assertThat(header.getKeyID()).isEqualTo(PUBLIC_KEY_ID);
         assertThat(header.getType()).hasToString("vp+jwt");
         var claims = extractJwtClaims(vpJwt);
 

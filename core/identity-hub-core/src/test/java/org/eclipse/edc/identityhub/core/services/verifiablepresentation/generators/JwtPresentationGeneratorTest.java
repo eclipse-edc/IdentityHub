@@ -91,8 +91,15 @@ class JwtPresentationGeneratorTest extends PresentationGeneratorTest {
             assertThat(vpClaim.get(VERIFIABLE_CREDENTIAL_PROPERTY))
                     .isNotNull()
                     .isInstanceOfSatisfying(List.class, vcs -> assertThat(vcs).containsExactly(jwtVc));
-            assertThat(extractJwtHeader(vpJwt).getKeyID()).isEqualTo("did:web:test#%s".formatted(PUBLIC_KEY_ID));
+            assertThat(extractJwtHeader(vpJwt).getKeyID()).isEqualTo(PUBLIC_KEY_ID);
         });
+    }
+
+    @Test
+    void createPresentation_shouldUseKeyIdAsIs() {
+        var vpJwt = creator.generatePresentation(participantContextId, List.of(), PRIVATE_KEY_ALIAS, "key-1", issuerId, ADDITIONAL_DATA);
+
+        assertThat(extractJwtHeader(vpJwt).getKeyID()).isEqualTo("key-1");
     }
 
     @Test
