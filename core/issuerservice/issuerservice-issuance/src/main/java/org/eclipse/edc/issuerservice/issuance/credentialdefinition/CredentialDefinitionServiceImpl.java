@@ -14,6 +14,7 @@
 
 package org.eclipse.edc.issuerservice.issuance.credentialdefinition;
 
+import org.eclipse.edc.iam.verifiablecredentials.spi.VcConstants;
 import org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationDefinitionStore;
 import org.eclipse.edc.issuerservice.spi.issuance.credentialdefinition.CredentialDefinitionService;
 import org.eclipse.edc.issuerservice.spi.issuance.credentialdefinition.store.CredentialDefinitionStore;
@@ -27,17 +28,21 @@ import org.eclipse.edc.spi.result.ServiceResult;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 import org.eclipse.edc.validator.spi.ValidationResult;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.Collection;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static org.eclipse.edc.issuerservice.issuance.generator.Constants.W3C_CREDENTIALS_URL_V2;
 import static org.eclipse.edc.spi.result.ServiceResult.from;
 
 /**
  * {@link CredentialDefinitionService} that keeps credential definitions in the {@link CredentialDefinitionStore} and
  * runs every operation in a transaction. A definition is only created or updated if its mappings do not write to
- * properties that the issuer sets itself, its attestation definitions exist in the same participant context, and its
- * rules pass the {@link CredentialRuleDefinitionValidatorRegistry}.
+ * properties that the issuer sets itself, its additional contexts are absolute URIs other than the base contexts of the
+ * VC Data Model, its attestation definitions exist in the same participant context, and its rules pass the
+ * {@link CredentialRuleDefinitionValidatorRegistry}.
  */
 public class CredentialDefinitionServiceImpl implements CredentialDefinitionService {
     /**
@@ -45,6 +50,11 @@ public class CredentialDefinitionServiceImpl implements CredentialDefinitionServ
      */
     private static final Set<String> RESERVED_OUTPUTS = Set.of("@context", "id", "type", "issuer", "issuanceDate", "validFrom",
             "expirationDate", "validUntil", "credentialStatus", "proof");
+
+    /**
+     * The base contexts of the VC Data Model. The credential generator sets the one of the issued format.
+     */
+    private static final Set<String> BASE_CONTEXTS = Set.of(VcConstants.W3C_CREDENTIALS_URL, W3C_CREDENTIALS_URL_V2);
 
     private final TransactionContext transactionContext;
     private final CredentialDefinitionStore credentialDefinitionStore;
@@ -91,6 +101,7 @@ public class CredentialDefinitionServiceImpl implements CredentialDefinitionServ
 
     private ServiceResult<Void> internalCreate(CredentialDefinition credentialDefinition) {
         return validateMappings(credentialDefinition)
+                .compose(u -> validateAdditionalContext(credentialDefinition))
                 .compose(u -> validateAttestations(credentialDefinition))
                 .compose(u -> validateRules(credentialDefinition))
                 .compose(u -> from(credentialDefinitionStore.create(credentialDefinition)));
@@ -98,6 +109,7 @@ public class CredentialDefinitionServiceImpl implements CredentialDefinitionServ
 
     private ServiceResult<Void> internalUpdate(CredentialDefinition credentialDefinition) {
         return validateMappings(credentialDefinition)
+                .compose(u -> validateAdditionalContext(credentialDefinition))
                 .compose(u -> validateAttestations(credentialDefinition))
                 .compose(u -> validateRules(credentialDefinition))
                 .compose(u -> from(credentialDefinitionStore.update(credentialDefinition)));
@@ -112,6 +124,28 @@ public class CredentialDefinitionServiceImpl implements CredentialDefinitionServ
             return ServiceResult.badRequest("Mappings must not write to properties set by the issuer: [%s]".formatted(String.join(",", reservedOutputs)));
         }
         return ServiceResult.success();
+    }
+
+    private ServiceResult<Void> validateAdditionalContext(CredentialDefinition credentialDefinition) {
+        var invalidContexts = credentialDefinition.getAdditionalContext().stream()
+                .filter(context -> !isAbsoluteUri(context) || BASE_CONTEXTS.contains(context))
+                .map("'%s'"::formatted)
+                .toList();
+        if (!invalidContexts.isEmpty()) {
+            return ServiceResult.badRequest("Additional contexts must be absolute URIs other than the base contexts of the VC Data Model: [%s]".formatted(String.join(",", invalidContexts)));
+        }
+        return ServiceResult.success();
+    }
+
+    private boolean isAbsoluteUri(String context) {
+        if (context == null) {
+            return false;
+        }
+        try {
+            return new URI(context).isAbsolute();
+        } catch (URISyntaxException e) {
+            return false;
+        }
     }
 
     private ServiceResult<Void> validateAttestations(CredentialDefinition credentialDefinition) {

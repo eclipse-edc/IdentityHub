@@ -167,7 +167,9 @@ The following properties are defined:
 - `jsonSchemaUrl`: A URL pointing to the credential JSON Schema (mutually exclusive with `jsonSchema`).
 - `validity`: An optional validity defining the length of time the credential should be valid for in milliseconds.
 - `attestations`: The attestation sources that will be executed for an issuance request.
-- `additionalContext`: Additional JSON-LD context entries to include in the credential.
+- `additionalContext`: Additional JSON-LD context entries to include in the credential. Each entry must be an
+  absolute URI and must not be a base context of the VC Data Model (`https://www.w3.org/2018/credentials/v1`,
+  `https://www.w3.org/ns/credentials/v2`), which the issuer sets itself.
 - `rules`: The rules that will be evaluated to determine if a credential should be issued.
 - `mappings`: How data is mapped into the issued credential. Mappings may not write to the properties the Issuer
   Service sets itself (`@context`, `id`, `type`, `issuer`, `issuanceDate`, `validFrom`, `expirationDate`, `validUntil`,

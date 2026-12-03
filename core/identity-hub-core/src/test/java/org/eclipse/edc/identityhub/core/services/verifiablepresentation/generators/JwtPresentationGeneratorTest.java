@@ -41,6 +41,7 @@ import java.time.ZoneOffset;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -93,6 +94,19 @@ class JwtPresentationGeneratorTest extends PresentationGeneratorTest {
                     .isInstanceOfSatisfying(List.class, vcs -> assertThat(vcs).containsExactly(jwtVc));
             assertThat(extractJwtHeader(vpJwt).getKeyID()).isEqualTo("did:web:test#%s".formatted(PUBLIC_KEY_ID));
         });
+    }
+
+    // VCDM 1.1 maps the jti claim to the id of the presentation, which must be a URI
+    @Test
+    void createPresentation_shouldSetJtiToUrn() {
+        var first = extractJwtClaims(creator.generatePresentation(participantContextId, List.of(), PRIVATE_KEY_ALIAS, PUBLIC_KEY_ID, issuerId, ADDITIONAL_DATA));
+        var second = extractJwtClaims(creator.generatePresentation(participantContextId, List.of(), PRIVATE_KEY_ALIAS, PUBLIC_KEY_ID, issuerId, ADDITIONAL_DATA));
+
+        assertThat(List.of(first.getJWTID(), second.getJWTID())).doesNotHaveDuplicates()
+                .allSatisfy(jti -> {
+                    assertThat(jti).startsWith("urn:uuid:");
+                    assertThatNoException().isThrownBy(() -> UUID.fromString(jti.substring("urn:uuid:".length())));
+                });
     }
 
     @Test

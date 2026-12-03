@@ -42,6 +42,8 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Map;
@@ -164,6 +166,36 @@ public class CredentialDefinitionApiEndToEndTest {
                     .post("/v1/participants/%s/credentialdefinitions".formatted(USER))
                     .then()
                     .statusCode(400);
+
+            assertThat(service.findCredentialDefinitionById(USER, "test-definition-id")).isFailed();
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = { "not a url", "", "example.org/context", "https://www.w3.org/2018/credentials/v1", "https://www.w3.org/ns/credentials/v2" })
+        void createCredentialDefinition_whenAdditionalContextIsInvalid(String context, IssuerService issuer, CredentialDefinitionService service, AttestationDefinitionStore store) {
+
+            store.create(AttestationDefinition.Builder.newInstance().id("user-attestation").attestationType("type").participantContextId(USER).build());
+
+            var definition = CredentialDefinition.Builder.newInstance()
+                    .id("test-definition-id")
+                    .jsonSchema("{}")
+                    .jsonSchemaUrl("https://example.org/membership-credential-schema.json")
+                    .credentialType("MembershipCredential")
+                    .additionalContext(List.of("https://www.w3.org/2018/credentials/examples/v1", context))
+                    .validity(1000)
+                    .attestation("user-attestation")
+                    .participantContextId(USER)
+                    .formatFrom(VC1_0_JWT)
+                    .build();
+
+            issuer.getAdminEndpoint().baseRequest()
+                    .contentType(ContentType.JSON)
+                    .header(authorizeUser(USER, issuer))
+                    .body(definition)
+                    .post("/v1/participants/%s/credentialdefinitions".formatted(USER))
+                    .then()
+                    .statusCode(400)
+                    .body(containsString("Additional contexts"));
 
             assertThat(service.findCredentialDefinitionById(USER, "test-definition-id")).isFailed();
         }
