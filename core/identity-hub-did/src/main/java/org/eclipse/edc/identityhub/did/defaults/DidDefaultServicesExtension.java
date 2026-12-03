@@ -14,6 +14,7 @@
 
 package org.eclipse.edc.identityhub.did.defaults;
 
+import org.eclipse.edc.identityhub.spi.did.DidWebParser;
 import org.eclipse.edc.identityhub.spi.did.store.DidResourceStore;
 import org.eclipse.edc.runtime.metamodel.annotation.Extension;
 import org.eclipse.edc.runtime.metamodel.annotation.Inject;
@@ -24,7 +25,7 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import static org.eclipse.edc.identityhub.did.defaults.DidDefaultServicesExtension.NAME;
 
 /**
- * Provides the {@link InMemoryDidResourceStore} as default {@link DidResourceStore}.
+ * Provides the {@link InMemoryDidResourceStore} as default {@link DidResourceStore} and the default {@link DidWebParser}.
  */
 @Extension(value = NAME)
 public class DidDefaultServicesExtension implements ServiceExtension {
@@ -41,5 +42,10 @@ public class DidDefaultServicesExtension implements ServiceExtension {
     @Provider(isDefault = true)
     public DidResourceStore createInMemoryDidResourceStore() {
         return new InMemoryDidResourceStore(criterionOperatorRegistry);
+    }
+
+    @Provider(isDefault = true)
+    public DidWebParser didWebParser() {
+        return new DidWebParser();
     }
 }

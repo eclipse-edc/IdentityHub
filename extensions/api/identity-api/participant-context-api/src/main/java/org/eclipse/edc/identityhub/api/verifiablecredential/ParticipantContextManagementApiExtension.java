@@ -17,6 +17,7 @@ package org.eclipse.edc.identityhub.api.verifiablecredential;
 import org.eclipse.edc.api.auth.spi.AuthorizationService;
 import org.eclipse.edc.identityhub.api.verifiablecredential.v1.unstable.ParticipantContextApiController;
 import org.eclipse.edc.identityhub.api.verifiablecredential.validation.ParticipantManifestValidator;
+import org.eclipse.edc.identityhub.spi.did.DidWebParser;
 import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
 import org.eclipse.edc.identityhub.spi.webcontext.IdentityHubApiContext;
@@ -47,6 +48,8 @@ public class ParticipantContextManagementApiExtension implements ServiceExtensio
     private AuthorizationService authorizationService;
     @Inject
     private Monitor monitor;
+    @Inject
+    private DidWebParser didWebParser;
 
     @Override
     public String name() {
@@ -56,7 +59,7 @@ public class ParticipantContextManagementApiExtension implements ServiceExtensio
     @Override
     public void initialize(ServiceExtensionContext context) {
         authorizationService.addLookupFunction(IdentityHubParticipantContext.class, this::findByOwnerAndId);
-        var controller = new ParticipantContextApiController(new ParticipantManifestValidator(monitor), participantContextService, authorizationService);
+        var controller = new ParticipantContextApiController(new ParticipantManifestValidator(monitor, didWebParser), participantContextService, authorizationService);
         webService.registerResource(IdentityHubApiContext.IDENTITY, controller);
     }
 
