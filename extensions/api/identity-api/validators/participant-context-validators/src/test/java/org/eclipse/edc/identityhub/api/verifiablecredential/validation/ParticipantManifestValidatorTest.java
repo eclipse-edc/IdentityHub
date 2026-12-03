@@ -15,6 +15,7 @@
 package org.eclipse.edc.identityhub.api.verifiablecredential.validation;
 
 import org.eclipse.edc.iam.did.spi.document.Service;
+import org.eclipse.edc.identityhub.spi.did.DidWebParser;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyDescriptor;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyPairUsage;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.ParticipantManifest;
@@ -32,7 +33,7 @@ import static org.eclipse.edc.junit.assertions.AbstractResultAssert.assertThat;
 
 class ParticipantManifestValidatorTest {
 
-    private final ParticipantManifestValidator validator = new ParticipantManifestValidator(new ConsoleMonitor());
+    private final ParticipantManifestValidator validator = new ParticipantManifestValidator(new ConsoleMonitor(), new DidWebParser());
 
     @NotNull
     private static ParticipantManifest.Builder createManifest() {
@@ -92,7 +93,8 @@ class ParticipantManifestValidatorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"did:web:example.com", "did:web:example.com%3A8443:user:alice", "did:example:123", "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK"})
+    @ValueSource(strings = {"did:web:example.com", "did:web:example.com%3A8443:user:alice", "did:web:localhost%3A18832:control",
+            "did:web:sub-domain.example.com:user%40alice", "did:web:123.example.com", "did:example:123", "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK"})
     void validate_didValid(String did) {
         var manifest = createManifest().did(did).build();
         assertThat(validator.validate(manifest)).isSucceeded();
@@ -106,6 +108,34 @@ class ParticipantManifestValidatorTest {
         var manifest = createManifest().did(did).build();
         assertThat(validator.validate(manifest)).isFailed()
                 .detail().isEqualTo("DID '%s' is not a valid DID.".formatted(did));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"did:web:LOCALHOST%3A18832:upper-host", "did:web:Example.com", "did:web:localhost%3a18832:lower-pct",
+            "did:web:local%68ost", "did:web:example..com", "did:web:example.com%3A", "did:web:example.com%3A80%3A81",
+            "did:web:user%40example.com", "did:web:foo%2Fbar", "did:web:%5B%3A%3A1%5D%3A8080"})
+    void validate_didWebHostNotServed(String did) {
+        var manifest = createManifest().did(did).build();
+        assertThat(validator.validate(manifest)).isFailed()
+                .detail().isEqualTo("did:web DID '%s' must have a lowercase host and '%%3A' as port separator.".formatted(did));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"did:web:127.0.0.1%3A18832:ip", "did:web:10.0.0.5:ip-no-port", "did:web:2130706433", "did:web:0x7f000001",
+            "did:web:example.123"})
+    void validate_didWebIpAddress(String did) {
+        var manifest = createManifest().did(did).build();
+        assertThat(validator.validate(manifest)).isFailed()
+                .detail().isEqualTo("did:web DID '%s' must not contain an IP address.".formatted(did));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"did:web:example.com:did.json", "did:web:example.com:.well-known", "did:web:example.com:user:.well-known:did.json",
+            "did:web:example.com:did.json:user"})
+    void validate_didWebPathNotServed(String did) {
+        var manifest = createManifest().did(did).build();
+        assertThat(validator.validate(manifest)).isFailed()
+                .detail().isEqualTo("did:web DID '%s' does not map to a URL under which its DID document is served.".formatted(did));
     }
 
     @ParameterizedTest

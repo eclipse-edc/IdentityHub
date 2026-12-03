@@ -15,21 +15,27 @@
 package org.eclipse.edc.identityhub.api.verifiablecredential.validation;
 
 import org.eclipse.edc.identityhub.api.keypair.validation.KeyDescriptorValidator;
+import org.eclipse.edc.identityhub.spi.did.DidWebParser;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.ParticipantManifest;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.util.string.StringUtils;
 import org.eclipse.edc.validator.spi.ValidationResult;
 import org.eclipse.edc.validator.spi.Validator;
+import org.jetbrains.annotations.Nullable;
 
+import java.net.URI;
+import java.util.Arrays;
 import java.util.regex.Pattern;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.eclipse.edc.validator.spi.ValidationResult.failure;
 import static org.eclipse.edc.validator.spi.ValidationResult.success;
 import static org.eclipse.edc.validator.spi.Violation.violation;
 
 /**
  * Validates a {@link ParticipantManifest}: the participant context ID must be set, the DID must be syntactically valid
- * and there must be at least one key descriptor, each of which must pass the {@link KeyDescriptorValidator}.
+ * and there must be at least one key descriptor, each of which must pass the {@link KeyDescriptorValidator}. A did:web DID
+ * must be spelled exactly as the {@link DidWebParser} derives it from the URL it maps to, and must not contain an IP address.
  */
 public class ParticipantManifestValidator implements Validator<ParticipantManifest> {
     private static final String ID_CHARS = "(?:[A-Za-z0-9._-]|%[0-9A-Fa-f]{2})";
@@ -41,10 +47,20 @@ public class ParticipantManifestValidator implements Validator<ParticipantManife
      * did:web identifiers must not contain empty segments, see <a href="https://w3c-ccg.github.io/did-method-web/#method-specific-identifier">did:web</a>
      */
     private static final Pattern DID_WEB_PATTERN = Pattern.compile("did:web:%1$s+(?::%1$s+)*".formatted(ID_CHARS));
+    /**
+     * The host of a did:web DID as the did:web endpoint serves it: lowercase DNS labels, and "%3A" as port separator.
+     */
+    private static final Pattern DID_WEB_HOST_PATTERN = Pattern.compile("(?<host>[a-z0-9-]+(?:\\.[a-z0-9-]+)*)(?:%3A(?<port>[0-9]+))?");
+    /**
+     * A host whose last label is a number is an IPv4 address, see <a href="https://url.spec.whatwg.org/#ends-in-a-number-checker">WHATWG URL</a>.
+     */
+    private static final Pattern IP_ADDRESS_HOST_PATTERN = Pattern.compile("(?:.*\\.)?(?:[0-9]+|0x[0-9a-f]*)");
     private final KeyDescriptorValidator keyDescriptorValidator;
+    private final DidWebParser didWebParser;
 
-    public ParticipantManifestValidator(Monitor monitor) {
+    public ParticipantManifestValidator(Monitor monitor, DidWebParser didWebParser) {
         this.keyDescriptorValidator = new KeyDescriptorValidator(monitor);
+        this.didWebParser = didWebParser;
     }
 
     @Override
@@ -68,6 +84,12 @@ public class ParticipantManifestValidator implements Validator<ParticipantManife
         if (!isValidDid(input.getDid())) {
             return failure(violation("DID '%s' is not a valid DID.".formatted(input.getDid()), "did"));
         }
+        if (input.getDid().startsWith("did:web:")) {
+            var didWebResult = validateDidWeb(input.getDid());
+            if (didWebResult.failed()) {
+                return didWebResult;
+            }
+        }
 
         var mergedResult = input.getKeys().stream()
                 .map(keyDescriptorValidator::validate)
@@ -84,5 +106,33 @@ public class ParticipantManifestValidator implements Validator<ParticipantManife
     private static boolean isValidDid(String did) {
         var pattern = did.startsWith("did:web:") ? DID_WEB_PATTERN : DID_PATTERN;
         return pattern.matcher(did).matches();
+    }
+
+    private ValidationResult validateDidWeb(String did) {
+        var segments = did.substring("did:web:".length()).split(":");
+        var hostMatcher = DID_WEB_HOST_PATTERN.matcher(segments[0]);
+        if (!hostMatcher.matches()) {
+            return failure(violation("did:web DID '%s' must have a lowercase host and '%%3A' as port separator.".formatted(did), "did"));
+        }
+        var host = hostMatcher.group("host");
+        if (IP_ADDRESS_HOST_PATTERN.matcher(host).matches()) {
+            return failure(violation("did:web DID '%s' must not contain an IP address.".formatted(did), "did"));
+        }
+
+        var port = hostMatcher.group("port");
+        var authority = port == null ? host : host + ":" + port;
+        var path = String.join("/", Arrays.asList(segments).subList(1, segments.length));
+        if (did.equals(parseDidWebUrl("https://%s/%s".formatted(authority, path)))) {
+            return success();
+        }
+        return failure(violation("did:web DID '%s' does not map to a URL under which its DID document is served.".formatted(did), "did"));
+    }
+
+    private @Nullable String parseDidWebUrl(String url) {
+        try {
+            return didWebParser.parse(URI.create(url), UTF_8);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 }

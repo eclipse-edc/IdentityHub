@@ -61,10 +61,7 @@ public class LocalDidPublisherExtension implements ServiceExtension {
     private WebService webService;
     @Inject
     private PortMappingRegistry portMappingRegistry;
-    /**
-     * Allow extensions to contribute their own DID WEB parser, in case some special url modification is needed.
-     */
-    @Inject(required = false)
+    @Inject
     private DidWebParser didWebParser;
     @Inject
     private Clock clock;
@@ -83,7 +80,7 @@ public class LocalDidPublisherExtension implements ServiceExtension {
         portMappingRegistry.register(new PortMapping(IH_DID, apiConfiguration.port(), apiConfiguration.path()));
         var localPublisher = new LocalDidPublisher(didDocumentObservable(), didResourceStore, context.getMonitor());
         registry.addPublisher(DidConstants.DID_WEB_METHOD, localPublisher);
-        webService.registerResource(IdentityHubApiContext.IH_DID, new DidWebController(didResourceStore, getDidParser()));
+        webService.registerResource(IdentityHubApiContext.IH_DID, new DidWebController(didResourceStore, didWebParser));
     }
 
     @Provider
@@ -93,10 +90,6 @@ public class LocalDidPublisherExtension implements ServiceExtension {
             observable.registerListener(new DidDocumentListenerImpl(clock, eventRouter));
         }
         return observable;
-    }
-
-    private DidWebParser getDidParser() {
-        return didWebParser != null ? didWebParser : new DidWebParser();
     }
 
     @Settings
