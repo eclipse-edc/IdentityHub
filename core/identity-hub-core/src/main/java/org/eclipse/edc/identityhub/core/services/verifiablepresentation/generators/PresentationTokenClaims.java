@@ -33,7 +33,8 @@ public final class PresentationTokenClaims {
 
     /**
      * Creates a decorator that adds the {@code iss}, {@code iat}, {@code exp} and a random {@code jti} claim,
-     * and the {@code aud} claim if an audience is given.
+     * and the {@code aud} claim if an audience is given. The {@code jti} is a URN, because it is the {@code id} of a
+     * VCDM 1.1 presentation, which must be a URI.
      *
      * @param now      the time the token is issued at
      * @param lifetime how long the token is valid after it was issued
@@ -45,7 +46,7 @@ public final class PresentationTokenClaims {
             builder.claims(JwtRegisteredClaimNames.ISSUER, issuerId)
                     .claims(JwtRegisteredClaimNames.ISSUED_AT, Date.from(now))
                     .claims(JwtRegisteredClaimNames.EXPIRATION_TIME, Date.from(now.plus(lifetime)))
-                    .claims(JwtRegisteredClaimNames.JWT_ID, UUID.randomUUID().toString());
+                    .claims(JwtRegisteredClaimNames.JWT_ID, "urn:uuid:" + UUID.randomUUID());
             if (audience != null) {
                 builder.claims(JwtRegisteredClaimNames.AUDIENCE, audience);
             }

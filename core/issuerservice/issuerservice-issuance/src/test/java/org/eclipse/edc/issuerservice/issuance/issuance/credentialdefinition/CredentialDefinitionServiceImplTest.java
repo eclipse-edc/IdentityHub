@@ -157,6 +157,57 @@ public class CredentialDefinitionServiceImplTest {
         verify(credentialDefinitionStore).create(definition);
     }
 
+    // an entry of @context after the first one must be a URI, and a credential has the base context of one data model only
+    @ParameterizedTest
+    @ValueSource(strings = { "not a url", "", " ", "example.org/context", "/context", "https://www.w3.org/2018/credentials/v1", "https://www.w3.org/ns/credentials/v2" })
+    void createCredentialDefinition_whenAdditionalContextIsInvalid(String context) {
+        var definition = credentialDefinitionBuilder()
+                .additionalContext(List.of("https://example.org/context/v1", context))
+                .build();
+
+        assertThat(credentialDefinitionService.createCredentialDefinition(definition)).isFailed()
+                .satisfies(failure -> {
+                    assertThat(failure.getReason()).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+                    assertThat(failure.getFailureDetail()).contains("'%s'".formatted(context)).doesNotContain("https://example.org/context/v1");
+                });
+
+        verifyNoInteractions(credentialDefinitionStore);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "https://example.org/context/v1", "https://www.w3.org/2018/credentials/examples/v1", "urn:example:context", "did:web:example.org" })
+    void createCredentialDefinition_whenAdditionalContextIsAbsoluteUri(String context) {
+        var definition = credentialDefinitionBuilder()
+                .additionalContext(List.of(context))
+                .build();
+        var attestations = definition.getAttestations().stream().map(id -> createAttestationDefinition(id, "type", Map.of()))
+                .toList();
+
+        when(attestationDefinitionStore.query(any())).thenReturn(StoreResult.success(attestations));
+        when(credentialDefinitionStore.create(definition)).thenReturn(StoreResult.success());
+        when(ruleDefinitionValidatorRegistry.validateDefinition(any())).thenReturn(ValidationResult.success());
+
+        assertThat(credentialDefinitionService.createCredentialDefinition(definition)).isSucceeded();
+
+        verify(credentialDefinitionStore).create(definition);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "not a url", "", "https://www.w3.org/2018/credentials/v1", "https://www.w3.org/ns/credentials/v2" })
+    void updateCredentialDefinition_whenAdditionalContextIsInvalid(String context) {
+        var definition = credentialDefinitionBuilder()
+                .additionalContext(List.of(context))
+                .build();
+
+        assertThat(credentialDefinitionService.updateCredentialDefinition(definition)).isFailed()
+                .satisfies(failure -> {
+                    assertThat(failure.getReason()).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+                    assertThat(failure.getFailureDetail()).contains("'%s'".formatted(context));
+                });
+
+        verifyNoInteractions(credentialDefinitionStore);
+    }
+
     @Test
     void updateCredentialDefinition() {
 

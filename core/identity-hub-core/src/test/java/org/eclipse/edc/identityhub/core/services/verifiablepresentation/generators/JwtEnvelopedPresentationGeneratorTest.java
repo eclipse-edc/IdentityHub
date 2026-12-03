@@ -232,7 +232,7 @@ class JwtEnvelopedPresentationGeneratorTest extends PresentationGeneratorTest {
             assertThat(claims.getIssueTime()).isEqualTo(Date.from(NOW));
             assertThat(claims.getNotBeforeTime()).isNull();
             assertThat(claims.getExpirationTime()).isEqualTo(Date.from(NOW.plus(LIFETIME)));
-            assertThat(claims.getJWTID()).isNotBlank();
+            assertThat(claims.getJWTID()).startsWith("urn:uuid:");
         });
         assertThat(envelopeClaims.getJWTID()).isNotEqualTo(vpClaims.getJWTID());
     }
