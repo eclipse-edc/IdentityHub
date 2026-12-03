@@ -52,9 +52,9 @@ public class IdentityHub extends AbstractIdentityHub {
                 .build();
     }
 
-    public Service createServiceEndpoint(String participantContextId) {
+    public Service createServiceEndpoint(String participantContextId, String did) {
         var credentialServiceEndpoint = format("%s/%s", credentialsEndpoint.get().getUrl(), storageApiBasePath(participantContextId));
-        return new Service("credential-service-id", "CredentialService", credentialServiceEndpoint);
+        return new Service(did + "#credential-service", "CredentialService", credentialServiceEndpoint);
     }
 
     private @NotNull String storageApiBasePath(String participantContextId) {

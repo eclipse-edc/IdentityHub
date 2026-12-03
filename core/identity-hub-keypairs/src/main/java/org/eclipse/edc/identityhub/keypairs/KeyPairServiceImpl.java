@@ -261,6 +261,10 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
      * @return A successful result if the key ID is available, or an error result otherwise
      */
     private ServiceResult<Void> checkKeyIdAvailable(String participantContextId, String keyId, @Nullable String exceptKeyPairId) {
+        var keyIdForm = checkKeyIdForm(participantContextId, keyId);
+        if (keyIdForm.failed()) {
+            return keyIdForm;
+        }
         var query = queryByParticipantContextId(participantContextId)
                 .filter(new Criterion("keyId", "=", keyId))
                 .build();
@@ -274,6 +278,15 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
         return inUse
                 ? ServiceResult.conflict("A key pair with key ID '%s' already exists for participant context '%s'.".formatted(keyId, participantContextId))
                 : success();
+    }
+
+    /**
+     * Checks that the key ID is a DID URL of the participant's DID, c.f. {@link KeyIdValidator}.
+     */
+    private ServiceResult<Void> checkKeyIdForm(String participantContextId, String keyId) {
+        return ServiceResult.from(participantContextService.findById(participantContextId))
+                .compose(participantContext -> new KeyIdValidator(participantContext.getIdentity()).validate(keyId)
+                        .flatMap(result -> result.succeeded() ? success() : ServiceResult.badRequest(result.getFailureDetail())));
     }
 
     private KeyPairResource findById(String oldId) {

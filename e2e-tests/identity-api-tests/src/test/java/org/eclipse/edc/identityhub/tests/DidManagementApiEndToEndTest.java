@@ -18,6 +18,7 @@ import io.restassured.http.Header;
 import org.eclipse.edc.api.authentication.OauthServerEndToEndExtension;
 import org.eclipse.edc.iam.decentralizedclaims.sts.spi.store.StsAccountStore;
 import org.eclipse.edc.iam.did.spi.document.DidDocument;
+import org.eclipse.edc.iam.did.spi.document.Service;
 import org.eclipse.edc.identityhub.spi.did.events.DidDocumentPublished;
 import org.eclipse.edc.identityhub.spi.did.events.DidDocumentUnpublished;
 import org.eclipse.edc.identityhub.spi.did.store.DidResourceStore;
@@ -43,8 +44,11 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Arrays;
+import java.util.Base64;
 
 import static io.restassured.http.ContentType.JSON;
 import static java.util.stream.IntStream.range;
@@ -163,7 +167,7 @@ public class DidManagementApiEndToEndTest {
             router.registerSync(DidDocumentPublished.class, subscriber);
 
             var did = "did:web:" + PARTICIPANT_CONTEXT_ID;
-            var p = identityHub.buildParticipantManifest(PARTICIPANT_CONTEXT_ID, PARTICIPANT_CONTEXT_ID + "-key")
+            var p = identityHub.buildParticipantManifest(PARTICIPANT_CONTEXT_ID, did + "#" + PARTICIPANT_CONTEXT_ID + "-key")
                     .active(false)
                     .did(did)
                     .build();
@@ -190,6 +194,68 @@ public class DidManagementApiEndToEndTest {
                         // verify that the publish event was fired twice
                         verifyNoInteractions(subscriber);
                     });
+        }
+
+        @Test
+        void addEndpoint(IdentityHub identityHub) {
+            var userAuth = authorizeUser(PARTICIPANT_CONTEXT_ID, identityHub);
+            var did = "did:web:" + PARTICIPANT_CONTEXT_ID;
+
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .contentType(JSON)
+                    .header(userAuth)
+                    .body(new Service(did + "#new-service", "TestService", "https://test.com/service"))
+                    .post("/v1/participants/%s/dids/%s/endpoints".formatted(PARTICIPANT_CONTEXT_ID, encode(did)))
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(204);
+
+            assertThat(identityHub.getDidForParticipant(PARTICIPANT_CONTEXT_ID)).hasSize(1)
+                    .allSatisfy(doc -> assertThat(doc.getService()).extracting(Service::getId).contains(did + "#new-service"));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {
+                "{\"id\": \"new-service\", \"type\": \"TestService\", \"serviceEndpoint\": \"https://test.com/service\"}",
+                "{\"id\": \"did:web:user1#new-service\", \"serviceEndpoint\": \"https://test.com/service\"}",
+                "{\"id\": \"did:web:user1#new-service\", \"type\": \"TestService\"}"
+        })
+        void addEndpoint_whenInvalid_expect400(String service, IdentityHub identityHub) {
+            var userAuth = authorizeUser(PARTICIPANT_CONTEXT_ID, identityHub);
+            var did = "did:web:" + PARTICIPANT_CONTEXT_ID;
+            var servicesBefore = identityHub.getDidForParticipant(PARTICIPANT_CONTEXT_ID).stream().flatMap(doc -> doc.getService().stream()).map(Service::getId).toList();
+
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .contentType(JSON)
+                    .header(userAuth)
+                    .body(service)
+                    .post("/v1/participants/%s/dids/%s/endpoints".formatted(PARTICIPANT_CONTEXT_ID, encode(did)))
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(400);
+
+            assertThat(identityHub.getDidForParticipant(PARTICIPANT_CONTEXT_ID)).hasSize(1)
+                    .allSatisfy(doc -> assertThat(doc.getService()).extracting(Service::getId).containsExactlyElementsOf(servicesBefore));
+        }
+
+        @Test
+        void addEndpoint_whenIdExists_expect409(IdentityHub identityHub) {
+            var userAuth = authorizeUser(PARTICIPANT_CONTEXT_ID, identityHub);
+            var did = "did:web:" + PARTICIPANT_CONTEXT_ID;
+            var existingId = identityHub.getDidForParticipant(PARTICIPANT_CONTEXT_ID).stream().flatMap(doc -> doc.getService().stream()).map(Service::getId).findFirst().orElseThrow();
+
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .contentType(JSON)
+                    .header(userAuth)
+                    .body(new Service(existingId, "TestService", "https://test.com/service"))
+                    .post("/v1/participants/%s/dids/%s/endpoints".formatted(PARTICIPANT_CONTEXT_ID, encode(did)))
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(409);
+        }
+
+        private String encode(String did) {
+            return Base64.getUrlEncoder().encodeToString(did.getBytes());
         }
 
         @Test

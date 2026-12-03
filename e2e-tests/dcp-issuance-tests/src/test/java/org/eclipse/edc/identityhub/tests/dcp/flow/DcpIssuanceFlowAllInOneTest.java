@@ -169,8 +169,8 @@ public class DcpIssuanceFlowAllInOneTest {
             issuerDid = issuer.didFor(ISSUER_ID);
 
             var services = List.of(
-                    issuer.createServiceEndpoint(ISSUER_ID),
-                    identityHub.createServiceEndpoint(PARTICIPANT_ID));
+                    issuer.createServiceEndpoint(ISSUER_ID, issuerDid),
+                    identityHub.createServiceEndpoint(PARTICIPANT_ID, issuerDid));
 
             var response = issuer.createParticipant(ISSUER_ID, issuerDid, issuerDid + "#key", services);
 

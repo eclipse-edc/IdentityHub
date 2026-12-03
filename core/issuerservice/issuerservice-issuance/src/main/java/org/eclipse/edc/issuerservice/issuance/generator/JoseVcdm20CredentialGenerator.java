@@ -112,7 +112,7 @@ public class JoseVcdm20CredentialGenerator implements CredentialGenerator {
 
         var credential = builder.build();
 
-        return signCredentialInternal(participantContextId, credential, privateKeyAlias, publicKeyId, issuerId, VERIFIABLE_CREDENTIAL, definition.getCredentialType())
+        return signCredentialInternal(participantContextId, credential, privateKeyAlias, publicKeyId, VERIFIABLE_CREDENTIAL, definition.getCredentialType())
                 .map(token -> new VerifiableCredentialContainer(token, CredentialFormat.VC2_0_JOSE, credential));
     }
 
@@ -120,17 +120,12 @@ public class JoseVcdm20CredentialGenerator implements CredentialGenerator {
     public Result<String> signCredential(String participantContextId, VerifiableCredential credential, String privateKeyAlias,
                                          String publicKeyId) {
 
-        var issuerId = credential.getIssuer().id();
         var type = credential.getType().toArray(new String[0]);
 
-        return signCredentialInternal(participantContextId, credential, privateKeyAlias, publicKeyId, issuerId, type);
+        return signCredentialInternal(participantContextId, credential, privateKeyAlias, publicKeyId, type);
     }
 
-    private Result<String> signCredentialInternal(String participantContextId, VerifiableCredential credential, String privateKeyAlias, String publicKeyId, String issuerId, String... types) {
-        var composedKeyId = publicKeyId.startsWith(issuerId)
-                ? publicKeyId
-                : issuerId + "#" + publicKeyId;
-
+    private Result<String> signCredentialInternal(String participantContextId, VerifiableCredential credential, String privateKeyAlias, String publicKeyId, String... types) {
         TokenDecorator decorator = tokenBuilder -> {
             var vcClaim = createVcClaim(credential, types);
             vcClaim.forEach(tokenBuilder::claims);
@@ -143,7 +138,7 @@ public class JoseVcdm20CredentialGenerator implements CredentialGenerator {
         };
 
         return tokenGenerationService
-                .generate(participantContextId, privateKeyAlias, decorator, new KeyIdDecorator(composedKeyId), VC_JWT_TYPE_DECORATOR)
+                .generate(participantContextId, privateKeyAlias, decorator, new KeyIdDecorator(publicKeyId), VC_JWT_TYPE_DECORATOR)
                 .map(TokenRepresentation::getToken);
     }
 

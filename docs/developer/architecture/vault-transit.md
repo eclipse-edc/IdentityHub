@@ -219,7 +219,7 @@ passed through the `keyGeneratorParams` map in the `KeyDescriptor`:
 
 ```json
 {
-  "keyId": "my-signing-key",
+  "keyId": "did:web:example.com:participant#my-signing-key",
   "active": true,
   "keyGeneratorParams": {
     "type": "ed25519"

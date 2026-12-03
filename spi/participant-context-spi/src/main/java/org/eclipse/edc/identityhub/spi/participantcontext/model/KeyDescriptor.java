@@ -51,7 +51,8 @@ public class KeyDescriptor {
     }
 
     /**
-     * The ID of the key. Will be used to reference the key that was used for signing, e.g. as "kid" header in JSON Web Tokens
+     * The ID of the key: a DID URL made of the participant's DID and a fragment, e.g. {@code did:web:example.com#key-1}.
+     * It is the ID of the verification method in the DID document and the "kid" header of signed JSON Web Tokens.
      */
     public String getKeyId() {
         return keyId;

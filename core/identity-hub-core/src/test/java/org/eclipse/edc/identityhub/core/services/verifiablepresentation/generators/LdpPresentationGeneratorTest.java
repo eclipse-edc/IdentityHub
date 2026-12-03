@@ -142,7 +142,7 @@ class LdpPresentationGeneratorTest extends PresentationGeneratorTest {
 
             @Override
             public boolean isAccepted(URI id) {
-                return id.toString().equals(controller + "#" + PUBLIC_KEY_ID);
+                return id.toString().equals(PUBLIC_KEY_ID);
             }
         };
         var verifier = LdpVerifier.Builder.newInstance()
@@ -170,6 +170,14 @@ class LdpPresentationGeneratorTest extends PresentationGeneratorTest {
         var result = creator.generatePresentation(participantContextId, List.of(), PRIVATE_KEY_ALIAS, PUBLIC_KEY_ID, issuerId, ADDITIONAL_DATA);
 
         assertThat(proof(result)).doesNotContainKey(SECURITY_VOCAB + "challenge");
+    }
+
+    @Test
+    void createPresentation_shouldUseKeyIdAsIs() {
+        var result = creator.generatePresentation(participantContextId, List.of(), PRIVATE_KEY_ALIAS, "https://keys.example.com/key-1", issuerId, ADDITIONAL_DATA);
+
+        var verificationMethod = proof(result).getJsonArray(SECURITY_VOCAB + "verificationMethod").getJsonObject(0);
+        assertThat(verificationMethod.getString("@id")).isEqualTo("https://keys.example.com/key-1");
     }
 
     @Test
@@ -245,17 +253,6 @@ class LdpPresentationGeneratorTest extends PresentationGeneratorTest {
     public void create_whenVcsEmpty_shouldReturnEmptyVp() {
         var result = creator.generatePresentation(participantContextId, List.of(), PRIVATE_KEY_ALIAS, PUBLIC_KEY_ID, issuerId, ADDITIONAL_DATA);
         assertThat(result).isNotNull();
-    }
-
-    @Test
-    public void create_whenPublicKeyContainsController() {
-        var ldpVc = TestData.LDP_VC_WITH_PROOF;
-        var vcc = new VerifiableCredentialContainer(ldpVc, CredentialFormat.VC1_0_LD, createDummyCredential());
-        var publicKeyIdWithController = ADDITIONAL_DATA.get("controller").toString() + "#" + PUBLIC_KEY_ID;
-
-        var result = creator.generatePresentation(participantContextId, List.of(vcc), PRIVATE_KEY_ALIAS, publicKeyIdWithController, issuerId, ADDITIONAL_DATA);
-        assertThat(result).isNotNull();
-        assertThat(result.get("https://w3id.org/security#proof")).isNotNull();
     }
 
     @NotNull

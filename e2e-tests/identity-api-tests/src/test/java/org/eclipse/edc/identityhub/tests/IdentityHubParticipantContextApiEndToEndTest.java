@@ -20,6 +20,7 @@ import io.restassured.response.ValidatableResponse;
 import org.eclipse.edc.api.authentication.OauthServerEndToEndExtension;
 import org.eclipse.edc.iam.decentralizedclaims.sts.spi.store.StsAccountStore;
 import org.eclipse.edc.iam.did.spi.document.DidDocument;
+import org.eclipse.edc.iam.did.spi.document.Service;
 import org.eclipse.edc.identityhub.spi.credential.request.model.HolderCredentialRequest;
 import org.eclipse.edc.identityhub.spi.credential.request.model.HolderRequestState;
 import org.eclipse.edc.identityhub.spi.credential.request.store.HolderCredentialRequestStore;
@@ -84,6 +85,7 @@ import static org.eclipse.edc.identityhub.tests.fixtures.TestFunctions.createNew
 import static org.eclipse.edc.identityhub.tests.fixtures.common.AbstractIdentityHub.SUPER_USER;
 import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.queryByParticipantContextId;
 import static org.hamcrest.Matchers.anyOf;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
@@ -187,6 +189,62 @@ public class IdentityHubParticipantContextApiEndToEndTest {
         }
 
 
+        @ParameterizedTest(name = "key ID: {0}")
+        @ValueSource(strings = {"key-1", "did:web:someone-else#key-1", "did:web:key-id-check", "did:web:key-id-check#", "did:web:key-id-check#key 1"})
+        void createNewUser_whenKeyIdNotDidUrlOfParticipant_expect400(String keyId, IdentityHub identityHub) {
+            var did = "did:web:key-id-check";
+            var manifest = createNewParticipant(did)
+                    .keys(Set.of(createKeyDescriptor(did).keyId(keyId).build()))
+                    .build();
+
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .header(authorizeUser(SUPER_USER, identityHub))
+                    .contentType(ContentType.JSON)
+                    .body(manifest)
+                    .post("/v1/participants/")
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(400)
+                    .body(containsString("must be a DID URL of the participant's DID"));
+        }
+
+        @Test
+        void createNewUser_whenServiceEndpointIdNotUri_expect400(IdentityHub identityHub) {
+            var manifest = createNewParticipant()
+                    .serviceEndpoints(Set.of(new Service("credential-service", "CredentialService", "https://test.com/credentials")))
+                    .build();
+
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .header(authorizeUser(SUPER_USER, identityHub))
+                    .contentType(ContentType.JSON)
+                    .body(manifest)
+                    .post("/v1/participants/")
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(400)
+                    .body(containsString("must be a URI"));
+        }
+
+        @Test
+        void createNewUser_whenServiceEndpointIdsNotUnique_expect400(IdentityHub identityHub) {
+            var did = "did:web:duplicate-services";
+            var manifest = createNewParticipant(did)
+                    .serviceEndpoints(Set.of(
+                            new Service(did + "#service", "CredentialService", "https://test.com/credentials"),
+                            new Service(did + "#service", "IssuerService", "https://test.com/issuance")))
+                    .build();
+
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .header(authorizeUser(SUPER_USER, identityHub))
+                    .contentType(ContentType.JSON)
+                    .body(manifest)
+                    .post("/v1/participants/")
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(400)
+                    .body(containsString("is used by more than one service endpoint"));
+        }
+
         @Test
         void createNewUser_skipStsClientProvisioning(IdentityHub identityHub, EventRouter router) {
             var subscriber = mock(EventSubscriber.class);
@@ -245,11 +303,10 @@ public class IdentityHubParticipantContextApiEndToEndTest {
             router.registerSync(ParticipantContextCreated.class, subscriber);
 
             var participantId = UUID.randomUUID().toString();
-            var manifest = createNewParticipant()
+            var manifest = createNewParticipant("did:web:" + participantId)
                     .participantContextId(participantId)
                     .active(true)
-                    .did("did:web:" + participantId)
-                    .keys(Set.of(createKeyDescriptor().active(true).build()))
+                    .keys(Set.of(createKeyDescriptor("did:web:" + participantId).active(true).build()))
                     .build();
 
             router.registerSync(DidDocumentPublished.class, subscriber);
@@ -282,12 +339,11 @@ public class IdentityHubParticipantContextApiEndToEndTest {
         void createNewUser_withCustomSecretAlias(IdentityHub identityHub, Vault vault) {
 
             var participantId = UUID.randomUUID().toString();
-            var manifest = createNewParticipant()
+            var manifest = createNewParticipant("did:web:" + participantId)
                     .participantContextId(participantId)
                     .active(true)
                     .apiKeyAlias("test-apikey-alias")
-                    .did("did:web:" + participantId)
-                    .keys(Set.of(createKeyDescriptor().privateKeyAlias("test-privatekey-alias").active(true).build()))
+                    .keys(Set.of(createKeyDescriptor("did:web:" + participantId).privateKeyAlias("test-privatekey-alias").active(true).build()))
                     .property(CLIENT_SECRET_PROPERTY, "test-clientsecret-alias")
                     .build();
 
@@ -312,11 +368,10 @@ public class IdentityHubParticipantContextApiEndToEndTest {
             router.registerSync(ParticipantContextCreated.class, subscriber);
 
             var participantId = UUID.randomUUID().toString();
-            var manifest = createNewParticipant()
+            var manifest = createNewParticipant("did:web:" + participantId)
                     .active(true)
                     .participantContextId(participantId)
-                    .did("did:web:" + participantId)
-                    .keys(Set.of(createKeyDescriptor().active(false).build()))
+                    .keys(Set.of(createKeyDescriptor("did:web:" + participantId).active(false).build()))
                     .build();
 
             identityHub.getIdentityEndpoint().baseRequest()
@@ -935,20 +990,51 @@ public class IdentityHubParticipantContextApiEndToEndTest {
         /**
          * Only runs against a transactional store, since the in-memory stores cannot roll back.
          */
+        @ParameterizedTest(name = "key ID: {0}, service ID: {1}")
+        @CsvSource({"key-1, did:web:invalid-ids#service", "did:web:invalid-ids#key-1, service"})
+        void createNewUser_whenKeyIdOrServiceIdInvalid_shouldRollBack(String keyId, String serviceId, IdentityHub identityHub, Vault vault) {
+            var did = "did:web:invalid-ids";
+            var manifest = createNewParticipant(did)
+                    .serviceEndpoints(Set.of(new Service(serviceId, "CredentialService", "https://test.com/credentials")))
+                    .keys(Set.of(createKeyDescriptor(did).keyId(keyId).build()))
+                    .build();
+
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .header(authorizeUser(SUPER_USER, identityHub))
+                    .contentType(ContentType.JSON)
+                    .body(manifest)
+                    .post("/v1/participants/")
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(400);
+
+            var participantContextId = manifest.getParticipantContextId();
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .header(authorizeUser(SUPER_USER, identityHub))
+                    .get("/v1/participants/" + participantContextId)
+                    .then()
+                    .statusCode(404);
+            assertThat(identityHub.getKeyPairsForParticipant(participantContextId)).isEmpty();
+            assertThat(identityHub.getDidForParticipant(participantContextId)).isEmpty();
+            assertThat(vault.resolveSecret(participantContextId, "another-alias")).isNull();
+            assertThat(vault.resolveSecret(participantContextId, participantContextId + "-apikey")).isNull();
+            assertThat(vault.resolveSecret(participantContextId, manifest.clientSecretAlias())).isNull();
+        }
+
         @Test
         void createNewUser_whenKeyPairFails_shouldRollBackAndAllowRetry(IdentityHub identityHub, Vault vault, EventRouter router) {
             var subscriber = mock(EventSubscriber.class);
             router.registerSync(DidDocumentPublished.class, subscriber);
 
             var participantId = UUID.randomUUID().toString();
+            var did = "did:web:" + participantId;
             // both key pairs have the same key ID, so whichever is added second fails after the first was generated
-            var manifest = createNewParticipant()
+            var manifest = createNewParticipant(did)
                     .participantContextId(participantId)
                     .active(true)
-                    .did("did:web:" + participantId)
                     .keys(Set.of(
-                            createKeyDescriptor().keyId("key1").privateKeyAlias("alias1").active(true).build(),
-                            createKeyDescriptor().keyId("key1").privateKeyAlias("alias2").active(true).build()))
+                            createKeyDescriptor(did).keyId(did + "#key1").privateKeyAlias("alias1").active(true).build(),
+                            createKeyDescriptor(did).keyId(did + "#key1").privateKeyAlias("alias2").active(true).build()))
                     .build();
 
             identityHub.getIdentityEndpoint().baseRequest()
@@ -974,13 +1060,12 @@ public class IdentityHubParticipantContextApiEndToEndTest {
             verify(subscriber, never()).on(any());
 
             // a private key that remained in the vault would block adding a key pair with its alias again
-            var retry = createNewParticipant()
+            var retry = createNewParticipant(did)
                     .participantContextId(participantId)
                     .active(true)
-                    .did("did:web:" + participantId)
                     .keys(Set.of(
-                            createKeyDescriptor().keyId("key1").privateKeyAlias("alias1").active(true).build(),
-                            createKeyDescriptor().keyId("key2").privateKeyAlias("alias2").active(true).build()))
+                            createKeyDescriptor(did).keyId(did + "#key1").privateKeyAlias("alias1").active(true).build(),
+                            createKeyDescriptor(did).keyId(did + "#key2").privateKeyAlias("alias2").active(true).build()))
                     .build();
 
             identityHub.getIdentityEndpoint().baseRequest()

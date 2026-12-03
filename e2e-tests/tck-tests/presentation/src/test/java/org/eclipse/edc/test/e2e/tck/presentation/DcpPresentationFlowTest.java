@@ -40,7 +40,6 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import java.net.URI;
 import java.util.HashMap;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.fail;
@@ -154,7 +153,7 @@ public class DcpPresentationFlowTest {
                 .participantContextId(TEST_PARTICIPANT_CONTEXT_ID)
                 .did(holderDid)
                 .active(true)
-                .serviceEndpoint(new Service(UUID.randomUUID().toString(), "CredentialService", credentialServiceUrl))
+                .serviceEndpoint(new Service(holderDid + "#credential-service", "CredentialService", credentialServiceUrl))
                 .key(KeyDescriptor.Builder.newInstance()
                         .usage(Set.of(PRESENTATION_SIGNING, TOKEN_SIGNING))
                         .publicKeyJwk(holderKey.toPublicJWK().toJSONObject())

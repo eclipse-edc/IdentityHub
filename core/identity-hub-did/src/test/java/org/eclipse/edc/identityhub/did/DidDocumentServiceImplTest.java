@@ -47,6 +47,7 @@ import org.eclipse.edc.spi.query.Criterion;
 import org.eclipse.edc.spi.query.QuerySpec;
 import org.eclipse.edc.spi.query.SortOrder;
 import org.eclipse.edc.spi.result.Result;
+import org.eclipse.edc.spi.result.ServiceFailure;
 import org.eclipse.edc.spi.result.StoreResult;
 import org.eclipse.edc.spi.telemetry.Telemetry;
 import org.eclipse.edc.transaction.spi.NoopTransactionContext;
@@ -120,6 +121,55 @@ class DidDocumentServiceImplTest {
         when(didResourceStoreMock.save(argThat(dr -> dr.getDocument().equals(doc)))).thenReturn(StoreResult.success());
         assertThat(service.store(doc, "test-participant")).isSucceeded();
         verify(didResourceStoreMock).save(argThat(didResource -> didResource.getState() == DidState.GENERATED.code()));
+    }
+
+    @Test
+    void store_whenServiceEndpointIsInvalid_shouldFail() {
+        var invalid = List.of(
+                new Service("not a uri", "test-type", "https://test.com"),
+                new Service("test-service", "test-type", "https://test.com"),
+                new Service(null, null, null),
+                new Service(TEST_DID + "#service", "", "https://test.com"),
+                new Service(TEST_DID + "#service", "test-type", ""));
+
+        assertThat(invalid).allSatisfy(endpoint -> {
+            var doc = DidDocument.Builder.newInstance().id(TEST_DID).service(List.of(endpoint)).build();
+            assertThat(service.store(doc, "test-participant")).isFailed()
+                    .extracting(ServiceFailure::getReason).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+        });
+        verifyNoInteractions(didResourceStoreMock, publisherMock);
+    }
+
+    @Test
+    void store_whenServiceEndpointIdIsUsedTwice_shouldFail() {
+        var doc = DidDocument.Builder.newInstance().id(TEST_DID)
+                .service(List.of(
+                        new Service(TEST_DID + "#service", "test-type", "https://test.com"),
+                        new Service(TEST_DID + "#service", "test-type", "https://other.com")))
+                .build();
+
+        assertThat(service.store(doc, "test-participant")).isFailed()
+                .satisfies(failure -> {
+                    assertThat(failure.getReason()).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+                    assertThat(failure.getFailureDetail()).contains("more than one service endpoint");
+                });
+        verifyNoInteractions(didResourceStoreMock, publisherMock);
+    }
+
+    @Test
+    void addEndpoint_whenInvalid_shouldFail() {
+        assertThat(service.addService(TEST_DID, new Service("new-id", "test-type", "https://test.com"))).isFailed()
+                .extracting(ServiceFailure::getReason).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+        assertThat(service.addService(TEST_DID, new Service(TEST_DID + "#new-id", null, "https://test.com"))).isFailed()
+                .extracting(ServiceFailure::getReason).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+        verifyNoInteractions(didResourceStoreMock, publisherMock);
+    }
+
+    @Test
+    void replaceEndpoint_whenInvalid_shouldFail() {
+        assertThat(service.replaceService(TEST_DID, new Service(TEST_DID + "#test-service", "test-type", " "))).isFailed()
+                .extracting(ServiceFailure::getReason).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+        verifyNoInteractions(didResourceStoreMock, publisherMock);
     }
 
     @Test
@@ -324,7 +374,7 @@ class DidDocumentServiceImplTest {
         var did = doc.getId();
         when(didResourceStoreMock.queryForUpdate(argThat(byDid(did)))).thenReturn(List.of(DidResource.Builder.newInstance().did(did).document(doc).build()));
         when(didResourceStoreMock.update(any())).thenReturn(StoreResult.success());
-        var res = service.addService(did, new Service("new-id", "test-type", "https://test.com"));
+        var res = service.addService(did, new Service("did:web:testdid#new-id", "test-type", "https://test.com"));
         assertThat(res).isSucceeded();
 
         verify(didResourceStoreMock).queryForUpdate(argThat(byDid(did)));
@@ -334,14 +384,14 @@ class DidDocumentServiceImplTest {
 
     @Test
     void addEndpoint_alreadyExists() {
-        var newService = new Service("new-id", "test-type", "https://test.com");
+        var newService = new Service("did:web:testdid#new-id", "test-type", "https://test.com");
         var doc = createDidDocument().service(List.of(newService)).build();
         var did = doc.getId();
         when(didResourceStoreMock.queryForUpdate(argThat(byDid(did)))).thenReturn(List.of(DidResource.Builder.newInstance().did(did).document(doc).build()));
         var res = service.addService(did, newService);
         assertThat(res).isFailed()
                 .detail()
-                .isEqualTo("DID 'did:web:testdid' already contains a service endpoint with ID 'new-id'.");
+                .isEqualTo("DID 'did:web:testdid' already contains a service endpoint with ID 'did:web:testdid#new-id'.");
 
         verify(didResourceStoreMock).queryForUpdate(argThat(byDid(did)));
         verifyNoMoreInteractions(didResourceStoreMock, publisherMock);
@@ -352,7 +402,7 @@ class DidDocumentServiceImplTest {
         var doc = createDidDocument().build();
         var did = doc.getId();
         when(didResourceStoreMock.queryForUpdate(argThat(byDid(did)))).thenReturn(List.of());
-        var res = service.addService(did, new Service("test-id", "test-type", "https://test.com"));
+        var res = service.addService(did, new Service("did:web:testdid#test-id", "test-type", "https://test.com"));
         assertThat(res).isFailed()
                 .detail()
                 .isEqualTo("DID 'did:web:testdid' not found.");
@@ -367,12 +417,12 @@ class DidDocumentServiceImplTest {
         @Test
         void shouldReplaceService() {
             var doc = DidDocument.Builder.newInstance().id(UUID.randomUUID().toString())
-                    .service(List.of(new Service("service-id", "test-type", "https://test.com")))
+                    .service(List.of(new Service("did:web:testdid#service-id", "test-type", "https://test.com")))
                     .build();
             var did = doc.getId();
             when(didResourceStoreMock.queryForUpdate(argThat(byDid(did)))).thenReturn(List.of(DidResource.Builder.newInstance().did(did).document(doc).build()));
             when(didResourceStoreMock.update(any())).thenReturn(StoreResult.success());
-            var updatedService = new Service("service-id", "new-type", "https://new.com");
+            var updatedService = new Service("did:web:testdid#service-id", "new-type", "https://new.com");
 
             var res = service.replaceService(did, updatedService);
 
@@ -389,7 +439,7 @@ class DidDocumentServiceImplTest {
 
         @Test
         void shouldFail_whenServiceDoesNotExist() {
-            var replace = new Service("new-id", "test-type", "https://test.com");
+            var replace = new Service("did:web:testdid#new-id", "test-type", "https://test.com");
             var doc = createDidDocument().build();
             var did = doc.getId();
             when(didResourceStoreMock.queryForUpdate(argThat(byDid(did)))).thenReturn(List.of(DidResource.Builder.newInstance().did(did).document(doc).build()));
@@ -398,7 +448,7 @@ class DidDocumentServiceImplTest {
 
             assertThat(res).isFailed()
                     .detail()
-                    .isEqualTo("DID 'did:web:testdid' does not contain a service endpoint with ID 'new-id'.");
+                    .isEqualTo("DID 'did:web:testdid' does not contain a service endpoint with ID 'did:web:testdid#new-id'.");
             verify(didResourceStoreMock).queryForUpdate(argThat(byDid(did)));
             verifyNoMoreInteractions(didResourceStoreMock, publisherMock);
         }
@@ -409,7 +459,7 @@ class DidDocumentServiceImplTest {
             var did = doc.getId();
             when(didResourceStoreMock.queryForUpdate(argThat(byDid(did)))).thenReturn(List.of());
 
-            var result = service.replaceService(did, new Service("test-id", "test-type", "https://test.com"));
+            var result = service.replaceService(did, new Service("did:web:testdid#test-id", "test-type", "https://test.com"));
 
             assertThat(result).isFailed()
                     .detail()
@@ -421,7 +471,7 @@ class DidDocumentServiceImplTest {
 
     @Test
     void removeEndpoint() {
-        var toRemove = new Service("new-id", "test-type", "https://test.com");
+        var toRemove = new Service("did:web:testdid#new-id", "test-type", "https://test.com");
         var doc = createDidDocument().service(List.of(toRemove)).build();
         var did = doc.getId();
         when(didResourceStoreMock.queryForUpdate(argThat(byDid(did)))).thenReturn(List.of(DidResource.Builder.newInstance().did(did).document(doc).build()));
@@ -1010,7 +1060,7 @@ class DidDocumentServiceImplTest {
     private DidDocument.Builder createDidDocument() {
         return DidDocument.Builder.newInstance()
                 .id(TEST_DID)
-                .service(List.of(new Service("test-service", "test-service", "https://test.service.com/")))
+                .service(List.of(new Service("did:web:testdid#test-service", "test-service", "https://test.service.com/")))
                 .verificationMethod(List.of(VerificationMethod.Builder.newInstance()
                         .id(TEST_DID + "#key-1")
                         .publicKeyMultibase("saflasjdflaskjdflasdkfj")

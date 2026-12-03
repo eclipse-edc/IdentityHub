@@ -80,6 +80,7 @@ public class DidDocumentServiceImpl implements DidDocumentService, EventSubscrib
     private final Monitor monitor;
     private final KeyParserRegistry keyParserRegistry;
     private final Telemetry telemetry;
+    private final ServiceEndpointValidator serviceEndpointValidator = new ServiceEndpointValidator();
 
     public DidDocumentServiceImpl(TransactionContext transactionContext, DidResourceStore didResourceStore, DidDocumentPublisherRegistry registry,
                                   ParticipantContextStore participantContextStore, Monitor monitor, KeyParserRegistry keyParserRegistry, Telemetry telemetry) {
@@ -95,6 +96,10 @@ public class DidDocumentServiceImpl implements DidDocumentService, EventSubscrib
     @Override
     @WithSpan(value = "did-document.store", kind = SpanKind.INTERNAL)
     public ServiceResult<Void> store(DidDocument document, String participantContextId) {
+        var services = serviceEndpointValidator.validate(document.getService());
+        if (services.failed()) {
+            return ServiceResult.badRequest(services.getFailureDetail());
+        }
         return transactionContext.execute(() -> {
             var res = DidResource.Builder.newInstance()
                     .document(document)
@@ -206,6 +211,10 @@ public class DidDocumentServiceImpl implements DidDocumentService, EventSubscrib
 
     @Override
     public ServiceResult<Void> addService(String did, Service service) {
+        var valid = serviceEndpointValidator.validate(service);
+        if (valid.failed()) {
+            return ServiceResult.badRequest(valid.getFailureDetail());
+        }
         return transactionContext.execute(() -> {
             var didResource = findByIdForUpdate(did);
             if (didResource == null) {
@@ -226,6 +235,10 @@ public class DidDocumentServiceImpl implements DidDocumentService, EventSubscrib
 
     @Override
     public ServiceResult<Void> replaceService(String did, Service service) {
+        var valid = serviceEndpointValidator.validate(service);
+        if (valid.failed()) {
+            return ServiceResult.badRequest(valid.getFailureDetail());
+        }
         return transactionContext.execute(() -> {
             var didResource = findByIdForUpdate(did);
             if (didResource == null) {

@@ -85,7 +85,7 @@ import static org.mockito.Mockito.when;
 class TransitKeyPairServiceTest {
 
     public static final String PARTICIPANT_ID = "test-participant";
-    private static final String NEW_KEY_ID = "test-kid";
+    private static final String NEW_KEY_ID = "did:example:123#test-kid";
     private final KeyPairResourceStore keyPairResourceStore = mock(i -> StoreResult.success());
     private final Vault vault = mock();
     private final KeyPairObservable observableMock = mock();
@@ -172,7 +172,7 @@ class TransitKeyPairServiceTest {
     private KeyPairResource.Builder createKeyPairResource() {
         return KeyPairResource.Builder.newTokenSigning()
                 .id(UUID.randomUUID().toString())
-                .keyId("test-key-1")
+                .keyId("did:example:123#test-key-1")
                 .privateKeyAlias("private-key-alias")
                 .participantContextId(PARTICIPANT_ID)
                 .serializedPublicKey("this-is-a-pem-string")
@@ -600,6 +600,19 @@ class TransitKeyPairServiceTest {
             verify(keyPairResourceStore, never()).update(any());
         }
 
+        @ParameterizedTest
+        @ValueSource(strings = { "test-kid", "#test-kid", "did:example:other#test-kid" })
+        void rotateKeyPair_whenSuccessorKeyIdIsNotDidUrlOfParticipant_shouldFailWithoutRotating(String keyId) {
+            var oldId = "old-id";
+            var oldKey = createKeyPairResource().id(oldId).state(KeyPairState.ACTIVATED).build();
+            when(keyPairResourceStore.query(any())).thenReturn(success(List.of(oldKey)));
+
+            assertThat(keyPairService.rotateKeyPair(oldId, createKey().keyId(keyId).build(), Duration.ofDays(100).toMillis())).isFailed()
+                    .extracting(ServiceFailure::getReason).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+            verifyNoInteractions(transitEngine, observableMock);
+            verify(keyPairResourceStore, never()).update(any());
+        }
+
         @Test
         void rotateKeyPair_oldKeyNotFound() {
             when(keyPairResourceStore.query(any())).thenReturn(success(List.of()));
@@ -760,6 +773,18 @@ class TransitKeyPairServiceTest {
             // the key ID identifies the verification method in the DID document, which must be unique
             assertThat(keyPairService.addKeyPair(PARTICIPANT_ID, key, true)).isFailed()
                     .extracting(ServiceFailure::getReason).isEqualTo(ServiceFailure.Reason.CONFLICT);
+            verifyNoInteractions(transitEngine, observableMock);
+            verify(keyPairResourceStore, never()).create(any());
+        }
+
+        // the key ID becomes the id of the verification method and the kid of signed tokens, which must be a DID URL of the participant
+        @ParameterizedTest
+        @ValueSource(strings = { "test-kid", "#test-kid", "did:example:123#", "did:example:other#test-kid" })
+        void addKeyPair_whenKeyIdIsNotDidUrlOfParticipant_shouldFailWithoutGeneratingKey(String keyId) {
+            var key = createKey().keyId(keyId).publicKeyJwk(null).publicKeyPem(null).build();
+
+            assertThat(keyPairService.addKeyPair(PARTICIPANT_ID, key, true)).isFailed()
+                    .extracting(ServiceFailure::getReason).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
             verifyNoInteractions(transitEngine, observableMock);
             verify(keyPairResourceStore, never()).create(any());
         }
