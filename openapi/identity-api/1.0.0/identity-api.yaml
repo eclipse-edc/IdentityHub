@@ -1707,9 +1707,9 @@ components:
         id:
           type: string
         serviceEndpoint:
-          type: string
+          type: object
         type:
-          type: string
+          type: object
     VerificationMethod:
       type: object
       properties:
