@@ -18,7 +18,10 @@ import org.eclipse.edc.spi.query.Criterion;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.groups.Tuple.tuple;
@@ -36,6 +39,9 @@ class EdcScopeToCriterionTransformerTest {
             "org.eclipse.dspace.dcp.vc.type:foo:all",
             "org.eclipse.dspace.dcp.vc.type:https://example.com/contexts/v1#TestCredential:read",
             "org.eclipse.dspace.dcp.vc.type:https://example.com/contexts/v1/#TestCredential:read",
+            "org.eclipse.dspace.dcp.vc.type:TestCredential",
+            "org.eclipse.dspace.dcp.vc.type:https://example.com/contexts/v1#TestCredential",
+            "org.eclipse.dspace.dcp.vc.type:#TestCredential",
     })
     void transform_validScope(String scope) {
         assertThat(transformer.transformScope(scope)).isSucceeded();
@@ -68,6 +74,86 @@ class EdcScopeToCriterionTransformerTest {
                             assertThat(c.getOperandLeft()).isEqualTo(EdcScopeToCriterionTransformer.TYPE_OPERAND);
                             assertThat(c.getOperandRight()).isEqualTo("TestCredential");
                         }));
+    }
+
+    // the operation is optional: a scope without one selects the same credentials as the forms that name one
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "TestCredential",
+            "https://example.com/contexts/v1#TestCredential",
+            "#TestCredential",
+            "SomeFancyCredential",
+    })
+    void transform_withoutOperation_shouldYieldSameCriteriaAsWithOperation(String discriminator) {
+        discriminatorMappingRegistry.addMapping("SomeFancyCredential", "https://example.com/contexts/v1#TestCredential");
+        var scope = "org.eclipse.dspace.dcp.vc.type:" + discriminator;
+
+        var criteria = transformer.transformScope(scope);
+
+        assertThat(criteria).isSucceeded();
+        assertThat(List.of(scope + ":read", scope + ":*", scope + ":all"))
+                .allSatisfy(withOperation -> assertThat(transformer.transformScope(withOperation)).isSucceeded()
+                        .satisfies(c -> assertThat(c).usingRecursiveComparison().isEqualTo(criteria.getContent())));
+    }
+
+    // only a last segment that is an operation is taken as one, so these are credential types
+    @ParameterizedTest
+    @ValueSource(strings = { "read", "all", "*" })
+    void transform_withoutOperation_typeNamedLikeOperation(String type) {
+        assertThat(transformer.transformScope("org.eclipse.dspace.dcp.vc.type:" + type)).isSucceeded()
+                .satisfies(criteria -> assertThat(criteria).extracting(Criterion::getOperandLeft, Criterion::getOperandRight)
+                        .containsExactly(tuple(EdcScopeToCriterionTransformer.TYPE_OPERAND, type)));
+        assertThat(transformer.transformScope("org.eclipse.dspace.dcp.vc.type:%s:read".formatted(type))).isSucceeded()
+                .satisfies(criteria -> assertThat(criteria).extracting(Criterion::getOperandRight).containsExactly(type));
+    }
+
+    // without an allowed operation at the end, the last segment of a type with a separator could be an operation
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "org.eclipse.dspace.dcp.vc.type:TestCredential:write", // unrecognized operation
+            "org.eclipse.dspace.dcp.vc.type:TestCredential:", // incomplete expression
+            "org.eclipse.dspace.dcp.vc.type:TestCredential:READ", //case is wrong
+            "org.eclipse.dspace.dcp.vc.type:TestCredential:read:write", // too many operations
+            "org.eclipse.dspace.dcp.vc.type:https://example.com/contexts/v1#TestCredential:write", // unrecognized operation
+            "org.eclipse.dspace.dcp.vc.type:https://example.com/types/TestCredential", // type must be a fragment after '#'
+            "org.eclipse.dspace.dcp.vc.type:ex:TestCredential", // TestCredential would be interpreted as operation
+    })
+    void transform_withoutOperation_typeWithSeparator_shouldFail(String scope) {
+        assertThat(transformer.transformScope(scope)).isFailed()
+                .detail().contains("Invalid scope operation");
+        assertThat(transformer.transformScope("participant1", scope)).isFailed()
+                .detail().contains("Invalid scope operation");
+    }
+
+    // a credential type with a separator stays usable, as long as the scope names the operation
+    @ParameterizedTest
+    @CsvSource({
+            "org.eclipse.dspace.dcp.vc.type:ex:TestCredential:read, ex:TestCredential",
+            "org.eclipse.dspace.dcp.vc.type:https://example.com/types/TestCredential:*, https://example.com/types/TestCredential",
+            "org.eclipse.dspace.dcp.vc.type:TestCredential:write:all, TestCredential:write",
+    })
+    void transform_withOperation_typeWithSeparator(String scope, String type) {
+        assertThat(transformer.transformScope(scope)).isSucceeded()
+                .satisfies(criteria -> assertThat(criteria).extracting(Criterion::getOperandLeft, Criterion::getOperandRight)
+                        .containsExactly(tuple(EdcScopeToCriterionTransformer.TYPE_OPERAND, type)));
+    }
+
+    // the check applies to the scope, a mapped discriminator is configuration and taken as it is
+    @Test
+    void transform_withAlias_mappedToTypeWithSeparator() {
+        discriminatorMappingRegistry.addMapping("SomeFancyCredential", "https://example.com/types/TestCredential");
+
+        assertThat(transformer.transformScope("org.eclipse.dspace.dcp.vc.type:SomeFancyCredential")).isSucceeded()
+                .satisfies(criteria -> assertThat(criteria).extracting(Criterion::getOperandRight)
+                        .containsExactly("https://example.com/types/TestCredential"));
+    }
+
+    @Test
+    void transform_withoutOperation_withoutType_shouldFail() {
+        assertThat(transformer.transformScope("org.eclipse.dspace.dcp.vc.type:")).isFailed()
+                .detail().contains("no credential type given");
+        assertThat(transformer.transformScope("org.eclipse.dspace.dcp.vc.type:https://example.com/contexts/v1#")).isFailed()
+                .detail().contains("no credential type given");
     }
 
     // a scope without a type would select every credential, or every credential with the given context

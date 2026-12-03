@@ -24,7 +24,6 @@ import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipant
 import org.eclipse.edc.identityhub.spi.participantcontext.model.CreateParticipantContextResponse;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyDescriptor;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.ParticipantManifest;
-import org.eclipse.edc.identityhub.spi.transformation.ScopeToCriterionTransformer;
 import org.eclipse.edc.identityhub.tests.fixtures.DefaultRuntimes;
 import org.eclipse.edc.identityhub.tests.fixtures.credentialservice.IdentityHub;
 import org.eclipse.edc.junit.extensions.ComponentRuntimeExtension;
@@ -33,7 +32,6 @@ import org.eclipse.edc.junit.utils.Endpoints;
 import org.eclipse.edc.spi.monitor.ConsoleMonitor;
 import org.eclipse.edc.spi.security.Vault;
 import org.eclipse.edc.test.e2e.tck.TckTest;
-import org.eclipse.edc.test.e2e.tck.TckTransformer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -73,7 +71,6 @@ public class DcpPresentationFlowWithDockerTest {
     private static final String TEST_PARTICIPANT_CONTEXT_ID = "holder";
     private static final RevocationServiceRegistry REVOCATION_LIST_REGISTRY = mock();
     private static final int CALLBACK_PORT = getFreePort();
-    private static final ScopeToCriterionTransformer TCK_TRANSFORMER = new TckTransformer();
     private static final Endpoints ENDPOINTS = Endpoints.Builder.newInstance()
             .endpoint("credentials", () -> URI.create("http://host.docker.internal:" + getFreePort() + "/api/credentials"))
             .endpoint("sts", () -> URI.create("http://host.docker.internal:" + getFreePort() + "/api/sts"))
@@ -91,7 +88,6 @@ public class DcpPresentationFlowWithDockerTest {
             .configurationProvider(DefaultRuntimes.IdentityHub::config)
             .paramProvider(IdentityHub.class, IdentityHub::forContext)
             .build()
-            .registerServiceMock(ScopeToCriterionTransformer.class, TCK_TRANSFORMER)
             .registerServiceMock(RevocationServiceRegistry.class, REVOCATION_LIST_REGISTRY);
     // the TCK seeds the credentials through the Storage API, which only accepts them from the Issuer the seeded
     // request was addressed to. The container binds the callback port 1:1, so the Holder reaches the TCK's DID
@@ -149,10 +145,7 @@ public class DcpPresentationFlowWithDockerTest {
                         entry("dataspacetck.sts.client.id", response.clientId()),
                         entry("dataspacetck.sts.client.secret", response.clientSecret()),
                         entry("dataspacetck.credentials.correlation.id", ISSUANCE_CORRELATION_ID),
-                        entry("dataspacetck.test.package", "org.eclipse.dataspacetck.dcp.verification.presentation.cs"),
-                        entry("dataspacetck.vc.scope.membershipcredential", "org.eclipse.dspace.dcp.vc.type:MembershipCredential:read"),
-                        entry("dataspacetck.vc.scope.sensitivedatacredential", "org.eclipse.dspace.dcp.vc.type:SensitiveDataCredential:read"),
-                        entry("dataspacetck.vc.scope.someothercredential", "org.eclipse.dspace.dcp.vc.type:SomeOtherCredential:read")
+                        entry("dataspacetck.test.package", "org.eclipse.dataspacetck.dcp.verification.presentation.cs")
                 ))
         ) {
             tckContainer.setPortBindings(List.of("%s:%s".formatted(CALLBACK_PORT, CALLBACK_PORT)));
