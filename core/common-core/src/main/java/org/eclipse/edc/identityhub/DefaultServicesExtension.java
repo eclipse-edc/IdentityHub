@@ -86,7 +86,7 @@ public class DefaultServicesExtension implements ServiceExtension {
     public static final String NAME = "IdentityHub Default Services Extension";
 
     static final String ACCESSTOKEN_JTI_VALIDATION_ACTIVATE = "edc.iam.accesstoken.jti.validation";
-    @Setting(key = ACCESSTOKEN_JTI_VALIDATION_ACTIVATE, description = "Activates the JTI check: access tokens can only be used once to guard against replay attacks", defaultValue = "false")
+    @Setting(key = ACCESSTOKEN_JTI_VALIDATION_ACTIVATE, description = "Activates the JTI check: access tokens can only be used once to guard against replay attacks", defaultValue = "true")
     private boolean activateJtiCheck;
 
     static final String JTI_CLEANUP_PERIOD = "edc.sql.store.jti.cleanup.period";

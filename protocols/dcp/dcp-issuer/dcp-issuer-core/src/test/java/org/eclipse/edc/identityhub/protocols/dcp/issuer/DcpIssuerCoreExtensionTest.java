@@ -17,6 +17,7 @@ package org.eclipse.edc.identityhub.protocols.dcp.issuer;
 import org.eclipse.edc.boot.system.injection.ObjectFactory;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.DcpProfileRegistry;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.model.DcpProfile;
+import org.eclipse.edc.identityhub.verification.RequiredJtiValidationRule;
 import org.eclipse.edc.issuerservice.spi.issuance.generator.CredentialGeneratorRegistry;
 import org.eclipse.edc.junit.extensions.DependencyInjectionExtension;
 import org.eclipse.edc.spi.EdcException;
@@ -35,12 +36,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat.VC1_0_JWT;
 import static org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat.VC2_0_JOSE;
+import static org.eclipse.edc.identityhub.protocols.dcp.issuer.DcpIssuerCoreExtension.ACCESSTOKEN_JTI_VALIDATION_ACTIVATE;
 import static org.eclipse.edc.identityhub.protocols.dcp.issuer.DcpIssuerCoreExtension.DCP_ISSUER_SELF_ISSUED_TOKEN_CONTEXT;
 import static org.eclipse.edc.identityhub.protocols.dcp.issuer.DcpIssuerCoreExtension.ISSUER_PROFILE;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isA;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -76,6 +79,22 @@ public class DcpIssuerCoreExtensionTest {
 
         verify(tokenValidationRulesRegistry).addRule(eq(DCP_ISSUER_SELF_ISSUED_TOKEN_CONTEXT), isA(IssuerEqualsSubjectRule.class));
         verify(tokenValidationRulesRegistry).addRule(eq(DCP_ISSUER_SELF_ISSUED_TOKEN_CONTEXT), isA(ExpirationIssuedAtValidationRule.class));
+    }
+
+    @Test
+    void verifyTokenValidationRules_jtiCheckIsDefault(ServiceExtensionContext context, ObjectFactory factory) {
+        factory.constructInstance(DcpIssuerCoreExtension.class).initialize(context);
+
+        verify(tokenValidationRulesRegistry).addRule(eq(DCP_ISSUER_SELF_ISSUED_TOKEN_CONTEXT), isA(RequiredJtiValidationRule.class));
+    }
+
+    @Test
+    void verifyTokenValidationRules_jtiCheckSwitchedOff(ServiceExtensionContext context, ObjectFactory factory) {
+        when(context.getConfig()).thenReturn(ConfigFactory.fromMap(Map.of(ACCESSTOKEN_JTI_VALIDATION_ACTIVATE, "false")));
+
+        factory.constructInstance(DcpIssuerCoreExtension.class).initialize(context);
+
+        verify(tokenValidationRulesRegistry, never()).addRule(any(), isA(RequiredJtiValidationRule.class));
     }
 
     @Test

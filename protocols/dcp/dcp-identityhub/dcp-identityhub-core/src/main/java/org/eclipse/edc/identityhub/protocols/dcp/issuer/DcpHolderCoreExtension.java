@@ -59,7 +59,7 @@ public class DcpHolderCoreExtension implements ServiceExtension {
     private TokenValidationService tokenValidationService;
     @Inject
     private DidPublicKeyResolver didPublicKeyResolver;
-    @Setting(description = "Activates the JTI check: access tokens can only be used once to guard against replay attacks", defaultValue = "false", key = ACCESSTOKEN_JTI_VALIDATION_ACTIVATE)
+    @Setting(description = "Activates the JTI check: access tokens can only be used once to guard against replay attacks", defaultValue = "true", key = ACCESSTOKEN_JTI_VALIDATION_ACTIVATE)
     private boolean activateJtiCheck;
 
     @Inject(required = false)

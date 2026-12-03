@@ -453,9 +453,8 @@ public class DcpCredentialRequestApiEndToEndTest {
 
         }
 
-        // TOK-12: with edc.iam.accesstoken.jti.validation=true on the issuer runtime, sending two requests with the SAME jti in the SI token -> second request 401.
-        // NOTE: the issuer runtime used here already enables jti validation (DefaultRuntimes.Issuer.config() sets
-        // edc.iam.accesstoken.jti.validation=true), so no dedicated config-variant runtime is required.
+        // TOK-12: sending two requests with the SAME jti in the SI token -> second request 401. The jti check is active
+        // by default.
         @Test
         @DisplayName("TOK-12: replaying an SI token with the same jti is rejected with 401 on the second request")
         void requestCredential_jtiReplay_shouldReturn401(IssuerService issuer, HolderService holderService) throws JOSEException {

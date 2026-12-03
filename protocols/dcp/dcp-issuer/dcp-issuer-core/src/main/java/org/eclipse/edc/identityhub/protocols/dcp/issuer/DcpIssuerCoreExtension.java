@@ -139,7 +139,7 @@ public class DcpIssuerCoreExtension implements ServiceExtension {
             "(VCDM 1.1 StatusList2021). It determines the kind of status list that holds the status of the issued credentials, whatever their format.",
             defaultValue = DCP_PROFILE_VC20, key = ISSUER_PROFILE)
     private String profileName;
-    @Setting(description = "Activates the JTI check: access tokens can only be used once to guard against replay attacks", defaultValue = "false", key = ACCESSTOKEN_JTI_VALIDATION_ACTIVATE)
+    @Setting(description = "Activates the JTI check: access tokens can only be used once to guard against replay attacks", defaultValue = "true", key = ACCESSTOKEN_JTI_VALIDATION_ACTIVATE)
     private boolean activateJtiCheck;
     @Inject(required = false)
     private JtiValidationStore jtiValidationStore;
