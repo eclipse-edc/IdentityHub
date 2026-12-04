@@ -9,11 +9,13 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - status list managers per status list type
  *
  */
 
 package org.eclipse.edc.issuerservice.credentials;
 
+import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialStatus;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredential;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCredentialResource;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.store.CredentialStore;
@@ -23,6 +25,7 @@ import org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListCreden
 import org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListInfo;
 import org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListInfoFactoryRegistry;
 import org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListManager;
+import org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListManagerRegistry;
 import org.eclipse.edc.spi.EdcException;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.query.QuerySpec;
@@ -40,8 +43,9 @@ import static org.eclipse.edc.spi.result.ServiceResult.unexpected;
 
 /**
  * {@link CredentialStatusService} that assigns issued credentials an entry on the active status list credential of the
- * {@link StatusListManager}. It reads and changes the status of a credential through a {@link StatusListInfo}, created
- * by the factory that the {@link StatusListInfoFactoryRegistry} holds for the type of its {@code credentialStatus}.
+ * {@link StatusListManager} for their status list type, which the {@link StatusListManagerRegistry} holds. It reads and
+ * changes the status of a credential through a {@link StatusListInfo}, created by the factory that the
+ * {@link StatusListInfoFactoryRegistry} holds for the type of its {@code credentialStatus}.
  * Only revocation is supported: suspending and resuming throw an {@link UnsupportedOperationException}.
  */
 public class CredentialStatusServiceImpl implements CredentialStatusService {
@@ -49,22 +53,27 @@ public class CredentialStatusServiceImpl implements CredentialStatusService {
     private final TransactionContext transactionContext;
     private final Monitor monitor;
     private final StatusListInfoFactoryRegistry statusListInfoFactoryRegistry;
-    private final StatusListManager statusListManager;
+    private final StatusListManagerRegistry statusListManagerRegistry;
     private final StatusListCredentialPublisher statusListCredentialPublisher;
 
     public CredentialStatusServiceImpl(CredentialStore credentialStore, TransactionContext transactionContext, Monitor monitor,
-                                       StatusListInfoFactoryRegistry statusListInfoFactoryRegistry, StatusListManager statusListManager,
+                                       StatusListInfoFactoryRegistry statusListInfoFactoryRegistry, StatusListManagerRegistry statusListManagerRegistry,
                                        StatusListCredentialPublisher statusListCredentialPublisher) {
         this.credentialStore = credentialStore;
         this.transactionContext = transactionContext;
         this.monitor = monitor;
         this.statusListInfoFactoryRegistry = statusListInfoFactoryRegistry;
-        this.statusListManager = statusListManager;
+        this.statusListManagerRegistry = statusListManagerRegistry;
         this.statusListCredentialPublisher = statusListCredentialPublisher;
     }
 
     @Override
-    public ServiceResult<VerifiableCredential> addCredential(String participantContextId, VerifiableCredential credential) {
+    public ServiceResult<VerifiableCredential> addCredential(String participantContextId, VerifiableCredential credential, String statusListType) {
+        var managerResult = getManager(statusListType);
+        if (managerResult.failed()) {
+            return managerResult.mapFailure();
+        }
+        var statusListManager = managerResult.getContent();
         // reading the index and incrementing it happen in one transaction, during which the status list credential stays
         // locked: otherwise another runtime could hand out the same index to another credential
         return transactionContext.execute(() -> {
@@ -87,9 +96,15 @@ public class CredentialStatusServiceImpl implements CredentialStatusService {
         try {
             return transactionContext.execute(() -> {
 
-                var result = getCredential(participantContextId, holderCredentialId)
-                        .compose(this::getRevocationInfo);
+                var revocationStatus = getCredential(participantContextId, holderCredentialId)
+                        .compose(this::getRevocationStatus);
+                if (revocationStatus.failed()) {
+                    return revocationStatus.mapFailure();
+                }
+                // the status list of the credential may be of another type than those of new credentials
+                var statusListType = revocationStatus.getContent().type();
 
+                var result = createInfo(revocationStatus.getContent());
                 if (result.failed()) {
                     return result.mapFailure();
                 }
@@ -110,7 +125,7 @@ public class CredentialStatusServiceImpl implements CredentialStatusService {
                     return unexpected(setStatusResult.getFailureDetail());
                 }
 
-                return updateStatusCredential(revocationInfo.statusListCredential())
+                return updateStatusCredential(statusListType, revocationInfo.statusListCredential())
                         .compose(updatedStatusListCredential -> getCredential(participantContextId, holderCredentialId)
                                 .onSuccess(VerifiableCredentialResource::revoke)
                                 .compose(userCredential -> update(updatedStatusListCredential, userCredential))
@@ -187,24 +202,30 @@ public class CredentialStatusServiceImpl implements CredentialStatusService {
      * updates the status list credential with the new bitstring. For this, the status list credential is converted into
      * a JWT and signed with the private key.
      */
-    private ServiceResult<VerifiableCredentialResource> updateStatusCredential(VerifiableCredentialResource credentialResource) {
+    private ServiceResult<VerifiableCredentialResource> updateStatusCredential(String statusListType, VerifiableCredentialResource credentialResource) {
         // signing it again renews its validity, and extends a status list that is shorter than configured
-        return statusListManager.renew(credentialResource);
+        return getManager(statusListType).compose(manager -> manager.renew(credentialResource));
+    }
+
+    private ServiceResult<StatusListManager> getManager(String statusListType) {
+        return ofNullable(statusListManagerRegistry.getManager(statusListType))
+                .map(ServiceResult::success)
+                .orElseGet(() -> unexpected("No StatusListManager found for status list type '%s'".formatted(statusListType)));
     }
 
     private ServiceResult<StatusListInfo> getRevocationInfo(VerifiableCredentialResource resource) {
-        var statusObjects = resource.getVerifiableCredential().credential().getCredentialStatus();
+        return getRevocationStatus(resource).compose(this::createInfo);
+    }
 
-        var revocationStatus = statusObjects.stream()
+    private ServiceResult<CredentialStatus> getRevocationStatus(VerifiableCredentialResource resource) {
+        return resource.getVerifiableCredential().credential().getCredentialStatus().stream()
                 .filter(st -> st.additionalProperties().values().stream().anyMatch(v -> v.toString().endsWith(BitstringConstants.REVOCATION)))
-                .findFirst();
+                .findFirst()
+                .map(ServiceResult::success)
+                .orElseGet(() -> badRequest("Credential did not contain a credentialStatus object with 'statusPurpose = revocation'"));
+    }
 
-        if (revocationStatus.isEmpty()) {
-            return badRequest("Credential did not contain a credentialStatus object with 'statusPurpose = revocation'");
-        }
-
-        var status = revocationStatus.get();
-
+    private ServiceResult<StatusListInfo> createInfo(CredentialStatus status) {
         return ofNullable(statusListInfoFactoryRegistry.getInfoFactory(status.type()))
                 .map(statusListInfoServiceResult -> statusListInfoServiceResult.create(status))
                 .orElseGet(() -> badRequest("No StatusList implementation for type '%s' found.".formatted(status.type())));

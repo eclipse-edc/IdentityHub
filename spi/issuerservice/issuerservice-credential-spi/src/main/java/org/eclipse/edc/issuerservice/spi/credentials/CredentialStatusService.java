@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - status list managers per status list type
  *
  */
 
@@ -37,9 +38,11 @@ public interface CredentialStatusService {
      *
      * @param participantContextId The ID of the participant context (=tenant) within the IssuerService
      * @param credential           The credential, which should be added to the status list credential. Will be modified.
+     * @param statusListType       The type of the {@code credentialStatus} entry the credential gets, i.e. the status list
+     *                             type of its DCP profile, e.g. {@code BitstringStatusListEntry}
      * @return The modified verifiable credential, including the credentialStatus entry.
      */
-    ServiceResult<VerifiableCredential> addCredential(String participantContextId, VerifiableCredential credential);
+    ServiceResult<VerifiableCredential> addCredential(String participantContextId, VerifiableCredential credential, String statusListType);
 
     /**
      * Revokes a credential by adding its ID to the revocation list credential. Implementations may choose to also track

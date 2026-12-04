@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - status list managers per status list type
  *
  */
 
@@ -26,6 +27,7 @@ import org.eclipse.edc.identityhub.protocols.dcp.spi.DcpProfileRegistry;
 import org.eclipse.edc.identityhub.spi.authentication.ParticipantSecureTokenService;
 import org.eclipse.edc.identityhub.statemachine.IdentityHubStateMachineConfiguration;
 import org.eclipse.edc.identityhub.verification.RequiredJtiValidationRule;
+import org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListManagerRegistry;
 import org.eclipse.edc.issuerservice.spi.holder.store.HolderStore;
 import org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationPipeline;
 import org.eclipse.edc.issuerservice.spi.issuance.credentialdefinition.CredentialDefinitionService;
@@ -135,6 +137,8 @@ public class DcpIssuerCoreExtension implements ServiceExtension {
     private DcpProfileRegistry profileRegistry;
     @Inject
     private CredentialGeneratorRegistry credentialGeneratorRegistry;
+    @Inject
+    private StatusListManagerRegistry statusListManagerRegistry;
     @Setting(description = "The DCP profile of the issuer, e.g. 'vc20-bssl/jwt' (VCDM 2.0 Bitstring Status List) or 'vc11-sl2021/jwt' " +
             "(VCDM 1.1 StatusList2021). It determines the kind of status list that holds the status of the issued credentials, whatever their format.",
             defaultValue = DCP_PROFILE_VC20, key = ISSUER_PROFILE)
@@ -166,9 +170,9 @@ public class DcpIssuerCoreExtension implements ServiceExtension {
     }
 
     /**
-     * Rejects a profile that is not registered, or whose format cannot be generated, so that the runtime does not start
-     * with it. Profiles can be registered by other extensions until now. Whether its status list type can be handled is
-     * up to the status list manager.
+     * Rejects a profile that is not registered, whose format cannot be generated, or whose status list type has no
+     * status list manager, so that the runtime does not start with it. Profiles can be registered by other extensions
+     * until now.
      */
     @Override
     public void prepare() {
@@ -179,6 +183,10 @@ public class DcpIssuerCoreExtension implements ServiceExtension {
         if (!credentialGeneratorRegistry.supports(profile.format())) {
             throw new EdcException("The DCP profile '%s' ('%s') cannot be handled, there is no credential generator for its format %s"
                     .formatted(profileName, ISSUER_PROFILE, profile.format()));
+        }
+        if (statusListManagerRegistry.getManager(profile.statusListType()) == null) {
+            throw new EdcException("The DCP profile '%s' ('%s') cannot be handled, there is no status list manager for its status list type %s"
+                    .formatted(profileName, ISSUER_PROFILE, profile.statusListType()));
         }
     }
 

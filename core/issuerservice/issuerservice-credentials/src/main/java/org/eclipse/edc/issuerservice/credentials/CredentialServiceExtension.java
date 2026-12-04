@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - status list managers per status list type
  *
  */
 
@@ -27,7 +28,7 @@ import org.eclipse.edc.issuerservice.spi.credentials.CredentialStatusService;
 import org.eclipse.edc.issuerservice.spi.credentials.IssuerCredentialOfferService;
 import org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListCredentialPublisher;
 import org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListInfoFactoryRegistry;
-import org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListManager;
+import org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListManagerRegistry;
 import org.eclipse.edc.issuerservice.spi.holder.store.HolderStore;
 import org.eclipse.edc.jsonld.spi.JsonLd;
 import org.eclipse.edc.runtime.metamodel.annotation.Extension;
@@ -73,7 +74,7 @@ public class CredentialServiceExtension implements ServiceExtension {
     @Inject
     private StatusListInfoFactoryRegistry statusListInfoFactoryRegistry;
     @Inject
-    private StatusListManager statusListManager;
+    private StatusListManagerRegistry statusListManagerRegistry;
     @Inject
     private StatusListCredentialPublisher statusListCredentialPublisher;
     @Inject
@@ -92,7 +93,7 @@ public class CredentialServiceExtension implements ServiceExtension {
             statusListInfoFactoryRegistry.register(type.entryType(), new BitstringStatusListFactory(store, type));
         }
 
-        return new CredentialStatusServiceImpl(store, transactionContext, context.getMonitor(), statusListInfoFactoryRegistry, statusListManager,
+        return new CredentialStatusServiceImpl(store, transactionContext, context.getMonitor(), statusListInfoFactoryRegistry, statusListManagerRegistry,
                 statusListCredentialPublisher);
     }
 

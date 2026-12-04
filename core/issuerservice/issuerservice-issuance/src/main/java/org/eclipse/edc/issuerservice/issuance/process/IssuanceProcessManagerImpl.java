@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - status list managers per status list type
  *
  */
 
@@ -18,6 +19,7 @@ import io.opentelemetry.instrumentation.annotations.WithSpan;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialSubject;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredential;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredentialContainer;
+import org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerProfile;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.CredentialUsage;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VcStatus;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCredentialResource;
@@ -82,6 +84,7 @@ public class IssuanceProcessManagerImpl extends AbstractStateEntityManager<Issua
     private CredentialStore credentialStore;
     private CredentialStorageClient credentialStorageClient;
     private CredentialStatusService credentialStatusService;
+    private DcpIssuerProfile issuerProfile;
     private TransactionContext transactionContext;
 
     private IssuanceProcessManagerImpl() {
@@ -254,9 +257,10 @@ public class IssuanceProcessManagerImpl extends AbstractStateEntityManager<Issua
     @WithSpan(value = "issuance.add-credentials-to-status-list")
     private StatusResult<Collection<VerifiableCredentialContainer>> addCredentialsToStatusList(IssuanceProcess issuanceProcess, Collection<VerifiableCredentialContainer> newCredentials) {
 
+        var statusListType = issuerProfile.get().statusListType();
         var updatedCredentials = new ArrayList<VerifiableCredentialContainer>();
         for (var cred : newCredentials) {
-            var result = credentialStatusService.addCredential(issuanceProcess.getParticipantContextId(), cred.credential());
+            var result = credentialStatusService.addCredential(issuanceProcess.getParticipantContextId(), cred.credential(), statusListType);
             if (result.failed()) {
                 return StatusResult.failure(ResponseStatus.FATAL_ERROR, "Failed to add credential to status list: %s".formatted(result.getFailureDetail()));
             }
@@ -476,6 +480,11 @@ public class IssuanceProcessManagerImpl extends AbstractStateEntityManager<Issua
             return this;
         }
 
+        public Builder issuerProfile(DcpIssuerProfile issuerProfile) {
+            manager.issuerProfile = issuerProfile;
+            return this;
+        }
+
         public Builder vault(Vault vault) {
             manager.vault = vault;
             return this;
@@ -504,6 +513,7 @@ public class IssuanceProcessManagerImpl extends AbstractStateEntityManager<Issua
             Objects.requireNonNull(this.manager.credentialStore, "Credential store");
             Objects.requireNonNull(this.manager.credentialStorageClient, "Credential service client");
             Objects.requireNonNull(this.manager.credentialStatusService, "Credential status service");
+            Objects.requireNonNull(this.manager.issuerProfile, "DcpIssuerProfile");
             Objects.requireNonNull(this.manager.observable, "IssuanceObservable");
             Objects.requireNonNull(this.manager.transactionContext, "TransactionContext");
             return manager;

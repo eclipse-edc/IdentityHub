@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - status list managers per status list type
  *
  */
 
@@ -59,11 +60,12 @@ import static org.eclipse.edc.issuerservice.credentials.statuslist.bitstring.Bit
 import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.filterByParticipantContextId;
 
 /**
- * Manages the bitstring based status lists of an issuer, c.f. {@link StatusListType}. Holder credentials get an entry on
- * a status list of the given type, which the DCP profile of the issuer names. Status lists of other types, e.g. those
- * created under another profile before, are still renewed, so that the status of their credentials can be verified.
+ * {@link StatusListManager} for both <a href="https://www.w3.org/TR/vc-bitstring-status-list/">Bitstring Status List</a>
+ * (VCDM 2.0) and <a href="https://www.w3.org/TR/2023/WD-vc-status-list-20230427/">StatusList2021</a> (VCDM 1.1). Both
+ * hold one revocation bit per holder credential in a compressed bitstring. An instance manages the status lists of the
+ * {@link StatusListType} it is created with, which determines their format, data model, types and encoding.
  */
-public class BitstringStatusListManager implements StatusListManager {
+public class StatusListManagerImpl implements StatusListManager {
 
     /**
      * the length of the bitstring in the status list credential, i.e. its number of entries
@@ -80,7 +82,7 @@ public class BitstringStatusListManager implements StatusListManager {
     private final Monitor monitor;
     private final StatusListType type;
 
-    public BitstringStatusListManager(StatusListType type,
+    public StatusListManagerImpl(StatusListType type,
                                       CredentialStore store,
                                       TransactionContext transactionContext,
                                       CredentialGeneratorRegistry credentialGenerator,
@@ -174,19 +176,17 @@ public class BitstringStatusListManager implements StatusListManager {
     }
 
     /**
-     * Renews the status list credentials of all participant contexts that expire within the given time, so that they do
-     * not expire while nothing else changes them. Each one is locked while it is renewed, and skipped if another runtime
-     * renewed it in the meantime. A status list credential that cannot be renewed is skipped, and attempted again on the
-     * next call.
+     * Renews the status list credentials of this manager's type of all participant contexts that expire within the given
+     * time, so that they do not expire while nothing else changes them. Each one is locked while it is renewed, and
+     * skipped if another runtime renewed it in the meantime. A status list credential that cannot be renewed is skipped,
+     * and attempted again on the next call.
      */
     public void renewExpiring(Duration within) {
         var deadline = clock.instant().plus(within);
         var expiring = new ArrayList<StatusListKey>();
-        for (var listType : StatusListType.values()) {
-            QueryPages.forEachPage(allStatusLists(listType), PAGE_SIZE, this::query, VerifiableCredentialResource::getId,
-                    page -> page.stream().filter(statusList -> expiresBefore(statusList, deadline))
-                            .forEach(statusList -> expiring.add(new StatusListKey(statusList.getParticipantContextId(), statusList.getId()))));
-        }
+        QueryPages.forEachPage(allStatusLists(), PAGE_SIZE, this::query, VerifiableCredentialResource::getId,
+                page -> page.stream().filter(statusList -> expiresBefore(statusList, deadline))
+                        .forEach(statusList -> expiring.add(new StatusListKey(statusList.getParticipantContextId(), statusList.getId()))));
 
         for (var statusList : expiring) {
             try {
@@ -522,9 +522,9 @@ public class BitstringStatusListManager implements StatusListManager {
         return !isFull(statusListCredential);
     }
 
-    private QuerySpec allStatusLists(StatusListType listType) {
+    private QuerySpec allStatusLists() {
         return QuerySpec.Builder.newInstance()
-                .filter(new Criterion("verifiableCredential.credential.credentialSubject.type", "=", listType.subjectType()))
+                .filter(new Criterion("verifiableCredential.credential.credentialSubject.type", "=", type.subjectType()))
                 .filter(new Criterion("usage", "=", CredentialUsage.StatusList.toString()))
                 .build();
     }

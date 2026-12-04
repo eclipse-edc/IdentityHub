@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - status list managers per status list type
  *
  */
 
@@ -18,6 +19,7 @@ import org.eclipse.edc.boot.system.injection.ObjectFactory;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.DcpProfileRegistry;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.model.DcpProfile;
 import org.eclipse.edc.identityhub.verification.RequiredJtiValidationRule;
+import org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListManagerRegistry;
 import org.eclipse.edc.issuerservice.spi.issuance.generator.CredentialGeneratorRegistry;
 import org.eclipse.edc.junit.extensions.DependencyInjectionExtension;
 import org.eclipse.edc.spi.EdcException;
@@ -54,15 +56,18 @@ public class DcpIssuerCoreExtensionTest {
     private final TokenValidationRulesRegistry tokenValidationRulesRegistry = mock();
     private final DcpProfileRegistry profileRegistry = mock();
     private final CredentialGeneratorRegistry credentialGeneratorRegistry = mock();
+    private final StatusListManagerRegistry statusListManagerRegistry = mock();
 
     @BeforeEach
     void setUp(ServiceExtensionContext context) {
         context.registerService(TokenValidationRulesRegistry.class, tokenValidationRulesRegistry);
         context.registerService(DcpProfileRegistry.class, profileRegistry);
         context.registerService(CredentialGeneratorRegistry.class, credentialGeneratorRegistry);
+        context.registerService(StatusListManagerRegistry.class, statusListManagerRegistry);
         when(profileRegistry.getProfile("vc20-bssl/jwt")).thenReturn(new DcpProfile("vc20-bssl/jwt", VC2_0_JOSE, "BitstringStatusListEntry"));
         when(profileRegistry.getProfile("vc11-sl2021/jwt")).thenReturn(new DcpProfile("vc11-sl2021/jwt", VC1_0_JWT, "StatusList2021Entry"));
         when(credentialGeneratorRegistry.supports(any())).thenReturn(true);
+        when(statusListManagerRegistry.getManager(any())).thenReturn(mock());
     }
 
     @Test
@@ -131,5 +136,14 @@ public class DcpIssuerCoreExtensionTest {
         var extension = factory.constructInstance(DcpIssuerCoreExtension.class);
 
         assertThatThrownBy(extension::prepare).isInstanceOf(EdcException.class).hasMessageContaining("VC2_0_JOSE");
+    }
+
+    @Test
+    void prepare_whenStatusListTypeOfProfileHasNoManager_shouldFail(ServiceExtensionContext context, ObjectFactory factory) {
+        when(statusListManagerRegistry.getManager("BitstringStatusListEntry")).thenReturn(null);
+        var extension = factory.constructInstance(DcpIssuerCoreExtension.class);
+
+        assertThatThrownBy(extension::prepare).isInstanceOf(EdcException.class)
+                .hasMessageContaining("'vc20-bssl/jwt'").hasMessageContaining("BitstringStatusListEntry");
     }
 }
