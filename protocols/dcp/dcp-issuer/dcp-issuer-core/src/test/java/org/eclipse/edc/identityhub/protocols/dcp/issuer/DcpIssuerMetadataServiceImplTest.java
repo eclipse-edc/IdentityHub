@@ -9,26 +9,31 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
 package org.eclipse.edc.identityhub.protocols.dcp.issuer;
 
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat;
-import org.eclipse.edc.identityhub.protocols.dcp.spi.DcpProfileRegistry;
+import org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerProfiles;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialObject;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.model.DcpProfile;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
 import org.eclipse.edc.issuerservice.spi.issuance.credentialdefinition.CredentialDefinitionService;
 import org.eclipse.edc.issuerservice.spi.issuance.model.CredentialDefinition;
+import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.spi.result.ServiceResult;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -40,14 +45,24 @@ class DcpIssuerMetadataServiceImplTest {
     private static final String SCHEMA_URL = "https://example.org/schemas/membership.json";
 
     private final CredentialDefinitionService credentialDefinitionService = mock();
-    private final DcpProfileRegistry profileRegistry = mock();
-    private final DcpIssuerMetadataServiceImpl service = new DcpIssuerMetadataServiceImpl(credentialDefinitionService, profileRegistry);
+    private static final DcpProfile VC11 = new DcpProfile("vc11-sl2021/jwt", CredentialFormat.VC1_0_JWT, "StatusList2021Entry");
+    private static final DcpProfile VC20 = new DcpProfile("vc20-bssl/jwt", CredentialFormat.VC2_0_JOSE, "BitstringStatusListEntry");
+
+    private final DcpIssuerProfiles issuerProfiles = mock();
+    private final DcpIssuerMetadataServiceImpl service = new DcpIssuerMetadataServiceImpl(credentialDefinitionService, issuerProfiles);
 
     private final IdentityHubParticipantContext participantContext = IdentityHubParticipantContext.Builder.newInstance()
             .participantContextId(PARTICIPANT_CONTEXT_ID)
             .did(ISSUER_DID)
             .apiTokenAlias("apiAlias")
             .build();
+
+    @BeforeEach
+    void setUp() {
+        when(issuerProfiles.resolve(anyString())).thenReturn(Result.failure("not supported"));
+        when(issuerProfiles.resolve(VC11.name())).thenReturn(Result.success(VC11));
+        when(issuerProfiles.resolve(VC20.name())).thenReturn(Result.success(VC20));
+    }
 
     // IS-META-01: the metadata reports the issuer DID and one CredentialObject per configured definition
     @Test
@@ -94,25 +109,46 @@ class DcpIssuerMetadataServiceImplTest {
         assertThat(first.getIssuancePolicy().getId()).isEqualTo(second.getIssuancePolicy().getId());
     }
 
+    @Test
+    void getIssuerMetadata_shouldAdvertiseProfileOfEachDefinition() {
+        stubDefinitions(credentialDefinition(), credentialDefinition("other-definition", VC20));
+
+        var credentialsSupported = service.getIssuerMetadata(participantContext).getContent().getCredentialsSupported();
+
+        assertThat(credentialsSupported).extracting(CredentialObject::getId, CredentialObject::getProfile)
+                .containsExactlyInAnyOrder(tuple(DEFINITION_ID, VC11.name()), tuple("other-definition", VC20.name()));
+    }
+
+    @Test
+    void getIssuerMetadata_shouldLeaveOutDefinitionsWhoseProfileIsNotSupported() {
+        stubDefinitions(credentialDefinition(), credentialDefinition("other-definition", new DcpProfile("vc99-other/jwt", CredentialFormat.VC2_0_JOSE, "OtherEntry")));
+
+        var credentialsSupported = service.getIssuerMetadata(participantContext).getContent().getCredentialsSupported();
+
+        assertThat(credentialsSupported).extracting(CredentialObject::getId).containsExactly(DEFINITION_ID);
+    }
+
     private CredentialObject single(java.util.Collection<CredentialObject> credentialObjects) {
         assertThat(credentialObjects).hasSize(1);
         return credentialObjects.iterator().next();
     }
 
     private void stubDefinitions(CredentialDefinition... definitions) {
-        when(profileRegistry.profilesFor(CredentialFormat.VC1_0_JWT))
-                .thenReturn(List.of(new DcpProfile("vc11-sl2021/jwt", CredentialFormat.VC1_0_JWT, "StatusList2021Entry")));
         when(credentialDefinitionService.queryCredentialDefinitions(any())).thenReturn(ServiceResult.success(List.of(definitions)));
     }
 
     private CredentialDefinition credentialDefinition() {
+        return credentialDefinition(DEFINITION_ID, VC11);
+    }
+
+    private CredentialDefinition credentialDefinition(String id, DcpProfile profile) {
         return CredentialDefinition.Builder.newInstance()
-                .id(DEFINITION_ID)
+                .id(id)
                 .credentialType("MembershipCredential")
                 .jsonSchemaUrl(SCHEMA_URL)
                 .jsonSchema("{}")
                 .participantContextId(PARTICIPANT_CONTEXT_ID)
-                .formatFrom(CredentialFormat.VC1_0_JWT)
+                .profile(profile.name())
                 .build();
     }
 }

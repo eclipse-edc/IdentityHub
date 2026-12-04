@@ -10,6 +10,7 @@
  *  Contributors:
  *       Cofinity-X - initial API and implementation
  *       Metaform Systems Inc. - status list managers per status list type
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
@@ -19,7 +20,7 @@ import io.opentelemetry.instrumentation.annotations.WithSpan;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialSubject;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredential;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredentialContainer;
-import org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerProfile;
+import org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerProfiles;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.CredentialUsage;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VcStatus;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCredentialResource;
@@ -51,10 +52,12 @@ import org.eclipse.edc.transaction.spi.TransactionContext;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCredentialResource.METADATA_ISSUANCE_PROCESS_ID;
 import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.filterByParticipantContextId;
@@ -84,7 +87,7 @@ public class IssuanceProcessManagerImpl extends AbstractStateEntityManager<Issua
     private CredentialStore credentialStore;
     private CredentialStorageClient credentialStorageClient;
     private CredentialStatusService credentialStatusService;
-    private DcpIssuerProfile issuerProfile;
+    private DcpIssuerProfiles issuerProfiles;
     private TransactionContext transactionContext;
 
     private IssuanceProcessManagerImpl() {
@@ -251,16 +254,16 @@ public class IssuanceProcessManagerImpl extends AbstractStateEntityManager<Issua
     }
 
     /**
-     * Adds a status list entry to each credential. The credentials are not signed again here, but each time they are
-     * delivered.
+     * Adds a status list entry to each credential, on a status list of the type of the DCP profile of its credential
+     * definition. The credentials are not signed again here, but each time they are delivered.
      */
     @WithSpan(value = "issuance.add-credentials-to-status-list")
-    private StatusResult<Collection<VerifiableCredentialContainer>> addCredentialsToStatusList(IssuanceProcess issuanceProcess, Collection<VerifiableCredentialContainer> newCredentials) {
+    private StatusResult<Collection<VerifiableCredentialContainer>> addCredentialsToStatusList(IssuanceProcess issuanceProcess, List<GeneratedCredential> newCredentials) {
 
-        var statusListType = issuerProfile.get().statusListType();
         var updatedCredentials = new ArrayList<VerifiableCredentialContainer>();
-        for (var cred : newCredentials) {
-            var result = credentialStatusService.addCredential(issuanceProcess.getParticipantContextId(), cred.credential(), statusListType);
+        for (var generated : newCredentials) {
+            var cred = generated.container();
+            var result = credentialStatusService.addCredential(issuanceProcess.getParticipantContextId(), cred.credential(), generated.statusListType());
             if (result.failed()) {
                 return StatusResult.failure(ResponseStatus.FATAL_ERROR, "Failed to add credential to status list: %s".formatted(result.getFailureDetail()));
             }
@@ -270,20 +273,59 @@ public class IssuanceProcessManagerImpl extends AbstractStateEntityManager<Issua
     }
 
 
-    private StatusResult<Collection<VerifiableCredentialContainer>> generateCredential(IssuanceProcess process) {
-        return StatusResult.from(fetchCredentialDefinitions(process))
-                .compose(credentialDefinitions -> generateCredential(process, credentialDefinitions))
-                .onSuccess(creds -> observable.invokeForEach(l -> l.generated(process, creds)));
+    private StatusResult<List<GeneratedCredential>> generateCredential(IssuanceProcess process) {
+        var credentialDefinitions = fetchCredentialDefinitions(process);
+        if (credentialDefinitions.failed()) {
+            return StatusResult.<List<GeneratedCredential>>from(credentialDefinitions.mapFailure());
+        }
+        var definitions = List.copyOf(credentialDefinitions.getContent());
+        var statusListTypes = statusListTypes(definitions);
+        if (statusListTypes.failed()) {
+            return statusListTypes.mapFailure();
+        }
+        var generated = generateCredential(process, definitions);
+        if (generated.failed()) {
+            return generated.mapFailure();
+        }
+        var credentials = generated.getContent();
+        if (credentials.size() != definitions.size()) {
+            return StatusResult.failure(ResponseStatus.FATAL_ERROR, "%d credentials were generated for the %d credential definitions of issuance process '%s'"
+                    .formatted(credentials.size(), definitions.size(), process.getId()));
+        }
+        observable.invokeForEach(l -> l.generated(process, credentials));
+        return StatusResult.success(IntStream.range(0, credentials.size())
+                .mapToObj(i -> new GeneratedCredential(credentials.get(i), statusListTypes.getContent().get(i)))
+                .toList());
     }
 
-    private StatusResult<Collection<VerifiableCredentialContainer>> generateCredential(IssuanceProcess process, Collection<CredentialDefinition> credentialDefinitions) {
+    /**
+     * Determines the status list type of each credential definition from its DCP profile. A definition whose profile the
+     * issuer does not support anymore cannot be issued.
+     */
+    private StatusResult<List<String>> statusListTypes(List<CredentialDefinition> credentialDefinitions) {
+        var statusListTypes = new ArrayList<String>();
+        for (var credentialDefinition : credentialDefinitions) {
+            var profile = issuerProfiles.resolve(credentialDefinition.getProfile());
+            if (profile.failed()) {
+                return StatusResult.failure(ResponseStatus.FATAL_ERROR, "Credential definition '%s' cannot be issued: %s"
+                        .formatted(credentialDefinition.getId(), profile.getFailureDetail()));
+            }
+            statusListTypes.add(profile.getContent().statusListType());
+        }
+        return StatusResult.success(statusListTypes);
+    }
+
+    /**
+     * Generates a credential for each credential definition, in the same order.
+     */
+    private StatusResult<List<VerifiableCredentialContainer>> generateCredential(IssuanceProcess process, List<CredentialDefinition> credentialDefinitions) {
         var requests = credentialDefinitions.stream()
                 .map(credentialDefinition -> new CredentialGenerationRequest(credentialDefinition, process.getCredentialFormats().get(credentialDefinition.getId())))
                 .toList();
 
         var result = credentialGenerator.generateCredentials(process.getParticipantContextId(), process.getHolderId(), requests, process.getClaims());
         if (result.succeeded()) {
-            return StatusResult.success(result.getContent());
+            return StatusResult.success(List.copyOf(result.getContent()));
         } else {
             return StatusResult.failure(ResponseStatus.ERROR_RETRY, result.getFailureDetail());
         }
@@ -443,6 +485,12 @@ public class IssuanceProcessManagerImpl extends AbstractStateEntityManager<Issua
                 .build();
     }
 
+    /**
+     * A generated credential and the type of the status list it gets an entry on.
+     */
+    private record GeneratedCredential(VerifiableCredentialContainer container, String statusListType) {
+    }
+
     public static class Builder
             extends AbstractStateEntityManager.Builder<IssuanceProcess, IssuanceProcessStore, IssuanceProcessManagerImpl, Builder> {
 
@@ -480,8 +528,8 @@ public class IssuanceProcessManagerImpl extends AbstractStateEntityManager<Issua
             return this;
         }
 
-        public Builder issuerProfile(DcpIssuerProfile issuerProfile) {
-            manager.issuerProfile = issuerProfile;
+        public Builder issuerProfiles(DcpIssuerProfiles issuerProfiles) {
+            manager.issuerProfiles = issuerProfiles;
             return this;
         }
 
@@ -513,7 +561,7 @@ public class IssuanceProcessManagerImpl extends AbstractStateEntityManager<Issua
             Objects.requireNonNull(this.manager.credentialStore, "Credential store");
             Objects.requireNonNull(this.manager.credentialStorageClient, "Credential service client");
             Objects.requireNonNull(this.manager.credentialStatusService, "Credential status service");
-            Objects.requireNonNull(this.manager.issuerProfile, "DcpIssuerProfile");
+            Objects.requireNonNull(this.manager.issuerProfiles, "DcpIssuerProfiles");
             Objects.requireNonNull(this.manager.observable, "IssuanceObservable");
             Objects.requireNonNull(this.manager.transactionContext, "TransactionContext");
             return manager;
