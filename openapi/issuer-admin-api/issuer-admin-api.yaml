@@ -5,7 +5,7 @@ info:
   license:
     name: "The Apache License, Version 2.0"
     url: http://www.apache.org/licenses/LICENSE-2.0.txt
-  version: 1.1.0
+  version: 1.2.0
 servers:
 - url: /
 paths:
@@ -153,6 +153,41 @@ paths:
                   $ref: "#/components/schemas/ApiErrorDetail"
         "404":
           description: The attestation or the participant was not found.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApiErrorDetail"
+  /v1/dcp-profiles:
+    get:
+      tags:
+      - Issuer Service DCP Profiles Admin API
+      description: "Lists the DCP profiles registered in the runtime, in registration\
+        \ order. A profile is 'enabled' if the issuer supports it, i.e. credential\
+        \ definitions can use it."
+      operationId: getDcpProfiles
+      responses:
+        "200":
+          description: The DCP profiles.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DcpProfileDto"
+        "401":
+          description: "The request could not be completed, because either the authentication\
+            \ was missing or was not valid."
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApiErrorDetail"
+        "403":
+          description: "The request could not be completed, because the required scope\
+            \ is missing."
           content:
             application/json:
               schema:
@@ -1240,6 +1275,17 @@ components:
           additionalProperties:
             type: object
         type:
+          type: string
+    DcpProfileDto:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        format:
+          type: string
+        name:
+          type: string
+        statusListType:
           type: string
     MappingDefinition:
       type: object
