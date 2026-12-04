@@ -18,6 +18,10 @@ import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat;
 
 /**
  * Represents a DCP profile identified by an alias and identifies a combination of a credential format and a status list type.
+ * Please read the <a href="https://eclipse-dataspace-dcp.github.io/decentralized-claims-protocol/v1.0.1/#dcp-profile-definitions">Profile section</a> of
+ * the DCP specification for more information.
+ *
+ * @see CredentialFormat
  */
 public record DcpProfile(String name, CredentialFormat format, String statusListType) {
 }

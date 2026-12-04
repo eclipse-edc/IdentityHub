@@ -182,7 +182,7 @@ public class DcpCredentialOfferApiEndToEndTest {
                             "operator", "eq",
                             "value", true)))
                     .participantContextId(ISSUER_ID)
-                    .formatFrom(VC2_0_JOSE)
+                    .profile("vc20-bssl/jwt")
                     .build();
             credentialDefinitionService.createCredentialDefinition(credentialDefinition);
 

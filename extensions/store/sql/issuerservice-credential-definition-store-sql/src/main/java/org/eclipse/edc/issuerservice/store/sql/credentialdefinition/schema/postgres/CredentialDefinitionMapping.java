@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
@@ -37,7 +38,7 @@ public class CredentialDefinitionMapping extends TranslationMapping {
         add("jsonSchema", new JsonFieldTranslator(statements.getJsonSchemaColumn()));
         add("jsonSchemaUrl", statements.getJsonSchemaUrlColumn());
         add("validity", statements.getValidityColumn());
-        add("format", statements.getFormatsColumn());
+        add("profile", statements.getProfileColumn());
         add("attestations", new JsonArrayTranslator(statements.getAttestationsColumn()));
         add("rules", new JsonFieldTranslator(RULES_ALIAS));
         add("mappings", new JsonFieldTranslator(MAPPING_ALIAS));

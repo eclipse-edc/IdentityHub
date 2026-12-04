@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
@@ -16,8 +17,8 @@ package org.eclipse.edc.identityhub.protocols.dcp.issuer;
 
 import io.opentelemetry.instrumentation.annotations.WithSpan;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat;
+import org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerProfiles;
 import org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerService;
-import org.eclipse.edc.identityhub.protocols.dcp.spi.DcpProfileRegistry;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialRequestMessage;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialRequestSpecifier;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.model.DcpRequestContext;
@@ -49,7 +50,8 @@ import static java.util.Optional.ofNullable;
 /**
  * {@link DcpIssuerService} that looks up the requested credential definitions in the participant context, evaluates
  * their attestations and rules for the Holder and, if they pass, saves an {@link IssuanceProcess} in state
- * {@link IssuanceProcessStates#APPROVED}. A request whose {@code holderPid} the same Holder used before is answered
+ * {@link IssuanceProcessStates#APPROVED}. A definition is issued in the format of its DCP profile, and only while the
+ * issuer supports that profile. A request whose {@code holderPid} the same Holder used before is answered
  * with the existing process. The Holder's access token is kept in the {@link Vault} under the ID of the process.
  */
 public class DcpIssuerServiceImpl implements DcpIssuerService {
@@ -59,7 +61,7 @@ public class DcpIssuerServiceImpl implements DcpIssuerService {
     private final IssuanceProcessStore issuanceProcessStore;
     private final AttestationPipeline attestationPipeline;
     private final CredentialRuleDefinitionEvaluator credentialRuleDefinitionEvaluator;
-    private final DcpProfileRegistry profileRegistry;
+    private final DcpIssuerProfiles issuerProfiles;
     private final Telemetry telemetry;
     private final IssuanceObservable observable;
     private final Vault vault;
@@ -69,13 +71,13 @@ public class DcpIssuerServiceImpl implements DcpIssuerService {
                                 IssuanceProcessStore issuanceProcessStore,
                                 AttestationPipeline attestationPipeline,
                                 CredentialRuleDefinitionEvaluator credentialRuleDefinitionEvaluator,
-                                DcpProfileRegistry profileRegistry, Telemetry telemetry, IssuanceObservable observable, Vault vault) {
+                                DcpIssuerProfiles issuerProfiles, Telemetry telemetry, IssuanceObservable observable, Vault vault) {
         this.transactionContext = transactionContext;
         this.credentialDefinitionService = credentialDefinitionService;
         this.issuanceProcessStore = issuanceProcessStore;
         this.attestationPipeline = attestationPipeline;
         this.credentialRuleDefinitionEvaluator = credentialRuleDefinitionEvaluator;
-        this.profileRegistry = profileRegistry;
+        this.issuerProfiles = issuerProfiles;
         this.telemetry = telemetry;
         this.observable = observable;
         this.vault = vault;
@@ -96,7 +98,7 @@ public class DcpIssuerServiceImpl implements DcpIssuerService {
         }
 
         observable.invokeForEach(l -> l.received(message.getHolderPid(), participantContextId, credentialFormats.getContent()));
-        return transactionContext.execute(() -> getCredentialsDefinitions(participantContextId, message, credentialFormats.getContent())
+        return transactionContext.execute(() -> getCredentialsDefinitions(participantContextId, message)
                 .compose(credentialDefinitions -> evaluateAttestations(context, credentialDefinitions))
                 .compose(this::evaluateRules)
                 .compose(evaluation -> createIssuanceProcess(participantContextId, message.getHolderPid(), credentialFormats.getContent(), context, evaluation))
@@ -114,28 +116,19 @@ public class DcpIssuerServiceImpl implements DcpIssuerService {
     }
 
 
-    private ServiceResult<Collection<CredentialDefinition>> getCredentialsDefinitions(String participantContextId, CredentialRequestMessage message, Map<String, CredentialFormat> credentialFormats) {
+    private ServiceResult<Collection<CredentialDefinition>> getCredentialsDefinitions(String participantContextId, CredentialRequestMessage message) {
 
         var ids = message.getCredentials().stream()
                 .map(CredentialRequestSpecifier::credentialObjectId)
                 .collect(Collectors.toSet());
 
         return queryCredentialDefinitions(participantContextId, ids)
-                .compose(credentialDefinitions -> validateCredentialDefinitions(message, credentialDefinitions, credentialFormats));
+                .compose(credentialDefinitions -> validateCredentialDefinitions(message, credentialDefinitions));
     }
 
-    private ServiceResult<Collection<CredentialDefinition>> validateCredentialDefinitions(CredentialRequestMessage message, Collection<CredentialDefinition> credentialDefinitions, Map<String, CredentialFormat> requestedFormats) {
+    private ServiceResult<Collection<CredentialDefinition>> validateCredentialDefinitions(CredentialRequestMessage message, Collection<CredentialDefinition> credentialDefinitions) {
         if (message.getCredentials().size() != credentialDefinitions.size()) {
             return ServiceResult.badRequest("Not all requested credential types have a corresponding credential definition");
-        }
-        for (var credentialDefinition : credentialDefinitions) {
-            var requestedFormat = requestedFormats.get(credentialDefinition.getId());
-            if (!credentialDefinition.getFormatAsEnum().equals(requestedFormat)) {
-                return ServiceResult.badRequest("Credential format %s not supported for credential type %s".formatted(requestedFormat, credentialDefinition.getCredentialType()));
-            }
-            if (profileRegistry.profilesFor(requestedFormat).isEmpty()) {
-                return ServiceResult.badRequest("No DCP profiles found for credential format %s".formatted(requestedFormat));
-            }
         }
         return ServiceResult.success(credentialDefinitions);
     }
@@ -264,16 +257,16 @@ public class DcpIssuerServiceImpl implements DcpIssuerService {
 
         var credentialFormats = new HashMap<String, CredentialFormat>();
         for (var credential : message.getCredentials()) {
-            try {
-                var id = credential.credentialObjectId();
-                var credentialDefinition = definitionsById.get(id);
-                if (credentialDefinition == null) {
-                    return ServiceResult.notFound("A Credential definition ID '%s' does not exist.".formatted(id));
-                }
-                credentialFormats.put(id, credentialDefinition.getFormatAsEnum());
-            } catch (IllegalArgumentException e) {
-                return ServiceResult.badRequest("Credential format not supported for credential object ID: %s".formatted(credential.credentialObjectId()));
+            var id = credential.credentialObjectId();
+            var credentialDefinition = definitionsById.get(id);
+            if (credentialDefinition == null) {
+                return ServiceResult.notFound("A Credential definition ID '%s' does not exist.".formatted(id));
             }
+            var profile = issuerProfiles.resolve(credentialDefinition.getProfile());
+            if (profile.failed()) {
+                return ServiceResult.badRequest("Credential type %s cannot be issued: %s".formatted(credentialDefinition.getCredentialType(), profile.getFailureDetail()));
+            }
+            credentialFormats.put(id, profile.getContent().format());
         }
         return ServiceResult.success(credentialFormats);
     }

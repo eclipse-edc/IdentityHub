@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
@@ -27,7 +28,6 @@ import java.util.UUID;
 
 import static java.util.stream.IntStream.range;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat.VC1_0_JWT;
 import static org.eclipse.edc.junit.assertions.AbstractResultAssert.assertThat;
 
 public abstract class CredentialDefinitionStoreTestBase {
@@ -161,7 +161,7 @@ public abstract class CredentialDefinitionStoreTestBase {
                 .id(id)
                 .participantContextId(PARTICIPANT_CONTEXT_ID)
                 .credentialType(type)
-                .formatFrom(VC1_0_JWT)
+                .profile("vc11-sl2021/jwt")
                 .jsonSchemaUrl("http://example.com/schema");
     }
 
@@ -292,26 +292,26 @@ public abstract class CredentialDefinitionStoreTestBase {
         }
 
         @Test
-        void byFormats() {
+        void byProfile() {
             var def1 = createCredentialDefinitionBuilder("id1", "Membership")
                     .build();
             var def2 = createCredentialDefinitionBuilder("id2", "Iso9001Cert")
+                    .profile("vc20-bssl/jwt")
                     .build();
 
             var r = getStore().create(def1).compose(v -> getStore().create(def2));
             assertThat(r).isSucceeded();
 
             var query = QuerySpec.Builder.newInstance()
-                    .filter(new Criterion("format", "=", VC1_0_JWT.name()))
+                    .filter(new Criterion("profile", "=", "vc20-bssl/jwt"))
                     .build();
 
             var result = getStore().query(query);
             assertThat(result).isSucceeded();
 
             assertThat(result.getContent())
-                    .hasSize(2)
                     .usingRecursiveFieldByFieldElementComparator()
-                    .containsExactlyInAnyOrder(def1, def2);
+                    .containsExactly(def2);
         }
 
         @Test

@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
@@ -72,8 +73,8 @@ public interface CredentialDefinitionStoreStatements extends SqlStatements {
         return "validity";
     }
 
-    default String getFormatsColumn() {
-        return "format";
+    default String getProfileColumn() {
+        return "profile";
     }
 
     default String getCreateTimestampColumn() {

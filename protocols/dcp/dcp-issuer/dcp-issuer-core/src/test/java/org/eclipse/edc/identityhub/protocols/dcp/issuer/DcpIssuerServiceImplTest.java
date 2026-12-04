@@ -9,13 +9,14 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
 package org.eclipse.edc.identityhub.protocols.dcp.issuer;
 
+import org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerProfiles;
 import org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerService;
-import org.eclipse.edc.identityhub.protocols.dcp.spi.DcpProfileRegistry;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialRequestMessage;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.model.CredentialRequestSpecifier;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.model.DcpProfile;
@@ -54,7 +55,6 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat.VC1_0_JWT;
-import static org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat.VC2_0_JOSE;
 import static org.eclipse.edc.junit.assertions.AbstractResultAssert.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -73,18 +73,19 @@ public class DcpIssuerServiceImplTest {
     private final TransactionContext transactionContext = new NoopTransactionContext();
     private final IssuanceProcessStore issuanceProcessStore = mock();
     private final CredentialRuleDefinitionEvaluator credentialRuleDefinitionEvaluator = mock();
-    private final DcpProfileRegistry dcpProfileRegistry = mock();
+    private final DcpIssuerProfiles issuerProfiles = mock();
     private final IssuanceObservable issuanceObservable = mock();
     private final Vault vault = mock();
 
     private final DcpIssuerService dcpIssuerService = new DcpIssuerServiceImpl(transactionContext, credentialDefinitionService,
-            issuanceProcessStore, attestationPipeline, credentialRuleDefinitionEvaluator, dcpProfileRegistry, mock(), issuanceObservable, vault);
+            issuanceProcessStore, attestationPipeline, credentialRuleDefinitionEvaluator, issuerProfiles, mock(), issuanceObservable, vault);
 
     @BeforeEach
     void setUp() {
         when(issuanceProcessStore.save(any())).thenReturn(StoreResult.success());
         when(vault.storeSecret(anyString(), anyString())).thenReturn(Result.success());
         when(vault.deleteSecret(anyString())).thenReturn(Result.success());
+        when(issuerProfiles.resolve(any())).thenReturn(Result.success(new DcpProfile("profile", VC1_0_JWT, "statusType")));
     }
 
     @DisplayName("IS-REQ-01: a valid CredentialRequestMessage from an authorized holder creates an issuance process")
@@ -107,7 +108,6 @@ public class DcpIssuerServiceImplTest {
                 .attestations(attestations)
                 .participantContextId("participantContextId")
                 .rule(credentialRuleDefinition)
-                .formatFrom(VC1_0_JWT)
                 .build();
 
         var holder = Holder.Builder.newInstance().holderId("holderId").did("participantDid").holderName("name").participantContextId("participantContextId").build();
@@ -118,7 +118,6 @@ public class DcpIssuerServiceImplTest {
         when(credentialDefinitionService.queryCredentialDefinitions(any())).thenReturn(ServiceResult.success(List.of(credentialDefinition)));
         when(attestationPipeline.evaluate(eq(attestations), any())).thenReturn(Result.success(claims));
         when(credentialRuleDefinitionEvaluator.evaluate(eq(List.of(credentialRuleDefinition)), any())).thenReturn(Result.success());
-        when(dcpProfileRegistry.profilesFor(VC1_0_JWT)).thenReturn(List.of(new DcpProfile("profile", VC1_0_JWT, "statusType")));
         when(issuanceProcessStore.query(any())).thenReturn(Stream.of());
 
         var result = dcpIssuerService.initiateCredentialsIssuance("participantContextId", message, participant);
@@ -170,7 +169,6 @@ public class DcpIssuerServiceImplTest {
                 .jsonSchemaUrl("jsonSchemaUrl")
                 .attestations(attestations)
                 .participantContextId("participantContextId")
-                .formatFrom(VC1_0_JWT)
                 .build();
 
         var holder = Holder.Builder.newInstance().holderId("holderId").did("participantDid").holderName("name").participantContextId("participantContextId").build();
@@ -181,7 +179,6 @@ public class DcpIssuerServiceImplTest {
         when(credentialDefinitionService.queryCredentialDefinitions(any())).thenReturn(ServiceResult.success(List.of(credentialDefinition)));
         when(attestationPipeline.evaluate(eq(attestations), any())).thenReturn(Result.success(Map.of()));
         when(credentialRuleDefinitionEvaluator.evaluate(any(), any())).thenReturn(Result.success());
-        when(dcpProfileRegistry.profilesFor(VC1_0_JWT)).thenReturn(List.of(new DcpProfile("profile", VC1_0_JWT, "statusType")));
         when(issuanceProcessStore.query(any())).thenReturn(Stream.of(existingProcess));
 
         var result = dcpIssuerService.initiateCredentialsIssuance("participantContextId", message, participant);
@@ -297,7 +294,6 @@ public class DcpIssuerServiceImplTest {
                 .attestations(attestations)
                 .participantContextId("participantContextId")
                 .rule(credentialRuleDefinition)
-                .formatFrom(VC1_0_JWT)
                 .build();
 
         var holder = Holder.Builder.newInstance().holderId("holderId").did("participantDid").holderName("name").participantContextId("participantContextId").build();
@@ -383,56 +379,10 @@ public class DcpIssuerServiceImplTest {
         verify(listener).rejected(message.getHolderPid(), "participantContextId", "No credentials requested");
     }
 
-    // B1.10: requested format differs from the credential definition's format -> badRequest
-    @DisplayName("B1.10: a requested format that differs from the credential definition's format is rejected with 400")
+    // B1.11: the DCP profile of the credential definition is not supported -> badRequest
+    @DisplayName("B1.11: a credential definition whose DCP profile is not supported is rejected with 400")
     @Test
-    void initiateCredentialsIssuance_whenRequestedFormatDiffersFromDefinitionFormat_returnsBadRequest() {
-        var message = CredentialRequestMessage.Builder.newInstance()
-                .holderPid(UUID.randomUUID().toString())
-                .credential(new CredentialRequestSpecifier("credentialDefinitionId1"))
-                .build();
-
-        // the definition resolved first, while parsing the requested formats, reports VC1_0_JWT ...
-        var jwtDefinition = CredentialDefinition.Builder.newInstance()
-                .id("credentialDefinitionId1")
-                .credentialType("MembershipCredential")
-                .jsonSchema("jsonSchema")
-                .jsonSchemaUrl("jsonSchemaUrl")
-                .attestations(Set.of("attestation1"))
-                .participantContextId("participantContextId")
-                .formatFrom(VC1_0_JWT)
-                .build();
-        // ... but the one resolved afterwards carries a different format, e.g. because it was updated in the meantime
-        var joseDefinition = CredentialDefinition.Builder.newInstance()
-                .id("credentialDefinitionId1")
-                .credentialType("MembershipCredential")
-                .jsonSchema("jsonSchema")
-                .jsonSchemaUrl("jsonSchemaUrl")
-                .attestations(Set.of("attestation1"))
-                .participantContextId("participantContextId")
-                .formatFrom(VC2_0_JOSE)
-                .build();
-
-        var holder = Holder.Builder.newInstance().holderId("holderId").did("participantDid").holderName("name").participantContextId("participantContextId").build();
-        var participant = new DcpRequestContext(holder, Map.of(), null);
-
-        when(credentialDefinitionService.queryCredentialDefinitions(any()))
-                .thenReturn(ServiceResult.success(List.of(jwtDefinition)))
-                .thenReturn(ServiceResult.success(List.of(joseDefinition)));
-
-        var result = dcpIssuerService.initiateCredentialsIssuance("participantContextId", message, participant);
-
-        assertThat(result).isFailed().satisfies(f -> {
-            assertThat(f.getReason()).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
-            assertThat(f.getFailureDetail()).contains("not supported for credential type MembershipCredential");
-        });
-        verify(issuanceProcessStore, never()).save(any());
-    }
-
-    // B1.11: no DCP profile registered for the credential definition's format -> badRequest
-    @DisplayName("B1.11: a credential definition format without a registered DCP profile is rejected with 400")
-    @Test
-    void initiateCredentialsIssuance_whenNoProfileRegisteredForFormat_returnsBadRequest() {
+    void initiateCredentialsIssuance_whenProfileOfDefinitionNotSupported_returnsBadRequest() {
         var message = CredentialRequestMessage.Builder.newInstance()
                 .holderPid(UUID.randomUUID().toString())
                 .credential(new CredentialRequestSpecifier("credentialDefinitionId1"))
@@ -445,21 +395,20 @@ public class DcpIssuerServiceImplTest {
                 .jsonSchemaUrl("jsonSchemaUrl")
                 .attestations(Set.of("attestation1"))
                 .participantContextId("participantContextId")
-                .formatFrom(VC1_0_JWT)
+                .profile("vc11-sl2021/jwt")
                 .build();
 
         var holder = Holder.Builder.newInstance().holderId("holderId").did("participantDid").holderName("name").participantContextId("participantContextId").build();
         var participant = new DcpRequestContext(holder, Map.of(), null);
 
         when(credentialDefinitionService.queryCredentialDefinitions(any())).thenReturn(ServiceResult.success(List.of(credentialDefinition)));
-        // no DCP profile registered for VC1_0_JWT
-        when(dcpProfileRegistry.profilesFor(VC1_0_JWT)).thenReturn(List.of());
+        when(issuerProfiles.resolve("vc11-sl2021/jwt")).thenReturn(Result.failure("The DCP profile 'vc11-sl2021/jwt' is not supported by the issuer"));
 
         var result = dcpIssuerService.initiateCredentialsIssuance("participantContextId", message, participant);
 
         assertThat(result).isFailed().satisfies(f -> {
             assertThat(f.getReason()).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
-            assertThat(f.getFailureDetail()).isEqualTo("No DCP profiles found for credential format VC1_0_JWT");
+            assertThat(f.getFailureDetail()).isEqualTo("Credential type MembershipCredential cannot be issued: The DCP profile 'vc11-sl2021/jwt' is not supported by the issuer");
         });
         verify(issuanceProcessStore, never()).save(any());
     }
@@ -482,14 +431,12 @@ public class DcpIssuerServiceImplTest {
                 .jsonSchemaUrl("jsonSchemaUrl")
                 .attestations(Set.of())
                 .participantContextId("participantContextId")
-                .formatFrom(VC1_0_JWT)
                 .build();
 
         var holder = Holder.Builder.newInstance().holderId("holderId").did("participantDid").holderName("name").participantContextId("participantContextId").build();
         var participant = new DcpRequestContext(holder, Map.of(), null);
 
         when(credentialDefinitionService.queryCredentialDefinitions(any())).thenReturn(ServiceResult.success(List.of(credentialDefinition)));
-        when(dcpProfileRegistry.profilesFor(VC1_0_JWT)).thenReturn(List.of(new DcpProfile("profile", VC1_0_JWT, "statusType")));
 
         var result = dcpIssuerService.initiateCredentialsIssuance("participantContextId", message, participant);
 
@@ -522,12 +469,10 @@ public class DcpIssuerServiceImplTest {
                 .jsonSchemaUrl("jsonSchemaUrl")
                 .attestations(attestations)
                 .participantContextId("participantContextId")
-                .formatFrom(VC1_0_JWT)
                 .build();
         when(credentialDefinitionService.queryCredentialDefinitions(any())).thenReturn(ServiceResult.success(List.of(credentialDefinition)));
         when(attestationPipeline.evaluate(eq(attestations), any())).thenReturn(Result.success(Map.of()));
         when(credentialRuleDefinitionEvaluator.evaluate(any(), any())).thenReturn(Result.success());
-        when(dcpProfileRegistry.profilesFor(VC1_0_JWT)).thenReturn(List.of(new DcpProfile("profile", VC1_0_JWT, "statusType")));
         var holder = Holder.Builder.newInstance().holderId("holderId").did("participantDid").holderName("name").participantContextId("participantContextId").build();
         return new DcpRequestContext(holder, Map.of(), accessToken);
     }

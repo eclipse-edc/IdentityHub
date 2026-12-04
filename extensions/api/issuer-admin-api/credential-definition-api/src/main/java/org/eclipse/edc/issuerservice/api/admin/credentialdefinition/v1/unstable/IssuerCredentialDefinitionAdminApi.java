@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
@@ -40,12 +41,13 @@ import java.util.Collection;
 public interface IssuerCredentialDefinitionAdminApi {
 
 
-    @Operation(description = "Adds a new credential definition.",
+    @Operation(description = "Adds a new credential definition. Its 'profile' must be a DCP profile the issuer supports, and determines the format of " +
+            "its credentials. It may be omitted if the issuer supports only one profile.",
             operationId = "createCredentialDefinition",
             requestBody = @RequestBody(content = @Content(schema = @Schema(implementation = CredentialDefinitionDto.class), mediaType = "application/json")),
             responses = {
                     @ApiResponse(responseCode = "201", description = "The credential definition was created successfully."),
-                    @ApiResponse(responseCode = "400", description = "Request body was malformed, or the request could not be processed",
+                    @ApiResponse(responseCode = "400", description = "Request body was malformed, or the request could not be processed, e.g. because the DCP profile is not supported",
                             content = @Content(array = @ArraySchema(schema = @Schema(implementation = ApiErrorDetail.class)), mediaType = "application/json")),
                     @ApiResponse(responseCode = "401", description = "The request could not be completed, because either the authentication was missing or was not valid.",
                             content = @Content(array = @ArraySchema(schema = @Schema(implementation = ApiErrorDetail.class)), mediaType = "application/json")),
@@ -55,12 +57,12 @@ public interface IssuerCredentialDefinitionAdminApi {
     )
     Response createCredentialDefinition(String participantContextId, CredentialDefinitionDto credentialDefinition, SecurityContext context);
 
-    @Operation(description = "Updates credential definition.",
+    @Operation(description = "Updates credential definition. Its 'profile' cannot be changed, and may be omitted.",
             operationId = "updateCredentialDefinition",
             requestBody = @RequestBody(content = @Content(schema = @Schema(implementation = CredentialDefinitionDto.class), mediaType = "application/json")),
             responses = {
                     @ApiResponse(responseCode = "200", description = "The credential definition was updated successfully."),
-                    @ApiResponse(responseCode = "400", description = "Request body was malformed, or the request could not be processed",
+                    @ApiResponse(responseCode = "400", description = "Request body was malformed, or the request could not be processed, e.g. because the DCP profile was changed",
                             content = @Content(array = @ArraySchema(schema = @Schema(implementation = ApiErrorDetail.class)), mediaType = "application/json")),
                     @ApiResponse(responseCode = "401", description = "The request could not be completed, because either the authentication was missing or was not valid.",
                             content = @Content(array = @ArraySchema(schema = @Schema(implementation = ApiErrorDetail.class)), mediaType = "application/json")),

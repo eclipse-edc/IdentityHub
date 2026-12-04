@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
@@ -48,7 +49,7 @@ public class BaseSqlDialectStatements implements CredentialDefinitionStoreStatem
                 .jsonColumn(getPrivatePropertiesColumn())
                 .column(getJsonSchemaUrlColumn())
                 .column(getValidityColumn())
-                .column(getFormatsColumn())
+                .column(getProfileColumn())
                 .column(getCreateTimestampColumn())
                 .column(getLastModifiedTimestampColumn())
                 .insertInto(getCredentialDefinitionTable());
@@ -69,7 +70,7 @@ public class BaseSqlDialectStatements implements CredentialDefinitionStoreStatem
                 .jsonColumn(getPrivatePropertiesColumn())
                 .column(getJsonSchemaUrlColumn())
                 .column(getValidityColumn())
-                .column(getFormatsColumn())
+                .column(getProfileColumn())
                 .column(getLastModifiedTimestampColumn())
                 .update(getCredentialDefinitionTable(), equalTo(getParticipantContextIdColumn()), equalTo(getIdColumn()));
     }

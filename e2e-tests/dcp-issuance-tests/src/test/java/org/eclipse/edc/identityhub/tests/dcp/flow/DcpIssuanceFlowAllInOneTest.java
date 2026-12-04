@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
@@ -150,14 +151,6 @@ public class DcpIssuanceFlowAllInOneTest {
             return ConfigFactory.fromMap(Map.of("edc.iam.credential.renewal.graceperiod", "2"));
         }
 
-        /**
-         * Issues under the VCDM 1.1 profile, so that the status of the credentials is held by a StatusList2021 credential.
-         * The other tests use the default profile, with a Bitstring Status List.
-         */
-        static Config profileConfig() {
-            return ConfigFactory.fromMap(Map.of("edc.issuer.dcp.profile", "vc11-sl2021/jwt"));
-        }
-
         @BeforeAll
         static void beforeAll(IssuerService issuer, IdentityHub identityHub) {
             var pipelineFactory = issuer.getService(AttestationSourceFactoryRegistry.class);
@@ -217,6 +210,8 @@ public class DcpIssuanceFlowAllInOneTest {
                     .build();
             attestationDefinitionService.createAttestation(attestationDefinition);
 
+            // the issuer supports both DCP profiles. The credentials are issued under the VCDM 1.1 profile, so that their
+            // status is held by a StatusList2021 credential
             var credentialDefinition = CredentialDefinition.Builder.newInstance()
                     .id("membershipCredential-id")
                     .credentialType("MembershipCredential")
@@ -227,7 +222,7 @@ public class DcpIssuanceFlowAllInOneTest {
                     .mapping(mappingDefinition)
                     .rule(new CredentialRuleDefinition("expression", ruleConfiguration))
                     .participantContextId(ISSUER_ID)
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
 
             credentialDefinitionService.createCredentialDefinition(credentialDefinition);
@@ -244,7 +239,7 @@ public class DcpIssuanceFlowAllInOneTest {
                     .mapping(mappingDefinition)
                     .rule(new CredentialRuleDefinition("expression", ruleConfiguration))
                     .participantContextId(ISSUER_ID)
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
 
             credentialDefinitionService.createCredentialDefinition(renewalCredentialDefinition);
@@ -650,7 +645,6 @@ public class DcpIssuanceFlowAllInOneTest {
                 .configurationProvider(DefaultRuntimes.Issuer::config)
                 .configurationProvider(DefaultRuntimes.IdentityHub::config)
                 .configurationProvider(Tests::renewalConfig)
-                .configurationProvider(Tests::profileConfig)
                 .paramProvider(IdentityHub.class, IdentityHub::forContext)
                 .paramProvider(IssuerService.class, IssuerService::forContext)
                 .build();
@@ -675,7 +669,6 @@ public class DcpIssuanceFlowAllInOneTest {
                 .configurationProvider(DefaultRuntimes.Issuer::config)
                 .configurationProvider(DefaultRuntimes.IdentityHub::config)
                 .configurationProvider(Tests::renewalConfig)
-                .configurationProvider(Tests::profileConfig)
                 .configurationProvider(() -> POSTGRESQL_EXTENSION.configFor(ISSUER))
                 .paramProvider(IdentityHub.class, IdentityHub::forContext)
                 .paramProvider(IssuerService.class, IssuerService::forContext)

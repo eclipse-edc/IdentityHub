@@ -9,26 +9,25 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
 package org.eclipse.edc.identityhub.protocols.dcp;
 
-import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.DcpProfileRegistry;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.model.DcpProfile;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
- * In-memory {@link DcpProfileRegistry} that keeps the profiles by name.
+ * In-memory {@link DcpProfileRegistry} that keeps the profiles by name, in the order they were first registered.
  */
 public class DcpProfileRegistryImpl implements DcpProfileRegistry {
-    private final Map<String, DcpProfile> profiles = new HashMap<>();
+    private final Map<String, DcpProfile> profiles = new LinkedHashMap<>();
 
     @Override
     public void registerProfile(DcpProfile profile) {
@@ -36,10 +35,8 @@ public class DcpProfileRegistryImpl implements DcpProfileRegistry {
     }
 
     @Override
-    public List<DcpProfile> profilesFor(CredentialFormat format) {
-        return profiles.values().stream()
-                .filter(dcpProfile -> dcpProfile.format().equals(format))
-                .collect(Collectors.toList());
+    public List<DcpProfile> getProfiles() {
+        return List.copyOf(profiles.values());
     }
 
     @Override

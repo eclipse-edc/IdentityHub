@@ -143,7 +143,7 @@ This is deserialized to:
 ```java
 public class CredentialDefinition {
     private String credentialType;
-    private String format;
+    private String profile;
     private String jsonSchema;
     private String jsonSchemaUrl;
     private long validity;
@@ -158,11 +158,9 @@ public class CredentialDefinition {
 The following properties are defined:
 
 - `credentialType`: The credential type, e.g. `MembershipCredential`
-- `format`: The format of the issued credentials, e.g. `VC1_0_JWT` or `VC2_0_JOSE`. It is not part of the Admin API
-  request: credential definitions that are created or updated through the Admin API get the format of the Issuer
-  Service's [DCP profile](#dcp-profile). A credential definition with another format, e.g. one created through the
-  `CredentialDefinitionService`, is issued in that format, and its credentials get an entry on the status list of the
-  profile.
+- `profile`: The [DCP profile](#dcp-profile) under which the credentials are issued, e.g. `vc20-bssl/jwt`. It
+  determines their format. It is optional only if the Issuer Service supports exactly one profile, which the
+  credential definition then gets. It cannot be changed: an update without a profile keeps the stored one.
 - `jsonSchema`: The unparsed credential JSON Schema (mutually exclusive with `jsonSchemaUrl`).
 - `jsonSchemaUrl`: A URL pointing to the credential JSON Schema (mutually exclusive with `jsonSchema`).
 - `validity`: An optional validity defining the length of time the credential should be valid for in milliseconds.
@@ -177,20 +175,22 @@ The following properties are defined:
 
 ### DCP profile
 
-The Issuer Service has one
-[DCP profile](https://eclipse-dataspace-dcp.github.io/decentralized-claims-protocol/v1.0.1/#profiles-of-the-decentralized-claims-protocol),
-configured with `edc.issuer.dcp.profile`. It determines how the status of the issued credentials is presented:
+Each credential definition has a
+[DCP profile](https://eclipse-dataspace-dcp.github.io/decentralized-claims-protocol/v1.0.1/#profiles-of-the-decentralized-claims-protocol).
+It determines the format of the issued credentials and how their status is presented:
 
-| Profile                   | Status list                                                       |
-|---------------------------|-------------------------------------------------------------------|
-| `vc20-bssl/jwt` (default) | Bitstring Status List, a VCDM 2.0 credential secured with JOSE    |
-| `vc11-sl2021/jwt`         | StatusList2021, a VCDM 1.1 credential secured as a VC-JWT         |
+| Profile           | Credential format | Status list                                                    |
+|-------------------|-------------------|----------------------------------------------------------------|
+| `vc20-bssl/jwt`   | `VC2_0_JOSE`      | Bitstring Status List, a VCDM 2.0 credential secured with JOSE |
+| `vc11-sl2021/jwt` | `VC1_0_JWT`       | StatusList2021, a VCDM 1.1 credential secured as a VC-JWT      |
 
-Credentials are issued in the format of their credential definition, which may differ from that of the profile. A
-VCDM 1.1 credential issued under `vc20-bssl/jwt`, for example, refers to a VCDM 2.0 Bitstring Status List credential.
+The profiles the Issuer Service supports are configured as a comma-separated list with `edc.issuer.dcp.profile`. If it
+is not set, the Issuer Service supports every registered profile it can handle. The issuer metadata lists each
+credential definition under its profile. A credential definition whose profile is no longer supported, e.g. after the
+configuration changed, is not offered in the metadata, and requests for it are rejected.
 
-The Issuer Service does not start with a profile that is not registered, or that it cannot handle. Other profiles can
-be supported by extensions: they register the profile in the `DcpProfileRegistry`, add a `CredentialGenerator` for its
+The Issuer Service does not start with a configured profile that is not registered, or that it cannot handle. Other profiles can
+be supported by extensions: they register the profile in the `DcpProfileRegistry` in their `initialize()` method, add a `CredentialGenerator` for its
 format and register a `StatusListManager` for its status list type in the `StatusListManagerRegistry`. Profiles with
 the same status list type share that manager.
 

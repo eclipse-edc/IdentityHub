@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
@@ -20,7 +21,6 @@ import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipant
 import org.eclipse.edc.issuerservice.issuance.attestation.AttestationDefinitionServiceImpl;
 import org.eclipse.edc.issuerservice.issuance.attestation.AttestationDefinitionValidatorRegistryImpl;
 import org.eclipse.edc.issuerservice.issuance.attestation.AttestationPipelineImpl;
-import org.eclipse.edc.issuerservice.issuance.credentialdefinition.CredentialDefinitionServiceImpl;
 import org.eclipse.edc.issuerservice.issuance.events.IssuanceEventPublisher;
 import org.eclipse.edc.issuerservice.issuance.events.IssuanceObservableImpl;
 import org.eclipse.edc.issuerservice.issuance.generator.CredentialGeneratorRegistryImpl;
@@ -37,7 +37,6 @@ import org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationDefinit
 import org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationPipeline;
 import org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationSourceFactoryRegistry;
 import org.eclipse.edc.issuerservice.spi.issuance.credentialdefinition.CredentialDefinitionService;
-import org.eclipse.edc.issuerservice.spi.issuance.credentialdefinition.store.CredentialDefinitionStore;
 import org.eclipse.edc.issuerservice.spi.issuance.events.IssuanceObservable;
 import org.eclipse.edc.issuerservice.spi.issuance.generator.CredentialGeneratorRegistry;
 import org.eclipse.edc.issuerservice.spi.issuance.mapping.IssuanceClaimsMapper;
@@ -58,11 +57,12 @@ import java.time.Clock;
 import static org.eclipse.edc.issuerservice.issuance.IssuanceServicesExtension.NAME;
 
 /**
- * Provides the issuance services: the {@link CredentialDefinitionService}, the {@link AttestationDefinitionService},
+ * Provides the issuance services: the {@link AttestationDefinitionService},
  * the {@link AttestationPipeline}, the {@link CredentialRuleDefinitionEvaluator}, the {@link IssuanceClaimsMapper} and
  * the registries they rely on. The {@link CredentialGeneratorRegistry} comes with generators for
  * {@link CredentialFormat#VC1_0_JWT} and {@link CredentialFormat#VC2_0_JOSE}, and the {@link IssuanceObservable} with a
- * listener that publishes issuance events on the {@link EventRouter}.
+ * listener that publishes issuance events on the {@link EventRouter}. The {@link CredentialDefinitionService} comes
+ * from the {@link CredentialDefinitionServiceExtension}.
  */
 @Extension(value = NAME)
 public class IssuanceServicesExtension implements ServiceExtension {
@@ -71,8 +71,6 @@ public class IssuanceServicesExtension implements ServiceExtension {
 
     @Inject
     private TransactionContext transactionContext;
-    @Inject
-    private CredentialDefinitionStore store;
     @Inject
     private AttestationDefinitionStore attestationDefinitionStore;
 
@@ -104,11 +102,6 @@ public class IssuanceServicesExtension implements ServiceExtension {
 
     private IssuanceClaimsMapper issuanceClaimsMapper;
     private IssuanceObservable issuanceObservable;
-
-    @Provider
-    public CredentialDefinitionService createParticipantService() {
-        return new CredentialDefinitionServiceImpl(transactionContext, store, attestationDefinitionStore, credentialRuleDefinitionValidatorRegistry());
-    }
 
     @Provider
     public AttestationDefinitionService createAttestationService() {

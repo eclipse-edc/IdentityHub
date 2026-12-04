@@ -247,7 +247,6 @@ public class CredentialGeneratorRegistryImplTest {
                 .mapping(new MappingDefinition("input", "outut", true))
                 .participantContextId("participantContextId")
                 .jsonSchema("{}")
-                .formatFrom(VC1_0_JWT)
                 .build();
     }
 }

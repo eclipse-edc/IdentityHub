@@ -10,15 +10,18 @@
  *  Contributors:
  *       Cofinity-X - initial API and implementation
  *       Metaform Systems Inc. - status list managers per status list type
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
 package org.eclipse.edc.issuerservice.issuance.process;
 
+import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialSubject;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.Issuer;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredential;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredentialContainer;
+import org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerProfiles;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.model.DcpProfile;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.CredentialUsage;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VcStatus;
@@ -60,6 +63,7 @@ import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -70,6 +74,7 @@ import static java.util.concurrent.CompletableFuture.completedFuture;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat.VC1_0_JWT;
+import static org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat.VC2_0_JOSE;
 import static org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCredentialResource.METADATA_ISSUANCE_PROCESS_ID;
 import static org.eclipse.edc.issuerservice.spi.issuance.model.IssuanceProcessStates.APPROVED;
 import static org.eclipse.edc.issuerservice.spi.issuance.model.IssuanceProcessStates.DELIVERED;
@@ -102,6 +107,7 @@ public class IssuanceProcessManagerImplTest {
     private final CredentialStore credentialStore = mock();
     private final CredentialStorageClient credentialStorageClient = mock();
     private final CredentialStatusService credentialStatusService = mock();
+    private final DcpIssuerProfiles issuerProfiles = mock();
     private final Vault vault = mock();
     private final IssuanceObservable issuanceObservable = new IssuanceObservableImpl();
     private final IssuanceEventListener listener = mock();
@@ -111,6 +117,9 @@ public class IssuanceProcessManagerImplTest {
     @BeforeEach
     void setup() {
         issuanceObservable.registerListener(listener);
+        when(issuerProfiles.resolve(any())).thenReturn(Result.failure("not supported"));
+        when(issuerProfiles.resolve("vc11-sl2021/jwt")).thenReturn(Result.success(new DcpProfile("vc11-sl2021/jwt", VC1_0_JWT, "StatusList2021Entry")));
+        when(issuerProfiles.resolve("vc20-bssl/jwt")).thenReturn(Result.success(new DcpProfile("vc20-bssl/jwt", VC2_0_JOSE, "BitstringStatusListEntry")));
         when(vault.deleteSecret(any())).thenReturn(Result.success());
         // no process is up for processing, and no credentials have been recorded
         when(issuanceProcessStore.nextNotLeased(anyInt(), stateIs(APPROVED.code()))).thenReturn(emptyList());
@@ -147,7 +156,7 @@ public class IssuanceProcessManagerImplTest {
 
         await().untilAsserted(() -> {
             assertThat(savedStates).containsExactly(DELIVERING.code(), DELIVERED.code());
-            // the credential gets an entry on a status list of the issuer's profile
+            // the credential gets an entry on a status list of the profile of its definition
             verify(credentialStatusService).addCredential("participantContextId", credential.credential(), "StatusList2021Entry");
 
             assertThat(records).singleElement().satisfies(record -> {
@@ -177,6 +186,51 @@ public class IssuanceProcessManagerImplTest {
 
             // the Holder's access token has served its purpose and must not linger in the vault
             verify(vault).deleteSecret(process.getId());
+        });
+    }
+
+    @Test
+    void approved_shouldAddEachCredentialToStatusListOfProfileOfItsDefinition() {
+        var vc11Definition = membershipCredentialDefinition();
+        var vc20Definition = credentialDefinition("membership-vc20", "vc20-bssl/jwt", VC2_0_JOSE);
+        var vc11Credential = membershipCredential();
+        var vc20Credential = membershipCredential();
+        var process = processIn(APPROVED)
+                .credentialDefinitions(Set.of(vc11Definition.getId(), vc20Definition.getId()))
+                .credentialFormats(Map.of(vc11Definition.getId(), VC1_0_JWT, vc20Definition.getId(), VC2_0_JOSE))
+                .build();
+
+        storeHolds(process);
+        recordSavedStates();
+        recordCreatedCredentials();
+        when(credentialDefinitionStore.query(any())).thenReturn(StoreResult.success(List.of(vc20Definition, vc11Definition)));
+        when(credentialGenerator.generateCredentials(any(), any(), any(), any())).thenReturn(Result.success(List.of(vc20Credential, vc11Credential)));
+        when(credentialStatusService.addCredential(any(), any(), any())).thenAnswer(i -> ServiceResult.success(i.getArgument(1)));
+
+        issuanceProcessManager.start();
+
+        await().untilAsserted(() -> {
+            verify(credentialStatusService).addCredential("participantContextId", vc11Credential.credential(), "StatusList2021Entry");
+            verify(credentialStatusService).addCredential("participantContextId", vc20Credential.credential(), "BitstringStatusListEntry");
+        });
+    }
+
+    @Test
+    void approved_shouldTransitionToErroredImmediately_whenProfileOfDefinitionIsNotSupported() {
+        var credentialDefinition = credentialDefinition("membership-credential-id", "vc99-removed/jwt", VC1_0_JWT);
+        var process = approvedProcess(credentialDefinition);
+
+        storeHolds(process);
+        var savedStates = recordSavedStates();
+        when(credentialDefinitionStore.query(any())).thenReturn(StoreResult.success(List.of(credentialDefinition)));
+
+        issuanceProcessManager.start();
+
+        await().untilAsserted(() -> {
+            assertThat(savedStates).containsExactly(REJECTING.code(), ERRORED.code());
+            assertThat(process.getErrorDetail()).contains("membership-credential-id").contains("not supported");
+            verify(credentialGenerator, never()).generateCredentials(any(), any(), any(), any());
+            verify(credentialStatusService, never()).addCredential(any(), any(), any());
         });
     }
 
@@ -370,11 +424,15 @@ public class IssuanceProcessManagerImplTest {
     @Test
     void approved_shouldRecordAllCredentialsOrNone() {
         var credentialDefinition = membershipCredentialDefinition();
-        var process = approvedProcess(credentialDefinition);
+        var otherDefinition = credentialDefinition("other-credential-id", "vc11-sl2021/jwt", VC1_0_JWT);
+        var process = processIn(APPROVED)
+                .credentialDefinitions(Set.of(credentialDefinition.getId(), otherDefinition.getId()))
+                .credentialFormats(Map.of(credentialDefinition.getId(), VC1_0_JWT, otherDefinition.getId(), VC1_0_JWT))
+                .build();
 
         storeHolds(process);
         var savedTransitions = recordSavedTransitions();
-        when(credentialDefinitionStore.query(any())).thenReturn(StoreResult.success(List.of(credentialDefinition)));
+        when(credentialDefinitionStore.query(any())).thenReturn(StoreResult.success(List.of(credentialDefinition, otherDefinition)));
         when(credentialGenerator.generateCredentials(any(), any(), any(), any())).thenReturn(Result.success(List.of(membershipCredential(), membershipCredential())));
         when(credentialStatusService.addCredential(any(), any(), any())).thenAnswer(i -> ServiceResult.success(i.getArgument(1)));
         when(credentialStore.create(any()))
@@ -678,7 +736,7 @@ public class IssuanceProcessManagerImplTest {
                 .credentialStore(credentialStore)
                 .credentialStorageClient(credentialStorageClient)
                 .credentialStatusService(credentialStatusService)
-                .issuerProfile(() -> new DcpProfile("vc11-sl2021/jwt", VC1_0_JWT, "StatusList2021Entry"))
+                .issuerProfiles(issuerProfiles)
                 .observable(issuanceObservable)
                 .vault(vault)
                 .transactionContext(transactionContext)
@@ -735,13 +793,17 @@ public class IssuanceProcessManagerImplTest {
     }
 
     private CredentialDefinition membershipCredentialDefinition() {
+        return credentialDefinition("membership-credential-id", "vc11-sl2021/jwt", VC1_0_JWT);
+    }
+
+    private CredentialDefinition credentialDefinition(String id, String profile, CredentialFormat format) {
         return CredentialDefinition.Builder.newInstance()
-                .id("membership-credential-id")
+                .id(id)
                 .credentialType("MembershipCredential")
                 .jsonSchemaUrl("http://example.org/schema")
                 .jsonSchema("{}")
                 .participantContextId("participantContextId")
-                .formatFrom(VC1_0_JWT)
+                .profile(profile)
                 .build();
     }
 
