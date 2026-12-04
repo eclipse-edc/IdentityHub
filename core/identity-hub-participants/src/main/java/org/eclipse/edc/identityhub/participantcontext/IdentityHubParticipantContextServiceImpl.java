@@ -32,6 +32,7 @@ import org.eclipse.edc.participantcontext.spi.types.ParticipantContext;
 import org.eclipse.edc.participantcontext.spi.types.ParticipantContextState;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.query.QuerySpec;
+import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.spi.result.ServiceResult;
 import org.eclipse.edc.spi.security.Vault;
 import org.eclipse.edc.transaction.spi.TransactionContext;
@@ -276,18 +277,15 @@ public class IdentityHubParticipantContextServiceImpl implements IdentityHubPart
      */
     private void deleteSecrets(String participantContextId, List<String> aliases) {
         aliases.forEach(alias -> {
+            Result<Void> result;
             try {
-                vault.deleteSecret(participantContextId, alias)
-                        .onFailure(f -> warnSecretNotDeleted(participantContextId, alias, f.getFailureDetail()));
+                result = vault.deleteSecret(participantContextId, alias);
             } catch (RuntimeException e) {
-                warnSecretNotDeleted(participantContextId, alias, e.getMessage());
+                result = Result.failure(e.getMessage());
             }
+            result.onFailure(f -> monitor.warning("Failed to delete the secret '%s' of participant context '%s', whose creation failed. It must be deleted manually: %s"
+                    .formatted(alias, participantContextId, f.getFailureDetail())));
         });
-    }
-
-    private void warnSecretNotDeleted(String participantContextId, String alias, String detail) {
-        monitor.warning("Failed to delete the secret '%s' of participant context '%s', whose creation failed. It must be deleted manually: %s"
-                .formatted(alias, participantContextId, detail));
     }
 
     private IdentityHubParticipantContext findByIdInternal(String participantContextId) {
