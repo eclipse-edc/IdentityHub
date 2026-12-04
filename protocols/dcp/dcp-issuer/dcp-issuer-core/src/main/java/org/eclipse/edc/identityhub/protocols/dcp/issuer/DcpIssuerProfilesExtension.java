@@ -64,7 +64,12 @@ public class DcpIssuerProfilesExtension implements ServiceExtension {
     @Provider
     public DcpIssuerProfiles issuerProfiles() {
         if (issuerProfiles == null) {
-            issuerProfiles = new DcpIssuerProfilesImpl(profileRegistry, configuredNames(), this::canHandle);
+            var configuredNames = configuredNames();
+            var supported = profileRegistry.getProfiles().stream()
+                    .filter(this::canHandle)
+                    .filter(profile -> configuredNames.isEmpty() || configuredNames.contains(profile.name()))
+                    .toList();
+            issuerProfiles = new DcpIssuerProfiles(supported);
         }
         return issuerProfiles;
     }
@@ -103,6 +108,13 @@ public class DcpIssuerProfilesExtension implements ServiceExtension {
         return Arrays.stream(profileNames.split(",")).map(String::trim).filter(name -> !name.isEmpty()).distinct().toList();
     }
 
+    /**
+     * Evaluates whether a certain profile can be handled, i.e. whether there is a credential generator for its format, and
+     * a status list manager for its statuslist type
+     *
+     * @param profile the DCP Profile in question
+     * @return true if can be handled, false otherwise
+     */
     private boolean canHandle(DcpProfile profile) {
         return credentialGeneratorRegistry.supports(profile.format()) && statusListManagerRegistry.getManager(profile.statusListType()) != null;
     }

@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
@@ -19,5 +20,7 @@ plugins {
 
 dependencies {
     api(project(":protocols:dcp:dcp-spi"))
+
+    testImplementation(libs.edc.junit)
 }
 

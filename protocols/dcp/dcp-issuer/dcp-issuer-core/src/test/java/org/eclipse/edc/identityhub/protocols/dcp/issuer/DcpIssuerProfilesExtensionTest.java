@@ -88,7 +88,7 @@ class DcpIssuerProfilesExtensionTest {
 
         extension.prepare();
 
-        assertThat(extension.issuerProfiles().supported()).containsExactly(VC11, VC20);
+        assertThat(extension.issuerProfiles().supported()).containsExactly(VC20, VC11);
     }
 
     @Test

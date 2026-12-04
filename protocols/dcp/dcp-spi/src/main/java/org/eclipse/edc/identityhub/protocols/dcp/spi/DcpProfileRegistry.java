@@ -38,7 +38,7 @@ import java.util.List;
 public interface DcpProfileRegistry {
 
     /**
-     * Registers a profile under its name. A profile registered under the same name is replaced.
+     * Registers a profile under its name. A profile registered under the same name is replaced. 
      */
     void registerProfile(DcpProfile profile);
 

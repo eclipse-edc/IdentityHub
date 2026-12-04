@@ -20,28 +20,38 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
+import static java.util.stream.Collectors.joining;
+
 /**
  * The <a href="https://eclipse-dataspace-dcp.github.io/decentralized-claims-protocol/HEAD/#profiles-of-the-decentralized-claims-protocol">DCP profiles</a>
- * the issuer supports, as configured. Each credential definition has one of them, which determines the format of its
+ * the issuer supports. Each credential definition has one of them, which determines the format of its
  * credentials and the kind of status list that holds their status, e.g. a VCDM 1.1 StatusList2021 credential
  * ({@code vc11-sl2021/jwt}) or a VCDM 2.0 Bitstring Status List credential ({@code vc20-bssl/jwt}).
  * <p>
  * Other profiles than those listed in the DCP specification can be supported by extensions, which register the profile, a credential generator for
  * its format and a status list manager for its status list type.
  */
-public interface DcpIssuerProfiles {
+public record DcpIssuerProfiles(List<DcpProfile> supported) {
 
     /**
-     * The supported profiles.
-     */
-    List<DcpProfile> supported();
-
-    /**
-     * Resolves the profile with the given name. Without a name, the profile resolves only if it is the only supported
-     * one.
+     * Resolves the supported profile with the given name. Without a name, the profile resolves only if it is the only
+     * supported one.
      *
-     * @return the profile, or a failure if there is no profile with that name, it is not supported, or no name is given
-     *         and there is not exactly one supported profile
+     * @return the profile, or a failure if no supported profile has that name, or no name is given and there is not
+     *         exactly one supported profile
      */
-    Result<DcpProfile> resolve(@Nullable String name);
+    public Result<DcpProfile> resolve(@Nullable String name) {
+        if (name == null) {
+            if (supported.size() == 1) {
+                return Result.success(supported.get(0));
+            }
+            return Result.failure("A DCP profile name must be given, as the issuer supports %d: [%s]"
+                    .formatted(supported.size(), supported.stream().map(DcpProfile::name).collect(joining(","))));
+        }
+        return supported.stream()
+                .filter(profile -> profile.name().equals(name))
+                .findFirst()
+                .map(Result::success)
+                .orElseGet(() -> Result.failure("The DCP profile '%s' is not supported by the issuer".formatted(name)));
+    }
 }
