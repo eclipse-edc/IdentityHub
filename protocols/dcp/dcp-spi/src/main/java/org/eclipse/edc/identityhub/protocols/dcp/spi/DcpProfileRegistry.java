@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
@@ -29,6 +30,11 @@ public interface DcpProfileRegistry {
      * Registers a profile under its name. A profile registered under the same name is replaced.
      */
     void registerProfile(DcpProfile profile);
+
+    /**
+     * Returns all registered profiles, in the order they were first registered.
+     */
+    List<DcpProfile> getProfiles();
 
     /**
      * Returns the profiles with the given credential format, or an empty list if there is none.
