@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - status list managers per status list type
  *
  */
 
@@ -55,10 +56,10 @@ import static org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialForm
 import static org.eclipse.edc.issuerservice.credentials.statuslist.bitstring.BitstringStatusListConfiguration.DEFAULT_RENEWAL_PERIOD_SECONDS;
 import static org.eclipse.edc.issuerservice.credentials.statuslist.bitstring.BitstringStatusListConfiguration.DEFAULT_RENEWAL_THRESHOLD_SECONDS;
 import static org.eclipse.edc.issuerservice.credentials.statuslist.bitstring.BitstringStatusListConfiguration.MIN_BITSTRING_SIZE;
-import static org.eclipse.edc.issuerservice.credentials.statuslist.bitstring.BitstringStatusListManager.BITSTRING_SIZE;
-import static org.eclipse.edc.issuerservice.credentials.statuslist.bitstring.BitstringStatusListManager.CURRENT_INDEX;
-import static org.eclipse.edc.issuerservice.credentials.statuslist.bitstring.BitstringStatusListManager.IS_ACTIVE;
-import static org.eclipse.edc.issuerservice.credentials.statuslist.bitstring.BitstringStatusListManager.PUBLIC_URL;
+import static org.eclipse.edc.issuerservice.credentials.statuslist.bitstring.StatusListManagerImpl.BITSTRING_SIZE;
+import static org.eclipse.edc.issuerservice.credentials.statuslist.bitstring.StatusListManagerImpl.CURRENT_INDEX;
+import static org.eclipse.edc.issuerservice.credentials.statuslist.bitstring.StatusListManagerImpl.IS_ACTIVE;
+import static org.eclipse.edc.issuerservice.credentials.statuslist.bitstring.StatusListManagerImpl.PUBLIC_URL;
 import static org.eclipse.edc.issuerservice.credentials.statuslist.bitstring.StatusListType.BITSTRING_STATUS_LIST;
 import static org.eclipse.edc.issuerservice.credentials.statuslist.bitstring.StatusListType.STATUS_LIST_2021;
 import static org.eclipse.edc.junit.assertions.AbstractResultAssert.assertThat;
@@ -77,17 +78,17 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-class BitstringStatusListManagerTest {
+class StatusListManagerImplTest {
     private static final String PARTICIPANT_CONTEXT_ID = "participant-context-id";
     private static final String CREDENTIAL_URL = "http://foo.bar.com/barbaz/credential1.json";
+    private static final Instant NOW = Instant.parse("2026-10-12T10:00:00Z");
+    private static final Duration VALIDITY = Duration.ofDays(365);
     private final CredentialStore store = mock();
     private final CredentialGeneratorRegistry generator = mock();
     private final IdentityHubParticipantContextService participantContextService = mock();
     private final StatusListCredentialPublisher publisher = mock();
-    private static final Instant NOW = Instant.parse("2026-10-12T10:00:00Z");
-    private static final Duration VALIDITY = Duration.ofDays(365);
     private final Monitor monitor = mock();
-    private final BitstringStatusListManager manager = manager(BITSTRING_STATUS_LIST);
+    private final StatusListManagerImpl manager = manager(BITSTRING_STATUS_LIST);
 
     @BeforeEach
     void setUp() {
@@ -827,7 +828,7 @@ class BitstringStatusListManagerTest {
     }
 
     @Test
-    void renewExpiring_shouldRenewStatusListsOfAllTypes() {
+    void renewExpiring_shouldOnlyRenewStatusListsOfItsType() {
         var statusList2021 = statusListResource(STATUS_LIST_2021, MIN_BITSTRING_SIZE, NOW.plus(Duration.ofDays(10))).metadata(BITSTRING_SIZE, MIN_BITSTRING_SIZE).build();
         var bitstringStatusList = statusListResource(BITSTRING_STATUS_LIST, MIN_BITSTRING_SIZE, NOW.plus(Duration.ofDays(10))).metadata(BITSTRING_SIZE, MIN_BITSTRING_SIZE).build();
         when(store.query(isStatusListQuery("StatusList2021"))).thenReturn(StoreResult.success(List.of(statusList2021)));
@@ -836,16 +837,17 @@ class BitstringStatusListManagerTest {
         when(store.queryForUpdate(isIdQuery(bitstringStatusList.getId()))).thenReturn(StoreResult.success(List.of(bitstringStatusList)));
         when(store.update(any())).thenReturn(StoreResult.success());
 
-        manager.renewExpiring(Duration.ofDays(30));
+        // the StatusList2021 credentials are renewed by the manager of that type
+        manager(STATUS_LIST_2021).renewExpiring(Duration.ofDays(30));
 
         verify(store).update(argThat(r -> r.getId().equals(statusList2021.getId())));
-        verify(store).update(argThat(r -> r.getId().equals(bitstringStatusList.getId())));
+        verify(store, never()).update(argThat(r -> r.getId().equals(bitstringStatusList.getId())));
         verify(generator).signCredential(eq(PARTICIPANT_CONTEXT_ID), any(), eq(VC1_0_JWT));
-        verify(generator).signCredential(eq(PARTICIPANT_CONTEXT_ID), any(), eq(VC2_0_JOSE));
+        verify(generator, never()).signCredential(any(), any(), eq(VC2_0_JOSE));
     }
 
-    private BitstringStatusListManager manager(StatusListType type) {
-        return new BitstringStatusListManager(type, store, new NoopTransactionContext(), generator, participantContextService, publisher,
+    private StatusListManagerImpl manager(StatusListType type) {
+        return new StatusListManagerImpl(type, store, new NoopTransactionContext(), generator, participantContextService, publisher,
                 new BitstringStatusListConfiguration(MIN_BITSTRING_SIZE, VALIDITY.toSeconds(), DEFAULT_RENEWAL_PERIOD_SECONDS, DEFAULT_RENEWAL_THRESHOLD_SECONDS),
                 Clock.fixed(NOW, ZoneOffset.UTC), monitor);
     }

@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - status list managers per status list type
  *
  */
 
@@ -30,6 +31,7 @@ import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VcStatus;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCredentialResource;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.store.CredentialStore;
 import org.eclipse.edc.issuerservice.credentials.statuslist.StatusListInfoFactoryRegistryImpl;
+import org.eclipse.edc.issuerservice.credentials.statuslist.StatusListManagerRegistryImpl;
 import org.eclipse.edc.issuerservice.credentials.statuslist.bitstring.BitstringStatusListFactory;
 import org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListCredentialEntry;
 import org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListCredentialPublisher;
@@ -100,6 +102,7 @@ class CredentialStatusServiceImplTest {
     private final StatusListManager statusListManager = mock();
     private final StatusListCredentialPublisher publisher = mock();
     private final StatusListInfoFactoryRegistryImpl statusListInfoFactoryRegistry = new StatusListInfoFactoryRegistryImpl();
+    private final StatusListManagerRegistryImpl statusListManagerRegistry = new StatusListManagerRegistryImpl();
     private CredentialStatusServiceImpl revocationService;
 
     @BeforeEach
@@ -108,9 +111,10 @@ class CredentialStatusServiceImplTest {
         when(publisher.publish(any())).thenReturn(Result.success("http://example.com/statuslist"));
         statusListInfoFactoryRegistry.register("BitstringStatusListEntry", bitstringStatusListFactory);
         when(bitstringStatusListFactory.create(any())).thenReturn(ServiceResult.success(statusListInfo));
+        statusListManagerRegistry.register("BitstringStatusListEntry", statusListManager);
 
         revocationService = new CredentialStatusServiceImpl(credentialStore, new NoopTransactionContext(),
-                monitor, statusListInfoFactoryRegistry, statusListManager, publisher);
+                monitor, statusListInfoFactoryRegistry, statusListManagerRegistry, publisher);
     }
 
     @Nested
@@ -136,10 +140,26 @@ class CredentialStatusServiceImplTest {
         }
 
         @Test
+        void revokeCredential_whenNoManagerForStatusListType_shouldFail() {
+            var statusListCredential = createCredential(EXAMPLE_CREDENTIAL, EXAMPLE_CREDENTIAL_JWT.replace("\n", ""));
+            when(statusListInfo.getStatus()).thenReturn(Result.success("any"));
+            when(statusListInfo.statusListCredential()).thenReturn(statusListCredential);
+            when(credentialStore.findById(eq(OWNER_ID), eq(CREDENTIAL_ID))).thenReturn(success(createCredential(EXAMPLE_CREDENTIAL, EXAMPLE_CREDENTIAL_JWT.replace("\n", ""))));
+            var statusService = new CredentialStatusServiceImpl(credentialStore, new NoopTransactionContext(), monitor,
+                    statusListInfoFactoryRegistry, new StatusListManagerRegistryImpl(), publisher);
+
+            var result = statusService.revokeCredential(OWNER_ID, CREDENTIAL_ID);
+
+            assertThat(result).isFailed().detail().contains("BitstringStatusListEntry");
+            verify(credentialStore, never()).update(any());
+            verify(publisher, never()).publish(any());
+        }
+
+        @Test
         void revokeCredential_whenStatusListCannotBePublished_shouldRollBack() {
             var transactionContext = new TrackingTransactionContext();
             var statusService = new CredentialStatusServiceImpl(credentialStore, transactionContext, monitor,
-                    statusListInfoFactoryRegistry, statusListManager, publisher);
+                    statusListInfoFactoryRegistry, statusListManagerRegistry, publisher);
             when(statusListInfo.getStatus()).thenReturn(Result.success("any"));
             when(statusListInfo.statusListCredential()).thenReturn(createCredential(EXAMPLE_CREDENTIAL, EXAMPLE_CREDENTIAL_JWT.replace("\n", "")));
             when(credentialStore.findById(eq(OWNER_ID), eq(CREDENTIAL_ID))).thenReturn(success(createCredential(EXAMPLE_CREDENTIAL, EXAMPLE_CREDENTIAL_JWT.replace("\n", ""))));
@@ -157,7 +177,7 @@ class CredentialStatusServiceImplTest {
         void revokeCredential_readsAndWritesStatusListWithinOneTransaction() {
             var transactionContext = new TrackingTransactionContext();
             var statusService = new CredentialStatusServiceImpl(credentialStore, transactionContext, monitor,
-                    statusListInfoFactoryRegistry, statusListManager, publisher);
+                    statusListInfoFactoryRegistry, statusListManagerRegistry, publisher);
             var transactionsOfCalls = new ArrayList<Integer>();
             when(bitstringStatusListFactory.create(any())).thenAnswer(i -> {
                 transactionsOfCalls.add(transactionContext.currentTransaction());
@@ -196,7 +216,7 @@ class CredentialStatusServiceImplTest {
         void revokeCredential_whenRevokedCredentialCannotBeWritten_shouldRollBack() {
             var transactionContext = new TrackingTransactionContext();
             var statusService = new CredentialStatusServiceImpl(credentialStore, transactionContext, monitor,
-                    statusListInfoFactoryRegistry, statusListManager, publisher);
+                    statusListInfoFactoryRegistry, statusListManagerRegistry, publisher);
             when(statusListInfo.getStatus()).thenReturn(Result.success("any"));
             when(statusListInfo.statusListCredential()).thenReturn(createCredential(EXAMPLE_CREDENTIAL, EXAMPLE_CREDENTIAL_JWT.replace("\n", "")));
             when(credentialStore.findById(eq(OWNER_ID), eq(CREDENTIAL_ID))).thenReturn(success(createCredential(EXAMPLE_CREDENTIAL, EXAMPLE_CREDENTIAL_JWT.replace("\n", ""))));
@@ -216,7 +236,7 @@ class CredentialStatusServiceImplTest {
         void revokeCredential_whenStatusListCannotBeWritten_shouldRollBack() {
             var transactionContext = new TrackingTransactionContext();
             var statusService = new CredentialStatusServiceImpl(credentialStore, transactionContext, monitor,
-                    statusListInfoFactoryRegistry, statusListManager, publisher);
+                    statusListInfoFactoryRegistry, statusListManagerRegistry, publisher);
             when(statusListInfo.getStatus()).thenReturn(Result.success("any"));
             when(statusListInfo.statusListCredential()).thenReturn(createCredential(EXAMPLE_CREDENTIAL, EXAMPLE_CREDENTIAL_JWT.replace("\n", "")));
             when(credentialStore.findById(eq(OWNER_ID), eq(CREDENTIAL_ID))).thenReturn(success(createCredential(EXAMPLE_CREDENTIAL, EXAMPLE_CREDENTIAL_JWT.replace("\n", ""))));
@@ -300,7 +320,9 @@ class CredentialStatusServiceImplTest {
     class AddCredential {
 
         private static final String PARTICIPANT_CONTEXT_ID = "test-participant";
+        private static final String STATUS_LIST_TYPE = "BitstringStatusListEntry";
         private final StatusListManager statusListManager = mock();
+        private final StatusListManager otherStatusListManager = mock();
         private final TrackingTransactionContext transactionContext = new TrackingTransactionContext();
         private final StatusListCredentialEntry entry = mock();
         private final CredentialStatus credentialStatus = new CredentialStatus("status-id", "BitstringStatusListEntry", Map.of("statusListIndex", 42));
@@ -308,8 +330,11 @@ class CredentialStatusServiceImplTest {
 
         @BeforeEach
         void setUp() {
+            var managers = new StatusListManagerRegistryImpl();
+            managers.register(STATUS_LIST_TYPE, statusListManager);
+            managers.register("StatusList2021Entry", otherStatusListManager);
             statusService = new CredentialStatusServiceImpl(credentialStore, transactionContext, monitor,
-                    new StatusListInfoFactoryRegistryImpl(), statusListManager, publisher);
+                    new StatusListInfoFactoryRegistryImpl(), managers, publisher);
             when(entry.createCredentialStatus()).thenReturn(credentialStatus);
         }
 
@@ -325,7 +350,7 @@ class CredentialStatusServiceImplTest {
                 return ServiceResult.success();
             });
 
-            var result = statusService.addCredential(PARTICIPANT_CONTEXT_ID, holderCredential());
+            var result = statusService.addCredential(PARTICIPANT_CONTEXT_ID, holderCredential(), STATUS_LIST_TYPE);
 
             assertThat(result).isSucceeded()
                     .satisfies(credential -> assertThat(credential.getCredentialStatus()).contains(credentialStatus));
@@ -338,7 +363,7 @@ class CredentialStatusServiceImplTest {
         void addCredential_whenNoActiveCredential_shouldFail() {
             when(statusListManager.getActiveCredential(PARTICIPANT_CONTEXT_ID)).thenReturn(ServiceResult.notFound("no status list"));
 
-            var result = statusService.addCredential(PARTICIPANT_CONTEXT_ID, holderCredential());
+            var result = statusService.addCredential(PARTICIPANT_CONTEXT_ID, holderCredential(), STATUS_LIST_TYPE);
 
             assertThat(result).isFailed().detail().isEqualTo("no status list");
             verify(statusListManager, never()).incrementIndex(any());
@@ -349,9 +374,28 @@ class CredentialStatusServiceImplTest {
             when(statusListManager.getActiveCredential(PARTICIPANT_CONTEXT_ID)).thenReturn(ServiceResult.success(entry));
             when(statusListManager.incrementIndex(entry)).thenReturn(ServiceResult.unexpected("update failed"));
 
-            var result = statusService.addCredential(PARTICIPANT_CONTEXT_ID, holderCredential());
+            var result = statusService.addCredential(PARTICIPANT_CONTEXT_ID, holderCredential(), STATUS_LIST_TYPE);
 
             assertThat(result).isFailed().detail().isEqualTo("update failed");
+        }
+
+        @Test
+        void addCredential_shouldUseManagerOfStatusListType() {
+            when(otherStatusListManager.getActiveCredential(PARTICIPANT_CONTEXT_ID)).thenReturn(ServiceResult.success(entry));
+            when(otherStatusListManager.incrementIndex(entry)).thenReturn(ServiceResult.success());
+
+            var result = statusService.addCredential(PARTICIPANT_CONTEXT_ID, holderCredential(), "StatusList2021Entry");
+
+            assertThat(result).isSucceeded();
+            verifyNoInteractions(statusListManager);
+        }
+
+        @Test
+        void addCredential_whenNoManagerForStatusListType_shouldFail() {
+            var result = statusService.addCredential(PARTICIPANT_CONTEXT_ID, holderCredential(), "CustomStatusListEntry");
+
+            assertThat(result).isFailed().detail().contains("CustomStatusListEntry");
+            verifyNoInteractions(statusListManager, otherStatusListManager);
         }
 
         private VerifiableCredential holderCredential() {

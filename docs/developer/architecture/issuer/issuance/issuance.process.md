@@ -191,7 +191,8 @@ VCDM 1.1 credential issued under `vc20-bssl/jwt`, for example, refers to a VCDM 
 
 The Issuer Service does not start with a profile that is not registered, or that it cannot handle. Other profiles can
 be supported by extensions: they register the profile in the `DcpProfileRegistry`, add a `CredentialGenerator` for its
-format and provide a `StatusListManager` for its status list type.
+format and register a `StatusListManager` for its status list type in the `StatusListManagerRegistry`. Profiles with
+the same status list type share that manager.
 
 ### Request Processing
 

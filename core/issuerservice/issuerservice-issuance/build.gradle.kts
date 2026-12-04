@@ -8,6 +8,7 @@ dependencies {
     api(project(":spi:issuerservice:issuerservice-holder-spi"))
     api(project(":spi:verifiable-credential-spi"))
     api(project(":spi:keypair-spi"))
+    implementation(project(":protocols:dcp:dcp-issuer:dcp-issuer-spi")) // for the DcpIssuerProfile
     implementation(project(":core:lib:common-lib"))
     implementation(project(":core:lib:issuerservice-common-lib"))
     implementation(libs.edc.spi.core)

@@ -15,11 +15,10 @@
 package org.eclipse.edc.issuerservice.credentials;
 
 import org.eclipse.edc.boot.system.injection.ObjectFactory;
-import org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerProfile;
-import org.eclipse.edc.identityhub.protocols.dcp.spi.model.DcpProfile;
+import org.eclipse.edc.iam.verifiablecredentials.spi.model.revocation.bitstringstatuslist.BitstringStatusListStatus;
+import org.eclipse.edc.iam.verifiablecredentials.spi.model.revocation.statuslist2021.StatusList2021Status;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.store.CredentialStore;
 import org.eclipse.edc.junit.extensions.DependencyInjectionExtension;
-import org.eclipse.edc.spi.EdcException;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.persistence.EdcPersistenceException;
 import org.eclipse.edc.spi.result.StoreResult;
@@ -37,15 +36,16 @@ import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat.VC2_0_JOSE;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -57,14 +57,12 @@ class CredentialDefaultServiceExtensionTest {
     private final ScheduledExecutorService renewalExecutor = mock();
     private final CredentialStore store = mock();
     private final Monitor monitor = mock();
-    private DcpProfile issuerProfile = new DcpProfile("vc20-bssl/jwt", VC2_0_JOSE, "BitstringStatusListEntry");
 
     @BeforeEach
     void setUp(ServiceExtensionContext context) {
         context.registerService(ExecutorInstrumentation.class, executorInstrumentation);
         context.registerService(CredentialStore.class, store);
         context.registerService(Clock.class, Clock.systemUTC());
-        context.registerService(DcpIssuerProfile.class, () -> issuerProfile);
         context.registerService(Monitor.class, monitor);
         when(executorInstrumentation.instrument(any(ScheduledExecutorService.class), anyString())).thenReturn(renewalExecutor);
         when(store.query(any())).thenReturn(StoreResult.success(List.of()));
@@ -74,14 +72,18 @@ class CredentialDefaultServiceExtensionTest {
     void start_shouldRenewExpiringStatusListsPeriodically(ServiceExtensionContext context, ObjectFactory objectFactory) {
         when(context.getConfig()).thenReturn(ConfigFactory.fromMap(Map.of("edc.issuer.statuslist.renewal.period", "3600")));
         var extension = objectFactory.constructInstance(CredentialDefaultServiceExtension.class);
-        extension.statusListManager();
+        extension.statusListManagerRegistry();
 
         extension.start();
 
         var task = ArgumentCaptor.forClass(Runnable.class);
         verify(renewalExecutor).scheduleAtFixedRate(task.capture(), eq(0L), eq(3600L), eq(TimeUnit.SECONDS));
         task.getValue().run();
-        verify(store, atLeastOnce()).query(any());
+        // the status lists of every status list type are renewed
+        verify(store, atLeastOnce()).query(argThat(query -> query.getFilterExpression().stream()
+                .anyMatch(criterion -> "StatusList2021".equals(criterion.getOperandRight()))));
+        verify(store, atLeastOnce()).query(argThat(query -> query.getFilterExpression().stream()
+                .anyMatch(criterion -> "BitstringStatusList".equals(criterion.getOperandRight()))));
 
         extension.shutdown();
         verify(renewalExecutor).shutdownNow();
@@ -91,7 +93,7 @@ class CredentialDefaultServiceExtensionTest {
     void start_whenRenewingFails_shouldKeepRenewingPeriodically(ServiceExtensionContext context, ObjectFactory objectFactory) {
         when(store.query(any())).thenThrow(new EdcPersistenceException("database unavailable"));
         var extension = objectFactory.constructInstance(CredentialDefaultServiceExtension.class);
-        extension.statusListManager();
+        extension.statusListManagerRegistry();
 
         extension.start();
 
@@ -99,13 +101,15 @@ class CredentialDefaultServiceExtensionTest {
         verify(renewalExecutor).scheduleAtFixedRate(task.capture(), eq(0L), eq(24 * 60 * 60L), eq(TimeUnit.SECONDS));
         // an exception would end the periodic execution
         assertThatNoException().isThrownBy(() -> task.getValue().run());
+        // a failure for one status list type does not keep the other one from being renewed
+        verify(store, times(2)).query(any());
     }
 
     @Test
     void start_whenRenewalDeactivated_shouldNotRenew(ServiceExtensionContext context, ObjectFactory objectFactory) {
         when(context.getConfig()).thenReturn(ConfigFactory.fromMap(Map.of("edc.issuer.statuslist.renewal.period", "0")));
         var extension = objectFactory.constructInstance(CredentialDefaultServiceExtension.class);
-        extension.statusListManager();
+        extension.statusListManagerRegistry();
 
         extension.start();
 
@@ -115,13 +119,13 @@ class CredentialDefaultServiceExtensionTest {
     }
 
     @Test
-    void statusListManager_shouldValidateRenewalSettings(ServiceExtensionContext context, ObjectFactory objectFactory) {
+    void statusListManagerRegistry_shouldValidateRenewalSettings(ServiceExtensionContext context, ObjectFactory objectFactory) {
         when(context.getConfig()).thenReturn(ConfigFactory.fromMap(Map.of(
                 "edc.issuer.statuslist.renewal.period", "7200",
                 "edc.issuer.statuslist.renewal.threshold", "0")));
         var extension = objectFactory.constructInstance(CredentialDefaultServiceExtension.class);
 
-        extension.statusListManager();
+        extension.statusListManagerRegistry();
         extension.start();
 
         verify(monitor).warning(contains("renewal threshold of 0 seconds is not positive"));
@@ -129,22 +133,23 @@ class CredentialDefaultServiceExtensionTest {
     }
 
     @Test
-    void start_whenDefaultStatusListManagerNotUsed_shouldNotRenew(ObjectFactory objectFactory) {
+    void start_whenStatusListManagerRegistryNotUsed_shouldNotRenew(ObjectFactory objectFactory) {
         var extension = objectFactory.constructInstance(CredentialDefaultServiceExtension.class);
 
-        // another StatusListManager takes care of its own status list credentials
         extension.start();
 
         verifyNoInteractions(executorInstrumentation);
     }
 
     @Test
-    void statusListManager_whenStatusListTypeOfProfileNotSupported_shouldFail(ObjectFactory objectFactory) {
-        issuerProfile = new DcpProfile("custom/jwt", VC2_0_JOSE, "CustomStatusListEntry");
+    void statusListManagerRegistry_shouldHoldManagerForEveryStatusListType(ObjectFactory objectFactory) {
         var extension = objectFactory.constructInstance(CredentialDefaultServiceExtension.class);
 
-        // the runtime does not start with a profile that needs another StatusListManager
-        assertThatThrownBy(extension::statusListManager).isInstanceOf(EdcException.class)
-                .hasMessageContaining("CustomStatusListEntry").hasMessageContaining("custom/jwt");
+        var registry = extension.statusListManagerRegistry();
+
+        assertThat(registry.getManager(BitstringStatusListStatus.TYPE)).isNotNull();
+        assertThat(registry.getManager(StatusList2021Status.TYPE)).isNotNull()
+                .isNotSameAs(registry.getManager(BitstringStatusListStatus.TYPE));
+        assertThat(registry.getManager("CustomStatusListEntry")).isNull();
     }
 }

@@ -9,11 +9,13 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - status list managers per status list type
  *
  */
 
 package org.eclipse.edc.issuerservice.issuance;
 
+import org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerProfile;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.store.CredentialStore;
 import org.eclipse.edc.identityhub.statemachine.IdentityHubStateMachineConfiguration;
 import org.eclipse.edc.issuerservice.issuance.process.IssuanceProcessManagerImpl;
@@ -95,6 +97,9 @@ public class IssuanceCoreExtension implements ServiceExtension {
     private CredentialStatusService credentialStatusService;
 
     @Inject
+    private DcpIssuerProfile issuerProfile;
+
+    @Inject
     private IssuanceObservable issuanceObservable;
 
     @Provider
@@ -116,6 +121,7 @@ public class IssuanceCoreExtension implements ServiceExtension {
                     .credentialStore(credentialStore)
                     .credentialStorageClient(credentialStorageClient)
                     .credentialStatusService(credentialStatusService)
+                    .issuerProfile(issuerProfile)
                     .entityRetryProcessConfiguration(stateMachineConfiguration.entityRetryProcessConfiguration())
                     .observable(issuanceObservable)
                     .vault(vault)

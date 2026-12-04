@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - status list managers per status list type
  *
  */
 
@@ -18,6 +19,7 @@ import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialSubject;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.Issuer;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredential;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredentialContainer;
+import org.eclipse.edc.identityhub.protocols.dcp.spi.model.DcpProfile;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.CredentialUsage;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VcStatus;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCredentialResource;
@@ -137,7 +139,7 @@ public class IssuanceProcessManagerImplTest {
         when(credentialStore.update(any())).thenReturn(StoreResult.success());
         when(credentialDefinitionStore.query(any())).thenReturn(StoreResult.success(List.of(credentialDefinition)));
         when(credentialGenerator.generateCredentials("participantContextId", "holderId", List.of(generationRequest), process.getClaims())).thenReturn(Result.success(List.of(credential)));
-        when(credentialStatusService.addCredential(any(), any())).thenReturn(ServiceResult.success(credential.credential()));
+        when(credentialStatusService.addCredential(any(), any(), any())).thenReturn(ServiceResult.success(credential.credential()));
         when(credentialGenerator.signCredential(any(), any(), any())).thenReturn(Result.success(credential));
         when(credentialStorageClient.deliverCredentials(process, List.of(credential))).thenReturn(Result.success());
 
@@ -145,6 +147,8 @@ public class IssuanceProcessManagerImplTest {
 
         await().untilAsserted(() -> {
             assertThat(savedStates).containsExactly(DELIVERING.code(), DELIVERED.code());
+            // the credential gets an entry on a status list of the issuer's profile
+            verify(credentialStatusService).addCredential("participantContextId", credential.credential(), "StatusList2021Entry");
 
             assertThat(records).singleElement().satisfies(record -> {
                 assertThat(record.getState()).isEqualTo(VcStatus.ISSUED.code());
@@ -208,7 +212,7 @@ public class IssuanceProcessManagerImplTest {
         var savedStates = recordSavedStates();
         when(credentialDefinitionStore.query(any())).thenReturn(StoreResult.success(List.of(credentialDefinition)));
         when(credentialGenerator.generateCredentials(any(), any(), any(), any())).thenReturn(Result.success(List.of(credential)));
-        when(credentialStatusService.addCredential(any(), any())).thenReturn(ServiceResult.unexpected("status list failure"));
+        when(credentialStatusService.addCredential(any(), any(), any())).thenReturn(ServiceResult.unexpected("status list failure"));
 
         issuanceProcessManager.start();
 
@@ -326,7 +330,7 @@ public class IssuanceProcessManagerImplTest {
         var savedTransitions = recordSavedTransitions();
         when(credentialDefinitionStore.query(any())).thenReturn(StoreResult.success(List.of(credentialDefinition)));
         when(credentialGenerator.generateCredentials(any(), any(), any(), any())).thenReturn(Result.success(List.of(credential)));
-        when(credentialStatusService.addCredential(any(), any())).thenReturn(ServiceResult.success(credential.credential()));
+        when(credentialStatusService.addCredential(any(), any(), any())).thenReturn(ServiceResult.success(credential.credential()));
         when(credentialStore.create(any())).thenReturn(StoreResult.generalError("store failure"));
 
         issuanceProcessManager.start();
@@ -350,7 +354,7 @@ public class IssuanceProcessManagerImplTest {
         var savedTransitions = recordSavedTransitions();
         when(credentialDefinitionStore.query(any())).thenReturn(StoreResult.success(List.of(credentialDefinition)));
         when(credentialGenerator.generateCredentials(any(), any(), any(), any())).thenReturn(Result.success(List.of(credential)));
-        when(credentialStatusService.addCredential(any(), any())).thenReturn(ServiceResult.success(credential.credential()));
+        when(credentialStatusService.addCredential(any(), any(), any())).thenReturn(ServiceResult.success(credential.credential()));
         when(credentialStore.create(any())).thenThrow(new EdcPersistenceException("database unavailable"));
 
         issuanceProcessManager.start();
@@ -372,7 +376,7 @@ public class IssuanceProcessManagerImplTest {
         var savedTransitions = recordSavedTransitions();
         when(credentialDefinitionStore.query(any())).thenReturn(StoreResult.success(List.of(credentialDefinition)));
         when(credentialGenerator.generateCredentials(any(), any(), any(), any())).thenReturn(Result.success(List.of(membershipCredential(), membershipCredential())));
-        when(credentialStatusService.addCredential(any(), any())).thenAnswer(i -> ServiceResult.success(i.getArgument(1)));
+        when(credentialStatusService.addCredential(any(), any(), any())).thenAnswer(i -> ServiceResult.success(i.getArgument(1)));
         when(credentialStore.create(any()))
                 .thenReturn(StoreResult.success())
                 .thenReturn(StoreResult.generalError("store failure"));
@@ -409,7 +413,7 @@ public class IssuanceProcessManagerImplTest {
                     criterion("metadata." + METADATA_ISSUANCE_PROCESS_ID, "=", process.getId())))));
             // nothing new is generated, and no further status list index is taken
             verify(credentialGenerator, never()).generateCredentials(any(), any(), any(), any());
-            verify(credentialStatusService, never()).addCredential(any(), any());
+            verify(credentialStatusService, never()).addCredential(any(), any(), any());
             verify(credentialStore, never()).create(any());
         });
     }
@@ -674,6 +678,7 @@ public class IssuanceProcessManagerImplTest {
                 .credentialStore(credentialStore)
                 .credentialStorageClient(credentialStorageClient)
                 .credentialStatusService(credentialStatusService)
+                .issuerProfile(() -> new DcpProfile("vc11-sl2021/jwt", VC1_0_JWT, "StatusList2021Entry"))
                 .observable(issuanceObservable)
                 .vault(vault)
                 .transactionContext(transactionContext)
