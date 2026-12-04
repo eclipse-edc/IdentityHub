@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
@@ -16,7 +17,6 @@ package org.eclipse.edc.issuerservice.issuance.issuance;
 
 import org.eclipse.edc.issuerservice.issuance.IssuanceServicesExtension;
 import org.eclipse.edc.issuerservice.issuance.attestation.AttestationDefinitionServiceImpl;
-import org.eclipse.edc.issuerservice.issuance.credentialdefinition.CredentialDefinitionServiceImpl;
 import org.eclipse.edc.junit.extensions.DependencyInjectionExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,7 +29,6 @@ public class IssuanceServicesExtensionTest {
 
     @Test
     void verifyDefaultServices(IssuanceServicesExtension extension) {
-        assertThat(extension.createParticipantService()).isInstanceOf(CredentialDefinitionServiceImpl.class);
         assertThat(extension.createAttestationService()).isInstanceOf(AttestationDefinitionServiceImpl.class);
     }
 

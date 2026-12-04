@@ -384,7 +384,7 @@ public class JwtCredentialGeneratorTest {
                 .mapping(new MappingDefinition("input", "outut", true))
                 .jsonSchema("{}")
                 .participantContextId(UUID.randomUUID().toString())
-                .formatFrom(VC1_0_JWT);
+                .profile("vc11-sl2021/jwt");
     }
 
     private JWTClaimsSet extractJwtClaims(String vpJwt) {

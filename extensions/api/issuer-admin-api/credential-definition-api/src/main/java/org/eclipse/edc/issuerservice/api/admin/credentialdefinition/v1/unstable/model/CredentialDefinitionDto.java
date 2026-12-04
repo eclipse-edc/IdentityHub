@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
@@ -16,7 +17,6 @@ package org.eclipse.edc.issuerservice.api.admin.credentialdefinition.v1.unstable
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat;
 import org.eclipse.edc.issuerservice.spi.issuance.model.CredentialDefinition;
 import org.eclipse.edc.issuerservice.spi.issuance.model.CredentialRuleDefinition;
 import org.eclipse.edc.issuerservice.spi.issuance.model.MappingDefinition;
@@ -32,8 +32,8 @@ import java.util.Map;
 import static java.util.Objects.requireNonNull;
 
 /**
- * DTO for {@link CredentialDefinition}. It has no format: credential definitions that are created or updated through the
- * API get the format of the issuer's DCP profile.
+ * DTO for {@link CredentialDefinition}. The format of the issued credentials is that of its DCP profile.
+ * Without a profile, a new definition gets the only profile the issuer supports, and an updated one keeps its profile.
  */
 
 @JsonDeserialize(builder = CredentialDefinitionDto.Builder.class)
@@ -49,12 +49,17 @@ public class CredentialDefinitionDto {
     private String jsonSchemaUrl;
     private long validity;
     private String id;
+    private String profile;
 
     private CredentialDefinitionDto() {
     }
 
     public String getId() {
         return id;
+    }
+
+    public String getProfile() {
+        return profile;
     }
 
     public String getCredentialType() {
@@ -97,16 +102,15 @@ public class CredentialDefinitionDto {
      * Converts the DTO to a {@link CredentialDefinition}.
      *
      * @param participantContextId the participant context the credential definition belongs to
-     * @param format               the format of the credentials, i.e. that of the issuer's DCP profile
      */
-    public CredentialDefinition toCredentialDefinition(String participantContextId, CredentialFormat format) {
+    public CredentialDefinition toCredentialDefinition(String participantContextId) {
         return CredentialDefinition.Builder.newInstance()
                 .id(id)
                 .credentialType(credentialType)
                 .jsonSchema(jsonSchema)
                 .jsonSchemaUrl(jsonSchemaUrl)
                 .validity(validity)
-                .formatFrom(format)
+                .profile(profile)
                 .attestations(attestations)
                 .rules(rules)
                 .mappings(mappings)
@@ -132,6 +136,11 @@ public class CredentialDefinitionDto {
 
         public Builder id(String id) {
             this.entity.id = id;
+            return this;
+        }
+
+        public Builder profile(String profile) {
+            this.entity.profile = profile;
             return this;
         }
 

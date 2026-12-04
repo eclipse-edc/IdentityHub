@@ -9,11 +9,14 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
 package org.eclipse.edc.issuerservice.issuance.issuance.credentialdefinition;
 
+import org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerProfiles;
+import org.eclipse.edc.identityhub.protocols.dcp.spi.model.DcpProfile;
 import org.eclipse.edc.issuerservice.issuance.credentialdefinition.CredentialDefinitionServiceImpl;
 import org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationDefinitionStore;
 import org.eclipse.edc.issuerservice.spi.issuance.credentialdefinition.CredentialDefinitionService;
@@ -24,11 +27,13 @@ import org.eclipse.edc.issuerservice.spi.issuance.model.CredentialRuleDefinition
 import org.eclipse.edc.issuerservice.spi.issuance.model.MappingDefinition;
 import org.eclipse.edc.issuerservice.spi.issuance.rule.CredentialRuleDefinitionValidatorRegistry;
 import org.eclipse.edc.spi.query.Criterion;
+import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.spi.result.ServiceFailure;
 import org.eclipse.edc.spi.result.StoreResult;
 import org.eclipse.edc.transaction.spi.NoopTransactionContext;
 import org.eclipse.edc.validator.spi.ValidationResult;
 import org.eclipse.edc.validator.spi.Violation;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -39,10 +44,13 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat.VC1_0_JWT;
+import static org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat.VC2_0_JOSE;
 import static org.eclipse.edc.junit.assertions.AbstractResultAssert.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -52,8 +60,85 @@ public class CredentialDefinitionServiceImplTest {
 
     private final CredentialDefinitionStore credentialDefinitionStore = mock();
     private final AttestationDefinitionStore attestationDefinitionStore = mock();
+    private static final DcpProfile VC11 = new DcpProfile("vc11-sl2021/jwt", VC1_0_JWT, "StatusList2021Entry");
+    private static final DcpProfile VC20 = new DcpProfile("vc20-bssl/jwt", VC2_0_JOSE, "BitstringStatusListEntry");
+
     private final CredentialRuleDefinitionValidatorRegistry ruleDefinitionValidatorRegistry = mock();
-    private final CredentialDefinitionService credentialDefinitionService = new CredentialDefinitionServiceImpl(new NoopTransactionContext(), credentialDefinitionStore, attestationDefinitionStore, ruleDefinitionValidatorRegistry);
+    private final DcpIssuerProfiles issuerProfiles = mock();
+    private final CredentialDefinitionService credentialDefinitionService = new CredentialDefinitionServiceImpl(new NoopTransactionContext(), credentialDefinitionStore,
+            attestationDefinitionStore, ruleDefinitionValidatorRegistry, issuerProfiles);
+
+    @BeforeEach
+    void setUp() {
+        when(issuerProfiles.resolve(VC11.name())).thenReturn(Result.success(VC11));
+        when(issuerProfiles.resolve(VC20.name())).thenReturn(Result.success(VC20));
+        when(credentialDefinitionStore.findById(any(), any())).thenAnswer(invocation -> StoreResult.success(credentialDefinitionBuilder(invocation.getArgument(1), "Membership")
+                .participantContextId(invocation.getArgument(0))
+                .build()));
+    }
+
+    @Test
+    void createCredentialDefinition_withoutProfile_shouldGetOnlySupportedProfile() {
+        when(issuerProfiles.resolve(null)).thenReturn(Result.success(VC20));
+        var definition = credentialDefinitionBuilder().profile(null).build();
+        stubValidDefinition(definition);
+        when(credentialDefinitionStore.create(definition)).thenReturn(StoreResult.success());
+
+        assertThat(credentialDefinitionService.createCredentialDefinition(definition)).isSucceeded();
+
+        verify(credentialDefinitionStore).create(argThat(created -> VC20.name().equals(created.getProfile())));
+    }
+
+    @Test
+    void createCredentialDefinition_whenProfileCannotBeResolved_shouldFail() {
+        when(issuerProfiles.resolve("vc99-unknown/jwt")).thenReturn(Result.failure("The DCP profile 'vc99-unknown/jwt' is not registered"));
+        var definition = credentialDefinitionBuilder().profile("vc99-unknown/jwt").build();
+
+        assertThat(credentialDefinitionService.createCredentialDefinition(definition)).isFailed()
+                .satisfies(failure -> {
+                    assertThat(failure.getReason()).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+                    assertThat(failure.getFailureDetail()).contains("'vc99-unknown/jwt'");
+                });
+
+        verifyNoInteractions(credentialDefinitionStore);
+    }
+
+    @Test
+    void updateCredentialDefinition_withoutProfile_shouldKeepProfile() {
+        var definition = credentialDefinitionBuilder().profile(null).build();
+        stubValidDefinition(definition);
+        when(credentialDefinitionStore.update(definition)).thenReturn(StoreResult.success());
+
+        assertThat(credentialDefinitionService.updateCredentialDefinition(definition)).isSucceeded();
+
+        verify(credentialDefinitionStore).update(argThat(updated -> VC11.name().equals(updated.getProfile())));
+    }
+
+    @Test
+    void updateCredentialDefinition_whenProfileChanged_shouldFail() {
+        var definition = credentialDefinitionBuilder().profile(VC20.name()).build();
+        stubValidDefinition(definition);
+
+        assertThat(credentialDefinitionService.updateCredentialDefinition(definition)).isFailed()
+                .satisfies(failure -> {
+                    assertThat(failure.getReason()).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+                    assertThat(failure.getFailureDetail()).contains("'vc11-sl2021/jwt'").contains("'vc20-bssl/jwt'");
+                });
+
+        verify(credentialDefinitionStore, never()).update(any());
+    }
+
+    @Test
+    void updateCredentialDefinition_whenNotFound_shouldFail() {
+        var definition = credentialDefinition();
+        stubValidDefinition(definition);
+        doReturn(StoreResult.notFound("not found")).when(credentialDefinitionStore).findById(any(), any());
+
+        assertThat(credentialDefinitionService.updateCredentialDefinition(definition)).isFailed()
+                .satisfies(failure -> assertThat(failure.getReason()).isEqualTo(ServiceFailure.Reason.NOT_FOUND));
+
+        verify(credentialDefinitionStore, never()).update(any());
+    }
 
     @Test
     void createCredentialDefinition() {
@@ -372,6 +457,13 @@ public class CredentialDefinitionServiceImplTest {
         return credentialDefinition(UUID.randomUUID().toString(), "Membership");
     }
 
+    private void stubValidDefinition(CredentialDefinition definition) {
+        var attestations = definition.getAttestations().stream().map(id -> createAttestationDefinition(id, "type", Map.of()))
+                .toList();
+        when(attestationDefinitionStore.query(any())).thenReturn(StoreResult.success(attestations));
+        when(ruleDefinitionValidatorRegistry.validateDefinition(any())).thenReturn(ValidationResult.success());
+    }
+
     private AttestationDefinition createAttestationDefinition(String id, String type, Map<String, Object> configuration) {
         return AttestationDefinition.Builder.newInstance()
                 .id(id)
@@ -395,6 +487,6 @@ public class CredentialDefinitionServiceImplTest {
                 .participantContextId(UUID.randomUUID().toString())
                 .rule(new CredentialRuleDefinition("test-rule", Map.of()))
                 .credentialType(type)
-                .formatFrom(VC1_0_JWT);
+                .profile(VC11.name());
     }
 }

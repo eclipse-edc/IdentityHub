@@ -9,12 +9,15 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
 package org.eclipse.edc.issuerservice.issuance.credentialdefinition;
 
 import org.eclipse.edc.iam.verifiablecredentials.spi.VcConstants;
+import org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerProfiles;
+import org.eclipse.edc.identityhub.protocols.dcp.spi.model.DcpProfile;
 import org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationDefinitionStore;
 import org.eclipse.edc.issuerservice.spi.issuance.credentialdefinition.CredentialDefinitionService;
 import org.eclipse.edc.issuerservice.spi.issuance.credentialdefinition.store.CredentialDefinitionStore;
@@ -39,7 +42,9 @@ import static org.eclipse.edc.spi.result.ServiceResult.from;
 
 /**
  * {@link CredentialDefinitionService} that keeps credential definitions in the {@link CredentialDefinitionStore} and
- * runs every operation in a transaction. A definition is only created or updated if its mappings do not write to
+ * runs every operation in a transaction. The DCP profile of a new definition must be one the issuer supports.
+ * Without a profile, it gets the only one the issuer supports. The profile of a definition cannot be
+ * changed. A definition is only created or updated if its mappings do not write to
  * properties that the issuer sets itself, its additional contexts are absolute URIs other than the base contexts of the
  * VC Data Model, its attestation definitions exist in the same participant context, and its rules pass the
  * {@link CredentialRuleDefinitionValidatorRegistry}.
@@ -60,15 +65,18 @@ public class CredentialDefinitionServiceImpl implements CredentialDefinitionServ
     private final CredentialDefinitionStore credentialDefinitionStore;
     private final AttestationDefinitionStore attestationDefinitionStore;
     private final CredentialRuleDefinitionValidatorRegistry ruleDefinitionValidatorRegistry;
+    private final DcpIssuerProfiles issuerProfiles;
 
     public CredentialDefinitionServiceImpl(TransactionContext transactionContext,
                                            CredentialDefinitionStore credentialDefinitionStore,
                                            AttestationDefinitionStore attestationDefinitionStore,
-                                           CredentialRuleDefinitionValidatorRegistry ruleDefinitionValidatorRegistry) {
+                                           CredentialRuleDefinitionValidatorRegistry ruleDefinitionValidatorRegistry,
+                                           DcpIssuerProfiles issuerProfiles) {
         this.transactionContext = transactionContext;
         this.credentialDefinitionStore = credentialDefinitionStore;
         this.attestationDefinitionStore = attestationDefinitionStore;
         this.ruleDefinitionValidatorRegistry = ruleDefinitionValidatorRegistry;
+        this.issuerProfiles = issuerProfiles;
     }
 
     @Override
@@ -100,7 +108,9 @@ public class CredentialDefinitionServiceImpl implements CredentialDefinitionServ
     }
 
     private ServiceResult<Void> internalCreate(CredentialDefinition credentialDefinition) {
-        return validateMappings(credentialDefinition)
+        return resolveProfile(credentialDefinition)
+                .compose(profile -> applyProfile(credentialDefinition, profile))
+                .compose(u -> validateMappings(credentialDefinition))
                 .compose(u -> validateAdditionalContext(credentialDefinition))
                 .compose(u -> validateAttestations(credentialDefinition))
                 .compose(u -> validateRules(credentialDefinition))
@@ -112,7 +122,36 @@ public class CredentialDefinitionServiceImpl implements CredentialDefinitionServ
                 .compose(u -> validateAdditionalContext(credentialDefinition))
                 .compose(u -> validateAttestations(credentialDefinition))
                 .compose(u -> validateRules(credentialDefinition))
+                .compose(u -> from(credentialDefinitionStore.findById(credentialDefinition.getParticipantContextId(), credentialDefinition.getId())))
+                .compose(existing -> keepProfile(credentialDefinition, existing))
                 .compose(u -> from(credentialDefinitionStore.update(credentialDefinition)));
+    }
+
+    private ServiceResult<DcpProfile> resolveProfile(CredentialDefinition credentialDefinition) {
+        var profile = issuerProfiles.resolve(credentialDefinition.getProfile());
+        if (profile.failed()) {
+            return ServiceResult.badRequest(profile.getFailureDetail());
+        }
+        return ServiceResult.success(profile.getContent());
+    }
+
+    private ServiceResult<Void> applyProfile(CredentialDefinition credentialDefinition, DcpProfile profile) {
+        credentialDefinition.toBuilder().profile(profile.name()).build();
+        return ServiceResult.success();
+    }
+
+    /**
+     * Keeps the profile of the existing definition. A definition without a profile gets that of the existing one, any
+     * other profile is rejected.
+     */
+    private ServiceResult<Void> keepProfile(CredentialDefinition credentialDefinition, CredentialDefinition existing) {
+        var profile = credentialDefinition.getProfile();
+        if (profile != null && !profile.equals(existing.getProfile())) {
+            return ServiceResult.badRequest("The DCP profile of credential definition '%s' cannot be changed from '%s' to '%s'"
+                    .formatted(existing.getId(), existing.getProfile(), profile));
+        }
+        credentialDefinition.toBuilder().profile(existing.getProfile()).build();
+        return ServiceResult.success();
     }
 
     private ServiceResult<Void> validateMappings(CredentialDefinition credentialDefinition) {

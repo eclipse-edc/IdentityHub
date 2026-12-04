@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
@@ -26,7 +27,7 @@ CREATE TABLE IF NOT EXISTS credential_definitions
     json_schema            JSON,
     json_schema_url        VARCHAR,
     validity               BIGINT  NOT NULL,
-    format                 VARCHAR NOT NULL,
+    profile                VARCHAR NOT NULL,
     created_date           BIGINT  NOT NULL, -- POSIX timestamp of the creation of the PC
     last_modified_date     BIGINT,           -- POSIX timestamp of the last modified date
     CONSTRAINT credential_definitions_participant_id_pk PRIMARY KEY (participant_context_id, id)

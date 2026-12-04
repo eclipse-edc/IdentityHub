@@ -14,3 +14,4 @@
 org.eclipse.edc.issuerservice.issuance.IssuanceServicesExtension
 
 org.eclipse.edc.issuerservice.issuance.IssuanceCoreExtension
+org.eclipse.edc.issuerservice.issuance.CredentialDefinitionServiceExtension

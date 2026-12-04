@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
@@ -16,7 +17,6 @@ package org.eclipse.edc.issuerservice.spi.issuance.model;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat;
 import org.eclipse.edc.participantcontext.spi.types.AbstractParticipantResource;
 import tools.jackson.databind.annotation.JsonDeserialize;
 import tools.jackson.databind.annotation.JsonPOJOBuilder;
@@ -43,7 +43,7 @@ public class CredentialDefinition extends AbstractParticipantResource {
     private final List<CredentialRuleDefinition> rules = new ArrayList<>();
     private final List<MappingDefinition> mappings = new ArrayList<>();
     private final Map<String, Object> privateProperties = new HashMap<>();
-    private String format;
+    private String profile;
     private String credentialType;
     private String jsonSchema;
     private String jsonSchemaUrl;
@@ -57,17 +57,12 @@ public class CredentialDefinition extends AbstractParticipantResource {
     }
 
     /**
-     * Resolves the format to a {@link CredentialFormat}, ignoring case.
-     *
-     * @throws IllegalArgumentException if the format is not the name of a {@link CredentialFormat}
+     * The name of the DCP profile of this definition, which determines the format of its credentials and the kind of
+     * status list that holds their status. Without one, the {@code CredentialDefinitionService} sets the only profile
+     * the issuer supports.
      */
-    @JsonIgnore
-    public CredentialFormat getFormatAsEnum() {
-        return CredentialFormat.valueOf(format.toUpperCase());
-    }
-
-    public String getFormat() {
-        return format;
+    public String getProfile() {
+        return profile;
     }
 
     public String getJsonSchema() {
@@ -105,12 +100,24 @@ public class CredentialDefinition extends AbstractParticipantResource {
         return privateProperties;
     }
 
+    /**
+     * Returns a builder that operates on this instance: changes are applied in place, and {@code build()} returns this
+     * instance, not a copy.
+     */
+    public Builder toBuilder() {
+        return new Builder(this);
+    }
+
 
     @JsonPOJOBuilder(withPrefix = "")
     public static final class Builder extends AbstractParticipantResource.Builder<CredentialDefinition, Builder> {
 
         private Builder() {
             super(new CredentialDefinition());
+        }
+
+        private Builder(CredentialDefinition credentialDefinition) {
+            super(credentialDefinition);
         }
 
         @JsonCreator
@@ -138,14 +145,8 @@ public class CredentialDefinition extends AbstractParticipantResource {
             return this;
         }
 
-        @JsonIgnore
-        public Builder formatFrom(CredentialFormat format) {
-            this.entity.format = format.name();
-            return this;
-        }
-
-        public Builder format(String format) {
-            this.entity.format = format;
+        public Builder profile(String profile) {
+            this.entity.profile = profile;
             return this;
         }
 
@@ -213,10 +214,6 @@ public class CredentialDefinition extends AbstractParticipantResource {
 
             if (entity.jsonSchema == null && entity.jsonSchemaUrl == null) {
                 throw new IllegalStateException("Either jsonSchema or jsonSchemaUrl must be non-null");
-            }
-
-            if (entity.format == null) {
-                throw new IllegalStateException("Credential format cannot be null");
             }
             Objects.requireNonNull(entity.participantContextId, "Must have an participantContextId");
             return entity;

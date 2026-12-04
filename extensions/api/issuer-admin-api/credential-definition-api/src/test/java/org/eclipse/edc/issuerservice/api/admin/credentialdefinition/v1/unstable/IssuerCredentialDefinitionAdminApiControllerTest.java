@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
@@ -17,8 +18,6 @@ package org.eclipse.edc.issuerservice.api.admin.credentialdefinition.v1.unstable
 import io.restassured.specification.RequestSpecification;
 import org.eclipse.edc.api.auth.spi.AuthorizationService;
 import org.eclipse.edc.identityhub.api.Versions;
-import org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerProfile;
-import org.eclipse.edc.identityhub.protocols.dcp.spi.model.DcpProfile;
 import org.eclipse.edc.issuerservice.spi.issuance.credentialdefinition.CredentialDefinitionService;
 import org.eclipse.edc.issuerservice.spi.issuance.model.CredentialDefinition;
 import org.eclipse.edc.junit.annotations.ComponentTest;
@@ -33,8 +32,6 @@ import java.util.Set;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat.VC1_0_JWT;
-import static org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat.VC2_0_JOSE;
 import static org.hamcrest.Matchers.emptyString;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.notNullValue;
@@ -53,7 +50,6 @@ class IssuerCredentialDefinitionAdminApiControllerTest extends RestControllerTes
 
     private final CredentialDefinitionService credentialDefinitionService = mock();
     private final AuthorizationService authorizationService = mock();
-    private final DcpIssuerProfile issuerProfile = () -> new DcpProfile("vc20-bssl/jwt", VC2_0_JOSE, "BitstringStatusListEntry");
 
     @BeforeEach
     void setUp() {
@@ -73,8 +69,8 @@ class IssuerCredentialDefinitionAdminApiControllerTest extends RestControllerTes
                 .header("Location", endsWith("/credentialdefinitions/test-id"))
                 .body(emptyString());
 
-        // the format of the request is not used, but that of the issuer's DCP profile
-        verify(credentialDefinitionService).createCredentialDefinition(argThat(definition -> definition.getFormatAsEnum() == VC2_0_JOSE));
+        // the profile is passed on, the format of the request is not: the definition gets that of its profile
+        verify(credentialDefinitionService).createCredentialDefinition(argThat(definition -> "vc20-bssl/jwt".equals(definition.getProfile())));
     }
 
     @Test
@@ -102,7 +98,7 @@ class IssuerCredentialDefinitionAdminApiControllerTest extends RestControllerTes
                 .statusCode(200)
                 .body(emptyString());
 
-        verify(credentialDefinitionService).updateCredentialDefinition(argThat(definition -> definition.getFormatAsEnum() == VC2_0_JOSE));
+        verify(credentialDefinitionService).updateCredentialDefinition(argThat(definition -> "vc20-bssl/jwt".equals(definition.getProfile())));
     }
 
     @Test
@@ -179,7 +175,7 @@ class IssuerCredentialDefinitionAdminApiControllerTest extends RestControllerTes
 
     @Override
     protected Object controller() {
-        return new IssuerCredentialDefinitionAdminApiController(authorizationService, credentialDefinitionService, issuerProfile);
+        return new IssuerCredentialDefinitionAdminApiController(authorizationService, credentialDefinitionService);
     }
 
     private RequestSpecification baseRequest() {
@@ -197,7 +193,7 @@ class IssuerCredentialDefinitionAdminApiControllerTest extends RestControllerTes
                 .jsonSchema("json-schema")
                 .jsonSchemaUrl("json-schema-url")
                 .participantContextId(PARTICIPANT_ID)
-                .formatFrom(VC1_0_JWT)
+                .profile("vc20-bssl/jwt")
                 .build();
     }
 }

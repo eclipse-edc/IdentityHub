@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
@@ -98,7 +99,7 @@ public class SqlCredentialDefinitionStore extends AbstractSqlStore implements Cr
                         toJson(credentialDefinition.getPrivateProperties()),
                         credentialDefinition.getJsonSchemaUrl(),
                         credentialDefinition.getValidity(),
-                        credentialDefinition.getFormat(),
+                        credentialDefinition.getProfile(),
                         credentialDefinition.getCreatedAt(),
                         credentialDefinition.getCreatedAt()
                 );
@@ -136,7 +137,7 @@ public class SqlCredentialDefinitionStore extends AbstractSqlStore implements Cr
                         toJson(credentialDefinition.getPrivateProperties()),
                         credentialDefinition.getJsonSchemaUrl(),
                         credentialDefinition.getValidity(),
-                        credentialDefinition.getFormat(),
+                        credentialDefinition.getProfile(),
                         clock.millis(),
                         credentialDefinition.getParticipantContextId(),
                         credentialDefinition.getId()
@@ -199,7 +200,7 @@ public class SqlCredentialDefinitionStore extends AbstractSqlStore implements Cr
                 .jsonSchema(resultSet.getString(statements.getJsonSchemaColumn()))
                 .jsonSchemaUrl(resultSet.getString(statements.getJsonSchemaUrlColumn()))
                 .validity(resultSet.getLong(statements.getValidityColumn()))
-                .format(resultSet.getString(statements.getFormatsColumn()))
+                .profile(resultSet.getString(statements.getProfileColumn()))
                 .createdAt(resultSet.getLong(statements.getCreateTimestampColumn()))
                 .build();
     }

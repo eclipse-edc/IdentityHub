@@ -9,13 +9,13 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
 package org.eclipse.edc.issuerservice.api.admin.credentialdefinition;
 
 import org.eclipse.edc.api.auth.spi.AuthorizationService;
-import org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerProfile;
 import org.eclipse.edc.identityhub.spi.webcontext.IdentityHubApiContext;
 import org.eclipse.edc.issuerservice.api.admin.credentialdefinition.v1.unstable.IssuerCredentialDefinitionAdminApiController;
 import org.eclipse.edc.issuerservice.spi.issuance.credentialdefinition.CredentialDefinitionService;
@@ -45,8 +45,6 @@ public class IssuerCredentialDefinitionAdminApiExtension implements ServiceExten
     private CredentialDefinitionService credentialDefinitionService;
     @Inject
     private AuthorizationService authorizationService;
-    @Inject
-    private DcpIssuerProfile issuerProfile;
 
     @Override
     public String name() {
@@ -56,7 +54,7 @@ public class IssuerCredentialDefinitionAdminApiExtension implements ServiceExten
     @Override
     public void initialize(ServiceExtensionContext context) {
         authorizationService.addLookupFunction(CredentialDefinition.class, this::findById);
-        var controller = new IssuerCredentialDefinitionAdminApiController(authorizationService, credentialDefinitionService, issuerProfile);
+        var controller = new IssuerCredentialDefinitionAdminApiController(authorizationService, credentialDefinitionService);
         webService.registerResource(IdentityHubApiContext.ISSUERADMIN, controller);
     }
 

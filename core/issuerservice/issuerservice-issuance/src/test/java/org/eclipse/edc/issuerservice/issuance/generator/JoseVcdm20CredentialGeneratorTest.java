@@ -407,6 +407,6 @@ class JoseVcdm20CredentialGeneratorTest {
                 .mapping(new MappingDefinition("input", "output", true))
                 .jsonSchema("{}")
                 .participantContextId(UUID.randomUUID().toString())
-                .formatFrom(VC2_0_JOSE);
+                .profile("vc20-bssl/jwt");
     }
 }
