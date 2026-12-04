@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
@@ -416,7 +417,7 @@ public class CredentialApiEndToEndTest {
             definitionStore.create(CredentialDefinition.Builder.newInstance()
                             .id("test-credential-id")
                             .credentialType("TestCredential")
-                            .formatFrom(CredentialFormat.VC1_0_JWT)
+                            .profile("vc11-sl2021/jwt")
                             .jsonSchemaUrl("https://example.com/schemas/test-credential.json")
                             .participantContextId(USER)
                             .build())

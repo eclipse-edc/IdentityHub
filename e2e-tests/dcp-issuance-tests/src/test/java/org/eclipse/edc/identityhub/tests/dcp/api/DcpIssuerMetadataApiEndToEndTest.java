@@ -17,7 +17,6 @@ package org.eclipse.edc.identityhub.tests.dcp.api;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.jwk.ECKey;
 import org.eclipse.edc.iam.did.spi.resolution.DidPublicKeyResolver;
-import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat;
 import org.eclipse.edc.identityhub.tests.fixtures.DefaultRuntimes;
 import org.eclipse.edc.identityhub.tests.fixtures.SharedPostgresqlEndToEndExtension;
 import org.eclipse.edc.identityhub.tests.fixtures.issuerservice.IssuerService;
@@ -95,7 +94,7 @@ public class DcpIssuerMetadataApiEndToEndTest {
                     .credentialType("MembershipCredential")
                     .jsonSchema("{}")
                     .participantContextId(ISSUER_ID)
-                    .formatFrom(CredentialFormat.VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
 
             credentialDefinitionService.createCredentialDefinition(credentialDefinition);

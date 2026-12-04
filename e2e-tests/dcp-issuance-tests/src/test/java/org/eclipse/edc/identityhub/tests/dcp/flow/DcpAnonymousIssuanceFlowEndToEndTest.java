@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
@@ -56,7 +57,6 @@ import static io.restassured.RestAssured.given;
 import static io.restassured.http.ContentType.JSON;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
-import static org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat.VC1_0_JWT;
 import static org.eclipse.edc.identityhub.tests.dcp.TestData.IH_RUNTIME_NAME;
 import static org.eclipse.edc.identityhub.tests.dcp.TestData.ISSUER_RUNTIME_NAME;
 import static org.mockito.ArgumentMatchers.any;
@@ -176,7 +176,7 @@ public class DcpAnonymousIssuanceFlowEndToEndTest {
                         assertThat(vc.getIssuerId()).isEqualTo(issuerDid);
                         assertThat(vc.getHolderId()).isEqualTo(participantDid);
                         assertThat(vc.getVerifiableCredential().credential().getCredentialStatus()).hasSize(1)
-                                .allSatisfy(t -> assertThat(t.type()).isEqualTo("BitstringStatusListEntry"));
+                                .allSatisfy(t -> assertThat(t.type()).isEqualTo("StatusList2021Entry"));
                     });
 
             // verify that the status credential on the issuer side is accessible
@@ -223,7 +223,7 @@ public class DcpAnonymousIssuanceFlowEndToEndTest {
                     .mapping(mappingDefinition)
                     .rule(new CredentialRuleDefinition("expression", ruleConfiguration))
                     .participantContextId(ISSUER_ID)
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
 
             credentialDefinitionService.createCredentialDefinition(credentialDefinition);

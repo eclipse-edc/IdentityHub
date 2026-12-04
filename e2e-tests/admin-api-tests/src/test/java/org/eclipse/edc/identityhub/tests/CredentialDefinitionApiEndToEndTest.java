@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
@@ -16,6 +17,7 @@ package org.eclipse.edc.identityhub.tests;
 
 import io.restassured.http.ContentType;
 import io.restassured.http.Header;
+import io.restassured.response.Response;
 import io.restassured.response.ValidatableResponse;
 import org.eclipse.edc.api.authentication.OauthServerEndToEndExtension;
 import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService;
@@ -49,8 +51,6 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat.VC1_0_JWT;
-import static org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat.VC2_0_JOSE;
 import static org.eclipse.edc.identityhub.tests.TestData.ISSUER_RUNTIME_NAME;
 import static org.eclipse.edc.identityhub.tests.fixtures.TestFunctions.authorizeOauth2;
 import static org.eclipse.edc.identityhub.tests.fixtures.TestFunctions.authorizeTokenBased;
@@ -92,7 +92,7 @@ public class CredentialDefinitionApiEndToEndTest {
                     .rule(new CredentialRuleDefinition("expression", credentialRuleConfiguration))
                     .attestation("user-attestation")
                     .participantContextId(USER)
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .additionalContext(List.of("https://www.w3.org/2018/credentials/examples/v1"))
                     .build();
 
@@ -105,12 +105,92 @@ public class CredentialDefinitionApiEndToEndTest {
                     .statusCode(201)
                     .header("Location", Matchers.endsWith("/credentialdefinitions/test-definition-id"));
 
-            // the format of the request is not used, but that of the issuer's DCP profile
             assertThat(service.findCredentialDefinitionById(definition.getParticipantContextId(), definition.getId())).isSucceeded()
-                    .satisfies(created -> assertThat(created.getFormatAsEnum()).isEqualTo(VC2_0_JOSE))
                     .usingRecursiveComparison()
-                    .ignoringFields("createdAt", "format")
+                    .ignoringFields("createdAt")
                     .isEqualTo(definition);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = { "vc99-unknown/jwt", "" })
+        void createCredentialDefinition_whenProfileNotSupported(String profile, IssuerService issuer, CredentialDefinitionService service) {
+            var definition = minimalDefinition("test-definition-id")
+                    .profile(profile)
+                    .build();
+
+            createRequest(issuer, definition)
+                    .then()
+                    .statusCode(400)
+                    .body(Matchers.containsString("DCP profile"));
+
+            assertThat(service.findCredentialDefinitionById(USER, "test-definition-id")).isFailed();
+        }
+
+        @Test
+        void createCredentialDefinition_withoutProfile_whenSeveralProfilesSupported(IssuerService issuer, CredentialDefinitionService service) {
+            var definition = minimalDefinition("test-definition-id")
+                    .build();
+
+            createRequest(issuer, definition)
+                    .then()
+                    .statusCode(400)
+                    .body(Matchers.containsString("vc20-bssl/jwt"), Matchers.containsString("vc11-sl2021/jwt"));
+
+            assertThat(service.findCredentialDefinitionById(USER, "test-definition-id")).isFailed();
+        }
+
+        @Test
+        void updateCredentialDefinition_whenProfileChanged(IssuerService issuer, CredentialDefinitionService service) {
+            issuer.createParticipant(USER);
+            service.createCredentialDefinition(minimalDefinition("test-definition-id").profile("vc11-sl2021/jwt").build());
+
+            issuer.getAdminEndpoint().baseRequest()
+                    .contentType(ContentType.JSON)
+                    .header(authorizeUser(USER, issuer))
+                    .body(minimalDefinition("test-definition-id").profile("vc20-bssl/jwt").build())
+                    .put("/v1/participants/%s/credentialdefinitions".formatted(USER))
+                    .then()
+                    .statusCode(400);
+
+            assertThat(service.findCredentialDefinitionById(USER, "test-definition-id")).isSucceeded()
+                    .satisfies(definition -> assertThat(definition.getProfile()).isEqualTo("vc11-sl2021/jwt"));
+        }
+
+        @Test
+        void updateCredentialDefinition_withoutProfile_shouldKeepProfile(IssuerService issuer, CredentialDefinitionService service) {
+            issuer.createParticipant(USER);
+            service.createCredentialDefinition(minimalDefinition("test-definition-id").profile("vc20-bssl/jwt").build());
+
+            issuer.getAdminEndpoint().baseRequest()
+                    .contentType(ContentType.JSON)
+                    .header(authorizeUser(USER, issuer))
+                    .body(minimalDefinition("test-definition-id").credentialType("OtherCredential").build())
+                    .put("/v1/participants/%s/credentialdefinitions".formatted(USER))
+                    .then()
+                    .statusCode(200);
+
+            assertThat(service.findCredentialDefinitionById(USER, "test-definition-id")).isSucceeded()
+                    .satisfies(definition -> {
+                        assertThat(definition.getCredentialType()).isEqualTo("OtherCredential");
+                        assertThat(definition.getProfile()).isEqualTo("vc20-bssl/jwt");
+                    });
+        }
+
+        private CredentialDefinition.Builder minimalDefinition(String id) {
+            return CredentialDefinition.Builder.newInstance()
+                    .id(id)
+                    .jsonSchema("{}")
+                    .jsonSchemaUrl("https://example.org/membership-credential-schema.json")
+                    .credentialType("MembershipCredential")
+                    .participantContextId(USER);
+        }
+
+        private Response createRequest(IssuerService issuer, CredentialDefinition definition) {
+            return issuer.getAdminEndpoint().baseRequest()
+                    .contentType(ContentType.JSON)
+                    .header(authorizeUser(USER, issuer))
+                    .body(definition)
+                    .post("/v1/participants/%s/credentialdefinitions".formatted(USER));
         }
 
         @Test
@@ -129,7 +209,7 @@ public class CredentialDefinitionApiEndToEndTest {
                     .rule(new CredentialRuleDefinition("notFound", Map.of()))
                     .attestation("test-attestation")
                     .participantContextId("participantContextId")
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
 
             issuer.getAdminEndpoint().baseRequest()
@@ -156,7 +236,7 @@ public class CredentialDefinitionApiEndToEndTest {
                     .validity(1000)
                     .attestation("user-attestation")
                     .participantContextId(USER)
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
 
             issuer.getAdminEndpoint().baseRequest()
@@ -185,7 +265,7 @@ public class CredentialDefinitionApiEndToEndTest {
                     .validity(1000)
                     .attestation("user-attestation")
                     .participantContextId(USER)
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
 
             issuer.getAdminEndpoint().baseRequest()
@@ -231,7 +311,7 @@ public class CredentialDefinitionApiEndToEndTest {
                     .jsonSchemaUrl("https://example.org/membership-credential-schema.json")
                     .credentialType("MyType")
                     .participantContextId(participantContextId)
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
         }
 
@@ -244,7 +324,8 @@ public class CredentialDefinitionApiEndToEndTest {
                               "id": "%s",
                               "credentialType": "MembershipCredential",
                               "jsonSchema": "{}",
-                              "jsonSchemaUrl": "https://example.org/membership-credential-schema.json"
+                              "jsonSchemaUrl": "https://example.org/membership-credential-schema.json",
+                              "profile": "vc11-sl2021/jwt"
                             }
                             """.formatted(id))
                     .post("/v1/participants/%s/credentialdefinitions".formatted(USER))
@@ -282,6 +363,7 @@ public class CredentialDefinitionApiEndToEndTest {
                               "credentialType": "MembershipCredential",
                               "jsonSchema": "{}",
                               "jsonSchemaUrl": "https://example.org/membership-credential-schema.json",
+                              "profile": "vc11-sl2021/jwt",
                               "attestations": ["notfound"]
                             }
                             """)
@@ -302,7 +384,7 @@ public class CredentialDefinitionApiEndToEndTest {
                     .jsonSchemaUrl("http://example.com/schema")
                     .credentialType("MembershipCredential")
                     .participantContextId(USER)
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
 
             service.createCredentialDefinition(definition);
@@ -330,7 +412,7 @@ public class CredentialDefinitionApiEndToEndTest {
                     .jsonSchemaUrl("http://example.com/schema")
                     .credentialType("MembershipCredential")
                     .participantContextId("anotherUser")
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
 
             service.createCredentialDefinition(definition);
@@ -375,7 +457,7 @@ public class CredentialDefinitionApiEndToEndTest {
                     .jsonSchemaUrl("http://example.com/schema")
                     .credentialType("MembershipCredential")
                     .participantContextId(USER)
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
 
             service.createCredentialDefinition(definition);
@@ -401,7 +483,7 @@ public class CredentialDefinitionApiEndToEndTest {
                     .jsonSchemaUrl("http://example.com/schema")
                     .credentialType("MembershipCredential")
                     .participantContextId("anotherUser")
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
 
             service.createCredentialDefinition(definition);
@@ -424,7 +506,7 @@ public class CredentialDefinitionApiEndToEndTest {
                     .jsonSchemaUrl("http://example.com/schema")
                     .credentialType("MembershipCredential")
                     .participantContextId(USER)
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
 
             service.createCredentialDefinition(definition);
@@ -460,7 +542,7 @@ public class CredentialDefinitionApiEndToEndTest {
                     .jsonSchemaUrl("http://example.com/schema")
                     .credentialType("MembershipCredential")
                     .participantContextId(USER)
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
 
             service.createCredentialDefinition(definition);
@@ -471,7 +553,7 @@ public class CredentialDefinitionApiEndToEndTest {
                     .jsonSchemaUrl("http://example.com/schema")
                     .credentialType("MembershipCredential")
                     .participantContextId(USER)
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
 
             issuer.getAdminEndpoint().baseRequest()
@@ -484,10 +566,8 @@ public class CredentialDefinitionApiEndToEndTest {
 
             var updatedDefinition = service.findCredentialDefinitionById(definition.getParticipantContextId(), definition.getId()).getContent();
 
-            // the format of the request is not used, but that of the issuer's DCP profile
-            assertThat(updatedDefinition.getFormatAsEnum()).isEqualTo(VC2_0_JOSE);
             assertThat(updatedDefinition).usingRecursiveComparison()
-                    .ignoringFields("createdAt", "format")
+                    .ignoringFields("createdAt")
                     .isEqualTo(definition);
         }
 
@@ -501,7 +581,7 @@ public class CredentialDefinitionApiEndToEndTest {
                     .jsonSchemaUrl("http://example.com/schema")
                     .credentialType("MembershipCredential")
                     .participantContextId(USER)
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
 
 
@@ -525,7 +605,7 @@ public class CredentialDefinitionApiEndToEndTest {
                     .jsonSchemaUrl("http://example.com/schema")
                     .credentialType("MembershipCredential")
                     .participantContextId("participantContextId")
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
 
             service.createCredentialDefinition(definition);
@@ -536,7 +616,7 @@ public class CredentialDefinitionApiEndToEndTest {
                     .jsonSchemaUrl("http://example.com/schema")
                     .credentialType("MembershipCredential")
                     .participantContextId("participantContextId")
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
 
             issuer.getAdminEndpoint().baseRequest()
@@ -560,7 +640,7 @@ public class CredentialDefinitionApiEndToEndTest {
                     .jsonSchemaUrl("http://example.com/schema")
                     .credentialType("MembershipCredential")
                     .participantContextId(USER)
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
 
             service.createCredentialDefinition(definition);
@@ -571,7 +651,7 @@ public class CredentialDefinitionApiEndToEndTest {
                     .jsonSchemaUrl("http://example.com/schema")
                     .credentialType("MembershipCredential")
                     .participantContextId(USER)
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
 
             issuer.getAdminEndpoint().baseRequest()
@@ -594,7 +674,7 @@ public class CredentialDefinitionApiEndToEndTest {
                     .jsonSchemaUrl("http://example.com/schema")
                     .credentialType("MembershipCredential")
                     .participantContextId(USER)
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
 
             service.createCredentialDefinition(definition);
@@ -632,7 +712,7 @@ public class CredentialDefinitionApiEndToEndTest {
                     .jsonSchemaUrl("http://example.com/schema")
                     .credentialType("MembershipCredential")
                     .participantContextId(USER)
-                    .formatFrom(VC1_0_JWT)
+                    .profile("vc11-sl2021/jwt")
                     .build();
 
             service.createCredentialDefinition(definition);

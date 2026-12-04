@@ -16,7 +16,6 @@ package org.eclipse.edc.test.e2e.tck.issuer;
 
 import com.nimbusds.jose.jwk.ECKey;
 import org.eclipse.edc.iam.did.spi.document.Service;
-import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat;
 import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.CreateParticipantContextResponse;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyDescriptor;
@@ -196,7 +195,7 @@ public class DcpIssuerIssuanceFlowWithDockerTest {
                             .credentialType(type)
                             .id("credential-object-id%d".formatted(count.getAndIncrement()))
                             .attestation("tck-test-attestation")
-                            .formatFrom(CredentialFormat.VC1_0_JWT)
+                            .profile("vc11-sl2021/jwt")
                             .participantContextId(TEST_PARTICIPANT_CONTEXT_ID)
                             .jsonSchemaUrl("https://example.com/schema/%s-schema.json".formatted(type.toLowerCase()))
                             .jsonSchema("{}")

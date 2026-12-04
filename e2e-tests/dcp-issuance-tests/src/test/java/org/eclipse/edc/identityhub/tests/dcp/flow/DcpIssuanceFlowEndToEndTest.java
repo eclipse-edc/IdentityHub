@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *
  */
 
@@ -17,6 +18,7 @@ package org.eclipse.edc.identityhub.tests.dcp.flow;
 import com.nimbusds.jwt.SignedJWT;
 import io.restassured.http.Header;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat;
+import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialStatus;
 import org.eclipse.edc.identityhub.spi.authentication.ParticipantSecureTokenService;
 import org.eclipse.edc.identityhub.spi.credential.request.model.HolderCredentialRequest;
 import org.eclipse.edc.identityhub.spi.credential.request.model.HolderRequestState;
@@ -446,6 +448,9 @@ public class DcpIssuanceFlowEndToEndTest {
                     .anySatisfy(vc -> {
                         assertThat(vc.getVerifiableCredential().credential().getType()).contains(credentialType1);
                         assertThat(vc.getVerifiableCredential().format()).isEqualTo(VC1_0_JWT);
+                        // each credential is on a status list of the DCP profile of its own definition
+                        assertThat(vc.getVerifiableCredential().credential().getCredentialStatus()).extracting(CredentialStatus::type)
+                                .containsExactly("StatusList2021Entry");
                         assertThat(vc.getStateAsEnum()).isEqualTo(VcStatus.ISSUED);
                         assertThat(vc.getIssuerId()).isEqualTo(issuerDid);
                         assertThat(vc.getHolderId()).isEqualTo(participantDid);
@@ -453,6 +458,8 @@ public class DcpIssuanceFlowEndToEndTest {
                     .anySatisfy(vc -> {
                         assertThat(vc.getVerifiableCredential().credential().getType()).contains(credentialType2);
                         assertThat(vc.getVerifiableCredential().format()).isEqualTo(VC2_0_JOSE);
+                        assertThat(vc.getVerifiableCredential().credential().getCredentialStatus()).extracting(CredentialStatus::type)
+                                .containsExactly("BitstringStatusListEntry");
                         assertThat(vc.getStateAsEnum()).isEqualTo(VcStatus.ISSUED);
                         assertThat(vc.getIssuerId()).isEqualTo(issuerDid);
                         assertThat(vc.getHolderId()).isEqualTo(participantDid);
@@ -791,7 +798,7 @@ public class DcpIssuanceFlowEndToEndTest {
                     .mappings(mappingDefinitions)
                     .rule(new CredentialRuleDefinition("expression", ruleConfiguration))
                     .participantContextId(ISSUER_ID)
-                    .formatFrom(credentialFormat)
+                    .profile(credentialFormat == VC2_0_JOSE ? "vc20-bssl/jwt" : "vc11-sl2021/jwt")
                     .build();
 
             credentialDefinitionService.createCredentialDefinition(credentialDefinition)

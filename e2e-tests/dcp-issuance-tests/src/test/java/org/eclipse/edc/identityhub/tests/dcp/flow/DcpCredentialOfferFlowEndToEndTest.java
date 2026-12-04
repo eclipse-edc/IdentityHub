@@ -284,7 +284,7 @@ public class DcpCredentialOfferFlowEndToEndTest {
                             "operator", "eq",
                             "value", true)))
                     .participantContextId(ISSUER_ID)
-                    .formatFrom(VC2_0_JOSE)
+                    .profile("vc20-bssl/jwt")
                     .build());
 
             var attestationSource = mock(AttestationSource.class);
