@@ -381,6 +381,51 @@ class IdentityHubParticipantContextServiceImplTest {
     }
 
     @Test
+    void createParticipantContext_whenProvisioningFails_shouldDeleteSecretsBeforeRollback() {
+        when(participantContextStore.create(any())).thenReturn(StoreResult.success());
+        when(vault.storeSecret(anyString(), anyString(), anyString())).thenReturn(Result.success());
+        var transactionsOfDeletion = new ArrayList<Integer>();
+        when(vault.deleteSecret(anyString(), anyString())).thenAnswer(i -> {
+            transactionsOfDeletion.add(transactionContext.currentTransaction());
+            return Result.success();
+        });
+        doThrow(new ProvisioningException(ServiceResult.badRequest("foobar"))).when(observableMock).invokeForEach(any());
+
+        assertThat(participantContextService.createParticipantContext(createManifest().provisionStsAccount(false).build())).isFailed();
+
+        // a vault may need the configuration of the participant context, which is gone after the rollback
+        assertThat(transactionsOfDeletion).containsExactly(1);
+        assertThat(transactionContext.isRolledBack(1)).isTrue();
+    }
+
+    @Test
+    void createParticipantContext_whenDeletingSecretThrows_shouldReturnOriginalFailure() {
+        when(participantContextStore.create(any())).thenReturn(StoreResult.success());
+        when(vault.storeSecret(anyString(), anyString(), anyString())).thenReturn(Result.success());
+        when(vault.deleteSecret(anyString(), anyString())).thenThrow(new EdcException("No configuration found"));
+        doThrow(new ProvisioningException(ServiceResult.badRequest("foobar"))).when(observableMock).invokeForEach(any());
+
+        assertThat(participantContextService.createParticipantContext(createManifest().provisionStsAccount(false).build())).isFailed()
+                .satisfies(f -> assertThat(f.getReason()).isEqualTo(ServiceFailure.Reason.BAD_REQUEST))
+                .detail().isEqualTo("foobar");
+
+        assertThat(transactionContext.isRolledBack(1)).isTrue();
+        verify(monitor).warning(contains("No configuration found"));
+    }
+
+    @Test
+    void createParticipantContext_whenDeletingSecretThrows_shouldRethrowOriginalException() {
+        when(participantContextStore.create(any())).thenReturn(StoreResult.success());
+        when(vault.storeSecret(anyString(), anyString(), anyString())).thenReturn(Result.success());
+        when(vault.deleteSecret(anyString(), anyString())).thenThrow(new EdcException("No configuration found"));
+        var exception = new EdcException("foobar");
+        doThrow(exception).when(observableMock).invokeForEach(any());
+
+        assertThatThrownBy(() -> participantContextService.createParticipantContext(createManifest().provisionStsAccount(false).build()))
+                .isSameAs(exception);
+    }
+
+    @Test
     void createParticipantContext_withApiKeyAlias() {
         when(participantContextStore.create(any())).thenReturn(StoreResult.success());
         when(vault.storeSecret(anyString(), anyString(), anyString())).thenReturn(Result.success());

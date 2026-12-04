@@ -95,8 +95,6 @@ public class IdentityHubParticipantContextServiceImpl implements IdentityHubPart
     @WithSpan(value = "participant-context.create", kind = SpanKind.INTERNAL)
     @Override
     public ServiceResult<CreateParticipantContextResponse> createParticipantContext(ParticipantManifest manifest) {
-        // the vault is not part of the transaction, so the secrets that are stored are deleted again if the creation fails
-        var storedSecretAliases = new ArrayList<String>();
         try {
             return transactionContext.execute(() -> {
                 if (didResourceStore.findById(manifest.getDid()) != null) {
@@ -111,35 +109,40 @@ public class IdentityHubParticipantContextServiceImpl implements IdentityHubPart
                     return ServiceResult.fromFailure(createResult);
                 }
 
-                // from here on, a failure rolls back the transaction, so that no partially provisioned participant context remains
-                rollbackOnFailure(saveConfiguration(manifest));
+                // the vault is not part of the transaction, so the secrets that are stored are deleted again if the creation fails
+                var storedSecretAliases = new ArrayList<String>();
+                try {
+                    // from here on, a failure rolls back the transaction, so that no partially provisioned participant context remains
+                    rollbackOnFailure(saveConfiguration(manifest));
 
-                String apiKey = null;
-                if (manifest.isProvisionApiKey()) {
-                    apiKey = rollbackOnFailure(createTokenAndStoreInVault(context));
-                    storedSecretAliases.add(context.getApiTokenAlias());
-                }
-
-                var response = new CreateParticipantContextResponse(apiKey, null, null);
-                if (manifest.isProvisionStsAccount()) {
-                    var accountInfo = rollbackOnFailure(stsAccountProvisioner.create(manifest));
-                    if (accountInfo != null) {
-                        storedSecretAliases.add(manifest.clientSecretAlias());
-                        response = new CreateParticipantContextResponse(apiKey, accountInfo.clientId(), accountInfo.clientSecret());
+                    String apiKey = null;
+                    if (manifest.isProvisionApiKey()) {
+                        apiKey = rollbackOnFailure(createTokenAndStoreInVault(context));
+                        storedSecretAliases.add(context.getApiTokenAlias());
                     }
-                }
 
-                // the ParticipantContextEventCoordinator creates the DID document and the key pairs, and throws a
-                // ProvisioningException if that fails
-                observable.invokeForEach(l -> l.created(context, manifest));
-                return success(response);
+                    var response = new CreateParticipantContextResponse(apiKey, null, null);
+                    if (manifest.isProvisionStsAccount()) {
+                        var accountInfo = rollbackOnFailure(stsAccountProvisioner.create(manifest));
+                        if (accountInfo != null) {
+                            storedSecretAliases.add(manifest.clientSecretAlias());
+                            response = new CreateParticipantContextResponse(apiKey, accountInfo.clientId(), accountInfo.clientSecret());
+                        }
+                    }
+
+                    // the ParticipantContextEventCoordinator creates the DID document and the key pairs, and throws a
+                    // ProvisioningException if that fails
+                    observable.invokeForEach(l -> l.created(context, manifest));
+                    return success(response);
+                } catch (RuntimeException e) {
+                    // the secrets are deleted before the rollback, because a vault may need the configuration of the participant
+                    // context to be reached, which the rollback removes
+                    deleteSecrets(manifest.getParticipantContextId(), storedSecretAliases);
+                    throw e;
+                }
             });
         } catch (ProvisioningException e) {
-            deleteSecrets(manifest.getParticipantContextId(), storedSecretAliases);
             return e.failure();
-        } catch (RuntimeException e) {
-            deleteSecrets(manifest.getParticipantContextId(), storedSecretAliases);
-            throw e;
         }
     }
 
@@ -267,10 +270,24 @@ public class IdentityHubParticipantContextServiceImpl implements IdentityHubPart
         return result.getContent();
     }
 
+    /**
+     * Deletes the given secrets and reports a secret that cannot be deleted as a warning, so that the cause of the failed
+     * creation is not replaced by a failure of the cleanup.
+     */
     private void deleteSecrets(String participantContextId, List<String> aliases) {
-        aliases.forEach(alias -> vault.deleteSecret(participantContextId, alias)
-                .onFailure(f -> monitor.warning("Failed to delete the secret '%s' of participant context '%s', whose creation failed. It must be deleted manually: %s"
-                        .formatted(alias, participantContextId, f.getFailureDetail()))));
+        aliases.forEach(alias -> {
+            try {
+                vault.deleteSecret(participantContextId, alias)
+                        .onFailure(f -> warnSecretNotDeleted(participantContextId, alias, f.getFailureDetail()));
+            } catch (RuntimeException e) {
+                warnSecretNotDeleted(participantContextId, alias, e.getMessage());
+            }
+        });
+    }
+
+    private void warnSecretNotDeleted(String participantContextId, String alias, String detail) {
+        monitor.warning("Failed to delete the secret '%s' of participant context '%s', whose creation failed. It must be deleted manually: %s"
+                .formatted(alias, participantContextId, detail));
     }
 
     private IdentityHubParticipantContext findByIdInternal(String participantContextId) {
