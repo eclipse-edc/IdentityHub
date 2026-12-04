@@ -13,3 +13,4 @@
 #
 
 org.eclipse.edc.identityhub.protocols.dcp.issuer.DcpIssuerCoreExtension
+org.eclipse.edc.identityhub.protocols.dcp.issuer.DcpIssuerProfilesExtension

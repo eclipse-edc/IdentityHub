@@ -1,0 +1,108 @@
+/*
+ *  Copyright (c) 2026 Metaform Systems Inc.
+ *
+ *  This program and the accompanying materials are made available under the
+ *  terms of the Apache License, Version 2.0 which is available at
+ *  https://www.apache.org/licenses/LICENSE-2.0
+ *
+ *  SPDX-License-Identifier: Apache-2.0
+ *
+ *  Contributors:
+ *       Metaform Systems Inc. - initial API and implementation
+ *
+ */
+
+package org.eclipse.edc.identityhub.protocols.dcp.issuer;
+
+import org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerProfiles;
+import org.eclipse.edc.identityhub.protocols.dcp.spi.DcpProfileRegistry;
+import org.eclipse.edc.identityhub.protocols.dcp.spi.model.DcpProfile;
+import org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListManagerRegistry;
+import org.eclipse.edc.issuerservice.spi.issuance.generator.CredentialGeneratorRegistry;
+import org.eclipse.edc.runtime.metamodel.annotation.Extension;
+import org.eclipse.edc.runtime.metamodel.annotation.Inject;
+import org.eclipse.edc.runtime.metamodel.annotation.Provider;
+import org.eclipse.edc.runtime.metamodel.annotation.Setting;
+import org.eclipse.edc.spi.EdcException;
+import org.eclipse.edc.spi.system.ServiceExtension;
+
+import java.util.Arrays;
+import java.util.List;
+
+import static org.eclipse.edc.identityhub.protocols.dcp.issuer.DcpIssuerProfilesExtension.NAME;
+
+/**
+ * Provides the {@link DcpIssuerProfiles} of the issuer. It is an extension of its own, so that the services that
+ * validate credential definitions against the profiles do not depend on the services of the DCP issuer, which in turn
+ * depend on them.
+ */
+@Extension(NAME)
+public class DcpIssuerProfilesExtension implements ServiceExtension {
+
+    public static final String NAME = "DCP Issuer Profiles Extension";
+    static final String ISSUER_PROFILES = "edc.issuer.dcp.profile";
+
+    @Setting(description = "Comma-separated list of the DCP profiles the issuer supports, e.g. 'vc20-bssl/jwt' (VCDM 2.0 Bitstring Status List) " +
+            "or 'vc11-sl2021/jwt' (VCDM 1.1 StatusList2021). Each credential definition has one of them, which determines the format " +
+            "of its credentials and the kind of status list that holds their status. If omitted, all registered profiles that can be handled are supported.",
+            key = ISSUER_PROFILES, required = false)
+    private String profileNames;
+    @Inject
+    private DcpProfileRegistry profileRegistry;
+    @Inject
+    private CredentialGeneratorRegistry credentialGeneratorRegistry;
+    @Inject
+    private StatusListManagerRegistry statusListManagerRegistry;
+
+    private DcpIssuerProfiles issuerProfiles;
+
+    @Override
+    public String name() {
+        return NAME;
+    }
+
+    @Provider
+    public DcpIssuerProfiles issuerProfiles() {
+        if (issuerProfiles == null) {
+            issuerProfiles = new DcpIssuerProfilesImpl(profileRegistry, configuredNames(), this::canHandle);
+        }
+        return issuerProfiles;
+    }
+
+    /**
+     * Rejects a configured profile that is not registered, whose format cannot be generated, or whose status list type
+     * has no status list manager, so that the runtime does not start with it. It does not start without any profile
+     * either. Profiles can be registered by other extensions until now.
+     */
+    @Override
+    public void prepare() {
+        for (var name : configuredNames()) {
+            var profile = profileRegistry.getProfile(name);
+            if (profile == null) {
+                throw new EdcException("The DCP profile '%s' ('%s') is not registered".formatted(name, ISSUER_PROFILES));
+            }
+            if (!credentialGeneratorRegistry.supports(profile.format())) {
+                throw new EdcException("The DCP profile '%s' ('%s') cannot be handled, there is no credential generator for its format %s"
+                        .formatted(name, ISSUER_PROFILES, profile.format()));
+            }
+            if (statusListManagerRegistry.getManager(profile.statusListType()) == null) {
+                throw new EdcException("The DCP profile '%s' ('%s') cannot be handled, there is no status list manager for its status list type %s"
+                        .formatted(name, ISSUER_PROFILES, profile.statusListType()));
+            }
+        }
+        if (issuerProfiles().supported().isEmpty()) {
+            throw new EdcException("There is no DCP profile the issuer can support");
+        }
+    }
+
+    private List<String> configuredNames() {
+        if (profileNames == null) {
+            return List.of();
+        }
+        return Arrays.stream(profileNames.split(",")).map(String::trim).filter(name -> !name.isEmpty()).distinct().toList();
+    }
+
+    private boolean canHandle(DcpProfile profile) {
+        return credentialGeneratorRegistry.supports(profile.format()) && statusListManagerRegistry.getManager(profile.statusListType()) != null;
+    }
+}
