@@ -33,15 +33,4 @@ public class DcpProfileRegistryImplTest {
 
         assertThat(registry.getProfile("profile")).isEqualTo(profile);
     }
-
-    @Test
-    void profilesFor() {
-        var profile = new DcpProfile("profile", CredentialFormat.VC1_0_JWT, "type");
-        var profile1 = new DcpProfile("profile1", CredentialFormat.VC1_0_JWT, "type2");
-
-        registry.registerProfile(profile);
-        registry.registerProfile(profile1);
-
-        assertThat(registry.profilesFor(CredentialFormat.VC1_0_JWT)).containsOnly(profile, profile1);
-    }
 }

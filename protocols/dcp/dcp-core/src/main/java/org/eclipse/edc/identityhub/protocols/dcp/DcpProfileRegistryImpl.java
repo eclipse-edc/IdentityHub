@@ -42,13 +42,6 @@ public class DcpProfileRegistryImpl implements DcpProfileRegistry {
     }
 
     @Override
-    public List<DcpProfile> profilesFor(CredentialFormat format) {
-        return profiles.values().stream()
-                .filter(dcpProfile -> dcpProfile.format().equals(format))
-                .collect(Collectors.toList());
-    }
-
-    @Override
     public @Nullable DcpProfile getProfile(String name) {
         return profiles.get(name);
     }

@@ -29,7 +29,10 @@ import static java.util.stream.Collectors.joining;
  * ({@code vc11-sl2021/jwt}) or a VCDM 2.0 Bitstring Status List credential ({@code vc20-bssl/jwt}).
  * <p>
  * Other profiles than those listed in the DCP specification can be supported by extensions, which register the profile, a credential generator for
- * its format and a status list manager for its status list type.
+ * its format and a status list manager for its status list type. The supported profiles are determined once, when
+ * this is provided: profiles registered in the {@code DcpProfileRegistry} afterwards are not supported.
+ *
+ * @param supported All DCP profiles supported by this issuer.
  */
 public record DcpIssuerProfiles(List<DcpProfile> supported) {
 
@@ -37,6 +40,7 @@ public record DcpIssuerProfiles(List<DcpProfile> supported) {
      * Resolves the supported profile with the given name. Without a name, the profile resolves only if it is the only
      * supported one.
      *
+     * @param name The name of the profile to resolve. Can be null if only one profile is supported.
      * @return the profile, or a failure if no supported profile has that name, or no name is given and there is not
      *         exactly one supported profile
      */

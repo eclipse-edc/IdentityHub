@@ -43,11 +43,9 @@ class DcpIssuerMetadataServiceImplTest {
     private static final String ISSUER_DID = "did:web:issuer";
     private static final String DEFINITION_ID = "membership-credential-definition";
     private static final String SCHEMA_URL = "https://example.org/schemas/membership.json";
-
-    private final CredentialDefinitionService credentialDefinitionService = mock();
     private static final DcpProfile VC11 = new DcpProfile("vc11-sl2021/jwt", CredentialFormat.VC1_0_JWT, "StatusList2021Entry");
     private static final DcpProfile VC20 = new DcpProfile("vc20-bssl/jwt", CredentialFormat.VC2_0_JOSE, "BitstringStatusListEntry");
-
+    private final CredentialDefinitionService credentialDefinitionService = mock();
     private final DcpIssuerProfiles issuerProfiles = mock();
     private final DcpIssuerMetadataServiceImpl service = new DcpIssuerMetadataServiceImpl(credentialDefinitionService, issuerProfiles);
 
