@@ -16,7 +16,10 @@
 package org.eclipse.edc.issuerservice.api.admin.credentialdefinition;
 
 import org.eclipse.edc.api.auth.spi.AuthorizationService;
+import org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerProfiles;
+import org.eclipse.edc.identityhub.protocols.dcp.spi.DcpProfileRegistry;
 import org.eclipse.edc.identityhub.spi.webcontext.IdentityHubApiContext;
+import org.eclipse.edc.issuerservice.api.admin.credentialdefinition.v1.unstable.DcpProfilesAdminApiController;
 import org.eclipse.edc.issuerservice.api.admin.credentialdefinition.v1.unstable.IssuerCredentialDefinitionAdminApiController;
 import org.eclipse.edc.issuerservice.spi.issuance.credentialdefinition.CredentialDefinitionService;
 import org.eclipse.edc.issuerservice.spi.issuance.model.CredentialDefinition;
@@ -32,7 +35,8 @@ import org.eclipse.edc.web.spi.WebService;
 import static org.eclipse.edc.issuerservice.api.admin.credentialdefinition.IssuerCredentialDefinitionAdminApiExtension.NAME;
 
 /**
- * Registers the {@link IssuerCredentialDefinitionAdminApiController} on the Issuer Admin API and the
+ * Registers the {@link IssuerCredentialDefinitionAdminApiController} and the {@link DcpProfilesAdminApiController} on
+ * the Issuer Admin API, and the
  * {@link CredentialDefinition} lookup function on the {@link AuthorizationService}.
  */
 @Extension(value = NAME)
@@ -45,6 +49,10 @@ public class IssuerCredentialDefinitionAdminApiExtension implements ServiceExten
     private CredentialDefinitionService credentialDefinitionService;
     @Inject
     private AuthorizationService authorizationService;
+    @Inject
+    private DcpProfileRegistry profileRegistry;
+    @Inject
+    private DcpIssuerProfiles issuerProfiles;
 
     @Override
     public String name() {
@@ -56,6 +64,7 @@ public class IssuerCredentialDefinitionAdminApiExtension implements ServiceExten
         authorizationService.addLookupFunction(CredentialDefinition.class, this::findById);
         var controller = new IssuerCredentialDefinitionAdminApiController(authorizationService, credentialDefinitionService);
         webService.registerResource(IdentityHubApiContext.ISSUERADMIN, controller);
+        webService.registerResource(IdentityHubApiContext.ISSUERADMIN, new DcpProfilesAdminApiController(profileRegistry, issuerProfiles));
     }
 
     private ParticipantResource findById(String owner, String id) {
