@@ -163,7 +163,8 @@ paths:
     put:
       tags:
       - Issuer Service Credential Definition Admin API
-      description: Updates credential definition.
+      description: "Updates credential definition. Its 'profile' cannot be changed,\
+        \ and may be omitted."
       operationId: updateCredentialDefinition
       parameters:
       - name: participantContextId
@@ -182,7 +183,8 @@ paths:
         "200":
           description: The credential definition was updated successfully.
         "400":
-          description: "Request body was malformed, or the request could not be processed"
+          description: "Request body was malformed, or the request could not be processed,\
+            \ e.g. because the DCP profile was changed"
           content:
             application/json:
               schema:
@@ -209,7 +211,9 @@ paths:
     post:
       tags:
       - Issuer Service Credential Definition Admin API
-      description: Adds a new credential definition.
+      description: "Adds a new credential definition. Its 'profile' must be a DCP\
+        \ profile the issuer supports, and determines the format of its credentials.\
+        \ It may be omitted if the issuer supports only one profile."
       operationId: createCredentialDefinition
       parameters:
       - name: participantContextId
@@ -228,7 +232,8 @@ paths:
         "201":
           description: The credential definition was created successfully.
         "400":
-          description: "Request body was malformed, or the request could not be processed"
+          description: "Request body was malformed, or the request could not be processed,\
+            \ e.g. because the DCP profile is not supported"
           content:
             application/json:
               schema:
@@ -1166,8 +1171,6 @@ components:
           format: int64
         credentialType:
           type: string
-        format:
-          type: string
         id:
           type: string
         jsonSchema:
@@ -1184,6 +1187,8 @@ components:
           type: object
           additionalProperties:
             type: object
+        profile:
+          type: string
         rules:
           type: array
           items:
@@ -1218,6 +1223,8 @@ components:
           type: object
           additionalProperties:
             type: object
+        profile:
+          type: string
         rules:
           type: array
           items:
