@@ -189,6 +189,10 @@ is not set, the Issuer Service supports every registered profile it can handle. 
 credential definition under its profile. A credential definition whose profile is no longer supported, e.g. after the
 configuration changed, is not offered in the metadata, and requests for it are rejected.
 
+The Issuer Admin API lists the registered profiles under `GET /v1/dcp-profiles`, each with its credential format, its
+status list type and whether the Issuer Service supports it (`enabled`). It requires the
+`issuer-admin-api:read` scope.
+
 The Issuer Service does not start with a configured profile that is not registered, or that it cannot handle. Other profiles can
 be supported by extensions: they register the profile in the `DcpProfileRegistry` in their `initialize()` method, add a `CredentialGenerator` for its
 format and register a `StatusListManager` for its status list type in the `StatusListManagerRegistry`. Profiles with

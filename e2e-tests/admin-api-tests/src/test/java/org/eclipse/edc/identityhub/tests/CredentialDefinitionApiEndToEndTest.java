@@ -176,6 +176,30 @@ public class CredentialDefinitionApiEndToEndTest {
                     });
         }
 
+        @Test
+        void getDcpProfiles(IssuerService issuer) {
+            issuer.createParticipant(USER);
+
+            issuer.getAdminEndpoint().baseRequest()
+                    .header(authorizeUser(USER, issuer))
+                    .get("/v1/dcp-profiles")
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(200)
+                    .body("name", Matchers.contains("vc20-bssl/jwt", "vc11-sl2021/jwt"))
+                    .body("format", Matchers.contains("VC2_0_JOSE", "VC1_0_JWT"))
+                    .body("statusListType", Matchers.contains("BitstringStatusListEntry", "StatusList2021Entry"))
+                    .body("enabled", Matchers.contains(true, true));
+        }
+
+        @Test
+        void getDcpProfiles_whenNotAuthenticated(IssuerService issuer) {
+            issuer.getAdminEndpoint().baseRequest()
+                    .get("/v1/dcp-profiles")
+                    .then()
+                    .statusCode(401);
+        }
+
         private CredentialDefinition.Builder minimalDefinition(String id) {
             return CredentialDefinition.Builder.newInstance()
                     .id(id)
