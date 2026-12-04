@@ -109,7 +109,7 @@ public class CredentialDefinitionServiceImpl implements CredentialDefinitionServ
 
     private ServiceResult<Void> internalCreate(CredentialDefinition credentialDefinition) {
         return resolveProfile(credentialDefinition)
-                .compose(profile -> applyProfile(credentialDefinition, profile))
+                .compose(profile -> setProfile(credentialDefinition, profile.name()))
                 .compose(u -> validateMappings(credentialDefinition))
                 .compose(u -> validateAdditionalContext(credentialDefinition))
                 .compose(u -> validateAttestations(credentialDefinition))
@@ -123,7 +123,10 @@ public class CredentialDefinitionServiceImpl implements CredentialDefinitionServ
                 .compose(u -> validateAttestations(credentialDefinition))
                 .compose(u -> validateRules(credentialDefinition))
                 .compose(u -> from(credentialDefinitionStore.findById(credentialDefinition.getParticipantContextId(), credentialDefinition.getId())))
-                .compose(existing -> keepProfile(credentialDefinition, existing))
+                .compose(existing -> credentialDefinition.getProfile() == null || credentialDefinition.getProfile().equals(existing.getProfile())
+                        ? setProfile(credentialDefinition, existing.getProfile())
+                        : ServiceResult.badRequest("The DCP profile of credential definition '%s' cannot be changed from '%s' to '%s'"
+                                .formatted(existing.getId(), existing.getProfile(), credentialDefinition.getProfile())))
                 .compose(u -> from(credentialDefinitionStore.update(credentialDefinition)));
     }
 
@@ -135,22 +138,8 @@ public class CredentialDefinitionServiceImpl implements CredentialDefinitionServ
         return ServiceResult.success(profile.getContent());
     }
 
-    private ServiceResult<Void> applyProfile(CredentialDefinition credentialDefinition, DcpProfile profile) {
-        credentialDefinition.toBuilder().profile(profile.name()).build();
-        return ServiceResult.success();
-    }
-
-    /**
-     * Keeps the profile of the existing definition. A definition without a profile gets that of the existing one, any
-     * other profile is rejected.
-     */
-    private ServiceResult<Void> keepProfile(CredentialDefinition credentialDefinition, CredentialDefinition existing) {
-        var profile = credentialDefinition.getProfile();
-        if (profile != null && !profile.equals(existing.getProfile())) {
-            return ServiceResult.badRequest("The DCP profile of credential definition '%s' cannot be changed from '%s' to '%s'"
-                    .formatted(existing.getId(), existing.getProfile(), profile));
-        }
-        credentialDefinition.toBuilder().profile(existing.getProfile()).build();
+    private ServiceResult<Void> setProfile(CredentialDefinition credentialDefinition, String profile) {
+        credentialDefinition.toBuilder().profile(profile).build();
         return ServiceResult.success();
     }
 
