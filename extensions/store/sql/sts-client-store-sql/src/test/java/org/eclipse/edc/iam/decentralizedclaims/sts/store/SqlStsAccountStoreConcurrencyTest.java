@@ -108,7 +108,7 @@ class SqlStsAccountStoreConcurrencyTest {
             release.countDown();
         }
 
-        var accounts = transactionContext.execute(() -> store.findAll(QuerySpec.max()).toList());
+        var accounts = transactionContext.execute(() -> store.findAll(QuerySpec.none()).toList());
         assertThat(accounts).singleElement().satisfies(account -> assertThat(account.getId()).isEqualTo("first-id"));
     }
 

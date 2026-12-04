@@ -108,7 +108,7 @@ class IssuerAttestationAdminApiControllerTest extends RestControllerTestBase {
         );
         when(attestationDefinitionService.queryAttestations(any()))
                 .thenReturn(ServiceResult.success(definitions));
-        var query = QuerySpec.max();
+        var query = QuerySpec.none();
         var attestationDefs = baseRequest()
                 .body(query)
                 .post("/query")
@@ -124,7 +124,7 @@ class IssuerAttestationAdminApiControllerTest extends RestControllerTestBase {
 
         when(attestationDefinitionService.queryAttestations(any()))
                 .thenReturn(ServiceResult.success(List.of()));
-        var query = QuerySpec.max();
+        var query = QuerySpec.none();
         var attestationDefs = baseRequest()
                 .body(query)
                 .post("/query")
@@ -140,7 +140,7 @@ class IssuerAttestationAdminApiControllerTest extends RestControllerTestBase {
         when(attestationDefinitionService.queryAttestations(any()))
                 .thenReturn(ServiceResult.badRequest("foo"));
 
-        var query = QuerySpec.max();
+        var query = QuerySpec.none();
         baseRequest()
                 .body(query)
                 .post("/query")

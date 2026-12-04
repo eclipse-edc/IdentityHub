@@ -60,7 +60,7 @@ public class IssuanceProcessServiceImplTest {
     void search() {
         var process = createIssuanceProcess();
 
-        var query = QuerySpec.max();
+        var query = QuerySpec.none();
         when(store.query(query)).thenReturn(Stream.of(process));
 
         var result = service.search(query);

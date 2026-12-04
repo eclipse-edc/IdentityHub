@@ -59,7 +59,7 @@ public class IssuerServiceOauth2ScopeEndToEndTest {
 
     @AfterEach
     void teardown(IdentityHubParticipantContextService pcService) {
-        pcService.query(QuerySpec.max()).getContent()
+        pcService.query(QuerySpec.none()).getContent()
                 .forEach(pc -> pcService.deleteParticipantContext(pc.getParticipantContextId()).getContent());
     }
 
@@ -70,7 +70,7 @@ public class IssuerServiceOauth2ScopeEndToEndTest {
         issuer.getAdminEndpoint().baseRequest()
                 .contentType(ContentType.JSON)
                 .header(authorize("issuer-admin-api:read"))
-                .body(QuerySpec.max())
+                .body(QuerySpec.none())
                 .post("/v1/participants/%s/holders/query".formatted(USER))
                 .then()
                 .statusCode(200);

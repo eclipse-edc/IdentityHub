@@ -144,12 +144,12 @@ public class StorageApiEndToEndTest {
         void teardown(IdentityHubParticipantContextService contextService, DidResourceStore didResourceStore, KeyPairResourceStore keyPairResourceStore, CredentialStore store, StsAccountStore accountStore) {
             // purge all participant contexts
 
-            contextService.query(QuerySpec.max()).getContent()
+            contextService.query(QuerySpec.none()).getContent()
                     .forEach(pc -> contextService.deleteParticipantContext(pc.getParticipantContextId()).getContent());
 
-            didResourceStore.query(QuerySpec.max()).forEach(dr -> didResourceStore.deleteById(dr.getDid()).getContent());
+            didResourceStore.query(QuerySpec.none()).forEach(dr -> didResourceStore.deleteById(dr.getDid()).getContent());
 
-            keyPairResourceStore.query(QuerySpec.max()).getContent()
+            keyPairResourceStore.query(QuerySpec.none()).getContent()
                     .forEach(kpr -> keyPairResourceStore.deleteById(kpr.getId()).getContent());
 
             // purge all VCs
@@ -157,7 +157,7 @@ public class StorageApiEndToEndTest {
                     .map(creds -> creds.stream().map(cred -> store.deleteById(cred.getParticipantContextId(), cred.getId())).toList())
                     .orElseThrow(f -> new RuntimeException(f.getFailureDetail()));
 
-            accountStore.findAll(QuerySpec.max())
+            accountStore.findAll(QuerySpec.none())
                     .forEach(sts -> accountStore.deleteById(sts.getId()).getContent());
         }
 
@@ -178,7 +178,7 @@ public class StorageApiEndToEndTest {
                     .log().ifValidationFails()
                     .statusCode(200);
 
-            assertThat(credentialStore.query(QuerySpec.max()).getContent())
+            assertThat(credentialStore.query(QuerySpec.none()).getContent())
                     .hasSize(1)
                     .allSatisfy(vc -> {
                         assertThat(vc.getStateAsEnum()).isEqualTo(VcStatus.ISSUED);
@@ -210,7 +210,7 @@ public class StorageApiEndToEndTest {
                     .statusCode(400)
                     .body(containsString("does not match its format"));
 
-            assertThat(credentialStore.query(QuerySpec.max()).getContent()).isEmpty();
+            assertThat(credentialStore.query(QuerySpec.none()).getContent()).isEmpty();
         }
 
         @DisplayName("TOK-13: an unresolvable issuer DID is rejected with 401")
@@ -248,7 +248,7 @@ public class StorageApiEndToEndTest {
                     .log().ifValidationFails()
                     .statusCode(400);
 
-            assertThat(credentialStore.query(QuerySpec.max()).getContent()).isEmpty();
+            assertThat(credentialStore.query(QuerySpec.none()).getContent()).isEmpty();
         }
 
         @DisplayName("TOK-08: a token signed with a key absent from the sender's DID document is rejected with 401")
@@ -321,7 +321,7 @@ public class StorageApiEndToEndTest {
                     .log().ifValidationFails()
                     .statusCode(200);
 
-            assertThat(credentialStore.query(QuerySpec.max()).getContent())
+            assertThat(credentialStore.query(QuerySpec.none()).getContent())
                     .hasSize(1)
                     .allSatisfy(vc -> assertThat(vc.getVerifiableCredential().format()).isEqualTo(CredentialFormat.VC1_0_LD));
         }
@@ -430,7 +430,7 @@ public class StorageApiEndToEndTest {
                     .statusCode(200);
 
             // nothing was stored
-            assertThat(credentialStore.query(QuerySpec.max()).getContent()).isEmpty();
+            assertThat(credentialStore.query(QuerySpec.none()).getContent()).isEmpty();
 
             // the holder request is failed, so the holder stops waiting for credentials that will never arrive
             var holderRequest = requestStore.findById("test-holder-id");
@@ -466,7 +466,7 @@ public class StorageApiEndToEndTest {
                     .statusCode(401); // rejected before the sender's DID is resolved
 
             // nothing was stored
-            assertThat(credentialStore.query(QuerySpec.max()).getContent()).isEmpty();
+            assertThat(credentialStore.query(QuerySpec.none()).getContent()).isEmpty();
         }
 
         // CS-STOR-10: delivery from an issuer that is not trusted by the holder -> 4xx, nothing stored. An Issuer is trusted for a
@@ -496,7 +496,7 @@ public class StorageApiEndToEndTest {
                     .statusCode(401); // rejected before the sender's DID is resolved
 
             // nothing was stored
-            assertThat(credentialStore.query(QuerySpec.max()).getContent()).isEmpty();
+            assertThat(credentialStore.query(QuerySpec.none()).getContent()).isEmpty();
         }
 
         // CS-STOR-11: credential payload whose JWT signature does not verify against the issuer's DID key (tampered payload) -> 4xx, nothing stored (currently stored without cryptographic verification)
@@ -528,7 +528,7 @@ public class StorageApiEndToEndTest {
                     .statusCode(400); // TODO: exact 4xx status to be defined
 
             // nothing was stored
-            assertThat(credentialStore.query(QuerySpec.max()).getContent()).isEmpty();
+            assertThat(credentialStore.query(QuerySpec.none()).getContent()).isEmpty();
         }
 
         // CS-STOR-11: only token-based credentials can be verified, so a credential carrying an embedded Linked-Data proof is
@@ -560,7 +560,7 @@ public class StorageApiEndToEndTest {
                     .log().ifValidationFails()
                     .statusCode(200);
 
-            assertThat(credentialStore.query(QuerySpec.max()).getContent())
+            assertThat(credentialStore.query(QuerySpec.none()).getContent())
                     .hasSize(1)
                     .allSatisfy(vc -> assertThat(vc.getVerifiableCredential().format()).isEqualTo(CredentialFormat.VC1_0_LD));
         }
@@ -595,7 +595,7 @@ public class StorageApiEndToEndTest {
                     .statusCode(403);
 
             // nothing was stored
-            assertThat(credentialStore.query(QuerySpec.max()).getContent()).isEmpty();
+            assertThat(credentialStore.query(QuerySpec.none()).getContent()).isEmpty();
         }
 
         // TOK-12: replaying the exact same SI token for a second delivery -> 401. The jti check is active by default.
@@ -631,7 +631,7 @@ public class StorageApiEndToEndTest {
                     .statusCode(401);
 
             // only the first delivery stored a credential
-            assertThat(credentialStore.query(QuerySpec.max()).getContent()).hasSize(1);
+            assertThat(credentialStore.query(QuerySpec.none()).getContent()).hasSize(1);
         }
 
         private void createParticipant(IdentityHub identityHub) {

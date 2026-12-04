@@ -98,7 +98,7 @@ class SqlKeyPairResourceStoreTest extends KeyPairResourceStoreTestBase {
 
         assertThat(store.update(keyPair("id1", "other-participant", KeyPairState.ACTIVATED))).isFailed()
                 .detail().contains("does not exist");
-        assertThat(store.query(QuerySpec.max())).isSucceeded()
+        assertThat(store.query(QuerySpec.none())).isSucceeded()
                 .satisfies(keyPairs -> assertThat(keyPairs).singleElement()
                         .extracting(KeyPairResource::getParticipantContextId).isEqualTo(PARTICIPANT_ID));
     }
@@ -111,7 +111,7 @@ class SqlKeyPairResourceStoreTest extends KeyPairResourceStoreTestBase {
 
         extension.runQuery(TestUtils.getResourceFileContentAsString("keypairs-schema.sql"));
 
-        assertThat(store.query(QuerySpec.max())).isSucceeded()
+        assertThat(store.query(QuerySpec.none())).isSucceeded()
                 .satisfies(keyPairs -> assertThat(keyPairs).hasSize(2));
     }
 

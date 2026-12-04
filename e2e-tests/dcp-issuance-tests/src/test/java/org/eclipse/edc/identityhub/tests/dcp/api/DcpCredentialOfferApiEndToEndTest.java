@@ -137,7 +137,7 @@ public class DcpCredentialOfferApiEndToEndTest {
         @AfterEach
         void teardown(IdentityHub identityHub) {
             var credentialOfferStore = identityHub.getService(CredentialOfferStore.class);
-            credentialOfferStore.query(QuerySpec.max())
+            credentialOfferStore.query(QuerySpec.none())
                     .forEach(offer -> credentialOfferStore.deleteById(offer.getId()).orElseThrow(f -> new RuntimeException(f.getFailureDetail())));
         }
 
@@ -207,7 +207,7 @@ public class DcpCredentialOfferApiEndToEndTest {
 
             // verify the offer has reached IdentityHub
             await().pollInterval(INTERVAL).atMost(TIMEOUT).untilAsserted(() -> {
-                assertThat(credentialOfferStore.query(QuerySpec.max()))
+                assertThat(credentialOfferStore.query(QuerySpec.none()))
                         .hasSize(1)
                         .allSatisfy(offer -> {
                             assertThat(offer.getStateAsEnum()).isEqualTo(CredentialOfferStatus.PROCESSED);

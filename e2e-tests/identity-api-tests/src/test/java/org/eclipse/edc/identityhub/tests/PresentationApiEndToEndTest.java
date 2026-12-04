@@ -171,12 +171,12 @@ public class PresentationApiEndToEndTest {
         void teardown(IdentityHubParticipantContextService contextService, DidResourceStore didResourceStore, KeyPairResourceStore keyPairResourceStore, CredentialStore store, StsAccountStore accountStore) {
             // purge all participant contexts
 
-            contextService.query(QuerySpec.max()).getContent()
+            contextService.query(QuerySpec.none()).getContent()
                     .forEach(pc -> contextService.deleteParticipantContext(pc.getParticipantContextId()).getContent());
 
-            didResourceStore.query(QuerySpec.max()).forEach(dr -> didResourceStore.deleteById(dr.getDid()).getContent());
+            didResourceStore.query(QuerySpec.none()).forEach(dr -> didResourceStore.deleteById(dr.getDid()).getContent());
 
-            keyPairResourceStore.query(QuerySpec.max()).getContent()
+            keyPairResourceStore.query(QuerySpec.none()).getContent()
                     .forEach(kpr -> keyPairResourceStore.deleteById(kpr.getId()).getContent());
 
             // purge all VCs
@@ -184,7 +184,7 @@ public class PresentationApiEndToEndTest {
                     .map(creds -> creds.stream().map(cred -> store.deleteById(cred.getParticipantContextId(), cred.getId())).toList())
                     .orElseThrow(f -> new RuntimeException(f.getFailureDetail()));
 
-            accountStore.findAll(QuerySpec.max())
+            accountStore.findAll(QuerySpec.none())
                     .forEach(sts -> accountStore.deleteById(sts.getId()).getContent());
         }
 

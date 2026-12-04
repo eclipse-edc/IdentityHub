@@ -105,7 +105,7 @@ public abstract class CredentialOfferStoreTestBase {
             var offer = createOffer("test-offer", RECEIVED);
             getStore().save(offer);
 
-            assertThat(getStore().query(QuerySpec.max())).isNotNull()
+            assertThat(getStore().query(QuerySpec.none())).isNotNull()
                     .usingRecursiveFieldByFieldElementComparator()
                     .containsExactly(offer);
         }
@@ -119,7 +119,7 @@ public abstract class CredentialOfferStoreTestBase {
             updatedOffer.transition(PROCESSED);
             getStore().save(updatedOffer);
 
-            var query = getStore().query(QuerySpec.max());
+            var query = getStore().query(QuerySpec.none());
             assertThat(query).isNotNull()
                     .usingRecursiveFieldByFieldElementComparator()
                     .containsExactly(updatedOffer);

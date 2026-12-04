@@ -133,13 +133,13 @@ public class DcpCredentialRequestApiEndToEndTest {
 
         @AfterEach
         void teardown(HolderService holderService, CredentialDefinitionService credentialDefinitionService, AttestationDefinitionService attestationDefinitionService) {
-            holderService.queryHolders(QuerySpec.max()).getContent()
+            holderService.queryHolders(QuerySpec.none()).getContent()
                     .forEach(p -> holderService.deleteHolder(p.getParticipantContextId(), p.getHolderId()).getContent());
 
-            credentialDefinitionService.queryCredentialDefinitions(QuerySpec.max()).getContent()
+            credentialDefinitionService.queryCredentialDefinitions(QuerySpec.none()).getContent()
                     .forEach(c -> credentialDefinitionService.deleteCredentialDefinition(c.getParticipantContextId(), c.getId()).getContent());
 
-            attestationDefinitionService.queryAttestations(QuerySpec.max()).getContent()
+            attestationDefinitionService.queryAttestations(QuerySpec.none()).getContent()
                     .forEach(a -> attestationDefinitionService.deleteAttestation(a.getParticipantContextId(), a.getId()).getContent());
         }
 

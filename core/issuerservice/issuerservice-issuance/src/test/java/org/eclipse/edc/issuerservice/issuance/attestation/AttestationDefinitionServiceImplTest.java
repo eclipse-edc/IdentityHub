@@ -100,7 +100,7 @@ class AttestationDefinitionServiceImplTest {
         when(attestationDefinitionStore.query(any()))
                 .thenReturn(StoreResult.success(List.of(createAttestationDefinition("id", "type", Map.of()))));
 
-        assertThat(attestationDefinitionService.queryAttestations(QuerySpec.max()))
+        assertThat(attestationDefinitionService.queryAttestations(QuerySpec.none()))
                 .isSucceeded();
 
         verify(attestationDefinitionStore).query(any());
