@@ -28,8 +28,8 @@ import static java.util.stream.Collectors.joining;
  * credentials and the kind of status list that holds their status, e.g. a VCDM 1.1 StatusList2021 credential
  * ({@code vc11-sl2021/jwt}) or a VCDM 2.0 Bitstring Status List credential ({@code vc20-bssl/jwt}).
  * <p>
- * Other profiles than those listed in the DCP specification can be supported by extensions, which register the profile, a credential generator for
- * its format and a status list manager for its status list type. The supported profiles are determined once, when
+ * Other profiles than those listed in the DCP specification can be supported by extensions, which register the profile in their {@code initialize()}
+ * method, a credential generator for its format and a status list manager for its status list type. The supported profiles are determined once, when
  * this is provided: profiles registered in the {@code DcpProfileRegistry} afterwards are not supported.
  *
  * @param supported All DCP profiles supported by this issuer.

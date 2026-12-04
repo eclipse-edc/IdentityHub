@@ -15,7 +15,6 @@
 
 package org.eclipse.edc.identityhub.protocols.dcp.spi;
 
-import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.model.DcpProfile;
 import org.eclipse.edc.spi.system.ServiceExtension;
 import org.jetbrains.annotations.Nullable;
@@ -39,8 +38,9 @@ import java.util.List;
 public interface DcpProfileRegistry {
 
     /**
-     * Registers a profile under its name. A profile registered under the same name is replaced. Profiles must be registered
-     * in the {@link ServiceExtension#prepare()} method.
+     * Registers a profile under its name. A profile registered under the same name is replaced. The built-in profiles are
+     * registered when the registry is created, other profiles must be registered in
+     * {@link ServiceExtension#initialize(org.eclipse.edc.spi.system.ServiceExtensionContext)}.
      */
     void registerProfile(DcpProfile profile);
 

@@ -190,7 +190,7 @@ credential definition under its profile. A credential definition whose profile i
 configuration changed, is not offered in the metadata, and requests for it are rejected.
 
 The Issuer Service does not start with a configured profile that is not registered, or that it cannot handle. Other profiles can
-be supported by extensions: they register the profile in the `DcpProfileRegistry`, add a `CredentialGenerator` for its
+be supported by extensions: they register the profile in the `DcpProfileRegistry` in their `initialize()` method, add a `CredentialGenerator` for its
 format and register a `StatusListManager` for its status list type in the `StatusListManagerRegistry`. Profiles with
 the same status list type share that manager.
 

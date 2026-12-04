@@ -15,7 +15,6 @@
 
 package org.eclipse.edc.identityhub.protocols.dcp;
 
-import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.DcpProfileRegistry;
 import org.eclipse.edc.identityhub.protocols.dcp.spi.model.DcpProfile;
 import org.jetbrains.annotations.Nullable;
@@ -23,7 +22,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * In-memory {@link DcpProfileRegistry} that keeps the profiles by name, in the order they were first registered.
