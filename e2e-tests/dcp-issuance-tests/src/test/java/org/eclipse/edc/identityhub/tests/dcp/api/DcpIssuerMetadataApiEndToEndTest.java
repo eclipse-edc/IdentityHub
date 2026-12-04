@@ -79,10 +79,10 @@ public class DcpIssuerMetadataApiEndToEndTest {
 
         @AfterEach
         void teardown(HolderService holderService, CredentialDefinitionService credentialDefinitionService) {
-            holderService.queryHolders(QuerySpec.max()).getContent()
+            holderService.queryHolders(QuerySpec.none()).getContent()
                     .forEach(p -> holderService.deleteHolder(p.getParticipantContextId(), p.getHolderId()).getContent());
 
-            credentialDefinitionService.queryCredentialDefinitions(QuerySpec.max()).getContent()
+            credentialDefinitionService.queryCredentialDefinitions(QuerySpec.none()).getContent()
                     .forEach(c -> credentialDefinitionService.deleteCredentialDefinition(c.getParticipantContextId(), c.getId()).getContent());
         }
 

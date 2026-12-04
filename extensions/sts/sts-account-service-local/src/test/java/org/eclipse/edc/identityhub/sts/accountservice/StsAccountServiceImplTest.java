@@ -326,14 +326,14 @@ class StsAccountServiceImplTest {
         var id2 = createClient("id2");
         when(stsAccountStore.findAll(any())).thenReturn(Stream.of(id1, id2));
 
-        assertThat(stsAccountService.queryAccounts(QuerySpec.max()))
+        assertThat(stsAccountService.queryAccounts(QuerySpec.none()))
                 .containsExactlyInAnyOrder(id1, id2);
     }
 
     @Test
     void query_noResults() {
         when(stsAccountStore.findAll(any())).thenReturn(Stream.of());
-        assertThat(stsAccountService.queryAccounts(QuerySpec.max()))
+        assertThat(stsAccountService.queryAccounts(QuerySpec.none()))
                 .isEmpty();
     }
 

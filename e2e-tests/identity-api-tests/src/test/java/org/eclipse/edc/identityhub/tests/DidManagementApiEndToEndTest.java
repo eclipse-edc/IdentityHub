@@ -75,15 +75,15 @@ public class DidManagementApiEndToEndTest {
         void tearDown(IdentityHubParticipantContextService pcService, DidResourceStore didResourceStore, KeyPairResourceStore keyPairResourceStore, StsAccountStore stsAccountStore) {
             // purge all users, dids, keypairs
 
-            pcService.query(QuerySpec.max()).getContent()
+            pcService.query(QuerySpec.none()).getContent()
                     .forEach(pc -> pcService.deleteParticipantContext(pc.getParticipantContextId()).orElseThrow(f -> new EdcException(f.getFailureDetail())));
 
-            didResourceStore.query(QuerySpec.max()).forEach(dr -> didResourceStore.deleteById(dr.getDid()).orElseThrow(f -> new EdcException(f.getFailureDetail())));
+            didResourceStore.query(QuerySpec.none()).forEach(dr -> didResourceStore.deleteById(dr.getDid()).orElseThrow(f -> new EdcException(f.getFailureDetail())));
 
-            keyPairResourceStore.query(QuerySpec.max()).getContent()
+            keyPairResourceStore.query(QuerySpec.none()).getContent()
                     .forEach(kpr -> keyPairResourceStore.deleteById(kpr.getId()).orElseThrow(f -> new EdcException(f.getFailureDetail())));
 
-            stsAccountStore.findAll(QuerySpec.max())
+            stsAccountStore.findAll(QuerySpec.none())
                     .forEach(sts -> stsAccountStore.deleteById(sts.getId()).orElseThrow(f -> new EdcException(f.getFailureDetail())));
         }
 

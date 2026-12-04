@@ -115,7 +115,7 @@ public class DcpCredentialOfferFlowEndToEndTest {
         @AfterEach
         void teardown(IdentityHub identityHub) {
             var credentialOfferStore = identityHub.getService(CredentialOfferStore.class);
-            credentialOfferStore.query(QuerySpec.max())
+            credentialOfferStore.query(QuerySpec.none())
                     .forEach(offer -> credentialOfferStore.deleteById(offer.getId()).orElseThrow(f -> new RuntimeException(f.getFailureDetail())));
         }
 
@@ -137,7 +137,7 @@ public class DcpCredentialOfferFlowEndToEndTest {
             // the offer must have reached the holder, and must have been processed into a credential request
             var credentialOfferStore = identityHub.getService(CredentialOfferStore.class);
             await().pollInterval(INTERVAL).atMost(TIMEOUT).untilAsserted(() -> {
-                assertThat(credentialOfferStore.query(QuerySpec.max()))
+                assertThat(credentialOfferStore.query(QuerySpec.none()))
                         .hasSize(1)
                         .allSatisfy(offer -> {
                             assertThat(offer.getStateAsEnum()).isEqualTo(CredentialOfferStatus.PROCESSED);
@@ -205,7 +205,7 @@ public class DcpCredentialOfferFlowEndToEndTest {
             // the offer reason given in the API request must be carried through to the holder
             var credentialOfferStore = identityHub.getService(CredentialOfferStore.class);
             await().pollInterval(INTERVAL).atMost(TIMEOUT).untilAsserted(() ->
-                    assertThat(credentialOfferStore.query(QuerySpec.max()))
+                    assertThat(credentialOfferStore.query(QuerySpec.none()))
                             .hasSize(1)
                             .allSatisfy(offer -> assertThat(offer.getCredentialObjects())
                                     .hasSize(1)
@@ -226,7 +226,7 @@ public class DcpCredentialOfferFlowEndToEndTest {
                     .log().ifValidationFails()
                     .statusCode(400);
 
-            assertThat(identityHub.getService(CredentialOfferStore.class).query(QuerySpec.max())).isEmpty();
+            assertThat(identityHub.getService(CredentialOfferStore.class).query(QuerySpec.none())).isEmpty();
         }
 
         @Test

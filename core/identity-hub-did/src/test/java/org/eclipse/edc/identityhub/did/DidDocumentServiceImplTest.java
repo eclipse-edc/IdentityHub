@@ -357,7 +357,7 @@ class DidDocumentServiceImplTest {
 
     @Test
     void queryDocuments() {
-        var q = QuerySpec.max();
+        var q = QuerySpec.none();
         var doc = createDidDocument().build();
         var res = DidResource.Builder.newInstance().did(doc.getId()).state(DidState.PUBLISHED).document(doc).build();
         when(didResourceStoreMock.query(any())).thenReturn(List.of(res));

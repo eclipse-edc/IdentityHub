@@ -105,7 +105,7 @@ class SqlHolderStoreConcurrencyTest {
             release.countDown();
         }
 
-        var holders = transactionContext.execute(() -> store.query(QuerySpec.max()).getContent());
+        var holders = transactionContext.execute(() -> store.query(QuerySpec.none()).getContent());
         assertThat(holders).singleElement().satisfies(holder -> assertThat(holder.getDid()).isEqualTo("did:web:first"));
     }
 

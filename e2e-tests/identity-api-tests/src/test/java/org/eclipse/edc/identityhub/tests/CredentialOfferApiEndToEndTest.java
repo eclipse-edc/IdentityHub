@@ -126,19 +126,19 @@ public class CredentialOfferApiEndToEndTest {
         void teardown(IdentityHubParticipantContextService contextService, DidResourceStore didResourceStore, KeyPairResourceStore keyPairResourceStore, CredentialOfferStore store, StsAccountStore accountStore) {
             // purge all participant contexts
 
-            contextService.query(QuerySpec.max()).getContent()
+            contextService.query(QuerySpec.none()).getContent()
                     .forEach(pc -> contextService.deleteParticipantContext(pc.getParticipantContextId()).getContent());
 
-            didResourceStore.query(QuerySpec.max()).forEach(dr -> didResourceStore.deleteById(dr.getDid()).getContent());
+            didResourceStore.query(QuerySpec.none()).forEach(dr -> didResourceStore.deleteById(dr.getDid()).getContent());
 
-            keyPairResourceStore.query(QuerySpec.max()).getContent()
+            keyPairResourceStore.query(QuerySpec.none()).getContent()
                     .forEach(kpr -> keyPairResourceStore.deleteById(kpr.getId()).getContent());
 
             // purge all VCs
             store.query(QuerySpec.none())
                     .forEach(cred -> store.deleteById(cred.getId()).orElseThrow(f -> new RuntimeException(f.getFailureDetail())));
 
-            accountStore.findAll(QuerySpec.max())
+            accountStore.findAll(QuerySpec.none())
                     .forEach(sts -> accountStore.deleteById(sts.getId()).getContent());
         }
 
@@ -157,7 +157,7 @@ public class CredentialOfferApiEndToEndTest {
                     .log().ifValidationFails()
                     .statusCode(200);
 
-            await().untilAsserted(() -> assertThat(credentialOfferStore.query(QuerySpec.max()))
+            await().untilAsserted(() -> assertThat(credentialOfferStore.query(QuerySpec.none()))
                     .hasSize(1)
                     .allSatisfy(co -> assertThat(co.getStateAsEnum()).isEqualTo(CredentialOfferStatus.PROCESSED)));
         }
@@ -178,7 +178,7 @@ public class CredentialOfferApiEndToEndTest {
                     .log().ifValidationFails()
                     .statusCode(403);
 
-            assertThat(credentialOfferStore.query(QuerySpec.max())).isEmpty();
+            assertThat(credentialOfferStore.query(QuerySpec.none())).isEmpty();
         }
 
         @Test
@@ -200,10 +200,10 @@ public class CredentialOfferApiEndToEndTest {
                     .statusCode(200);
 
             // the offer is kept for manual handling, but no credentials are requested from its issuer
-            assertThat(credentialOfferStore.query(QuerySpec.max()))
+            assertThat(credentialOfferStore.query(QuerySpec.none()))
                     .hasSize(1)
                     .allSatisfy(offer -> assertThat(offer.getStateAsEnum()).isEqualTo(CredentialOfferStatus.RECEIVED));
-            assertThat(identityHub.getService(HolderCredentialRequestStore.class).query(QuerySpec.max()))
+            assertThat(identityHub.getService(HolderCredentialRequestStore.class).query(QuerySpec.none()))
                     .noneMatch(request -> request.getIssuerDid().equals(issuerDid));
         }
 
@@ -351,7 +351,7 @@ public class CredentialOfferApiEndToEndTest {
 
                 // the stored offer carries the CredentialObject properties (type, profile) resolved from the
                 // issuer's Issuer Metadata endpoint; the auto-initiated request then references the same values
-                await().untilAsserted(() -> assertThat(credentialOfferStore.query(QuerySpec.max()))
+                await().untilAsserted(() -> assertThat(credentialOfferStore.query(QuerySpec.none()))
                         .hasSize(1)
                         .allSatisfy(offer -> assertThat(offer.getCredentialObjects())
                                 .hasSize(1)

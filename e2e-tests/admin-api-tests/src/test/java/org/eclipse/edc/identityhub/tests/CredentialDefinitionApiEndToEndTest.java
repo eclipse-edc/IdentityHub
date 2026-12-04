@@ -65,10 +65,10 @@ public class CredentialDefinitionApiEndToEndTest {
 
         @AfterEach
         void teardown(CredentialDefinitionService service, IdentityHubParticipantContextService pcService) {
-            service.queryCredentialDefinitions(QuerySpec.max()).getContent()
+            service.queryCredentialDefinitions(QuerySpec.none()).getContent()
                     .forEach(p -> service.deleteCredentialDefinition(p.getParticipantContextId(), p.getId()).getContent());
 
-            pcService.query(QuerySpec.max()).getContent()
+            pcService.query(QuerySpec.none()).getContent()
                     .forEach(pc -> pcService.deleteParticipantContext(pc.getParticipantContextId()).getContent());
         }
 

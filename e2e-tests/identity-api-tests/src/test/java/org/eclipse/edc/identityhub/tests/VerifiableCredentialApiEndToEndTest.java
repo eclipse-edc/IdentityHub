@@ -118,15 +118,15 @@ public class VerifiableCredentialApiEndToEndTest {
 
             // purge all users, dids, keypairs
 
-            pcService.query(QuerySpec.max()).getContent()
+            pcService.query(QuerySpec.none()).getContent()
                     .forEach(pc -> pcService.deleteParticipantContext(pc.getParticipantContextId()).getContent());
 
-            didResourceStore.query(QuerySpec.max()).forEach(dr -> didResourceStore.deleteById(dr.getDid()).getContent());
+            didResourceStore.query(QuerySpec.none()).forEach(dr -> didResourceStore.deleteById(dr.getDid()).getContent());
 
-            keyPairResourceStore.query(QuerySpec.max()).getContent()
+            keyPairResourceStore.query(QuerySpec.none()).getContent()
                     .forEach(kpr -> keyPairResourceStore.deleteById(kpr.getId()).getContent());
 
-            stsAccountStore.findAll(QuerySpec.max())
+            stsAccountStore.findAll(QuerySpec.none())
                     .forEach(sts -> stsAccountStore.deleteById(sts.getId()).getContent());
 
         }

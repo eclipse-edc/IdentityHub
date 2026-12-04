@@ -159,13 +159,13 @@ public class CredentialApiEndToEndTest {
 
         @AfterEach
         void teardown(CredentialStore credentialStore, IdentityHubParticipantContextService pcService, HolderStore holderStore) {
-            credentialStore.query(QuerySpec.max()).getContent()
+            credentialStore.query(QuerySpec.none()).getContent()
                     .forEach(vcr -> credentialStore.deleteById(vcr.getParticipantContextId(), vcr.getId()));
 
-            pcService.query(QuerySpec.max()).getContent()
+            pcService.query(QuerySpec.none()).getContent()
                     .forEach(pc -> pcService.deleteParticipantContext(pc.getParticipantContextId()).getContent());
 
-            holderStore.query(QuerySpec.max()).getContent()
+            holderStore.query(QuerySpec.none()).getContent()
                     .forEach(holder -> holderStore.deleteById(holder.getParticipantContextId(), holder.getHolderId()).getContent());
         }
 

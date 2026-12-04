@@ -53,7 +53,7 @@ public class AdminScopeSeparationEndToEndTest {
 
         @AfterEach
         void teardown(IdentityHubParticipantContextService pcService) {
-            pcService.query(QuerySpec.max()).getContent()
+            pcService.query(QuerySpec.none()).getContent()
                     .forEach(pc -> pcService.deleteParticipantContext(pc.getParticipantContextId()).getContent());
         }
 

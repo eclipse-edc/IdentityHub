@@ -666,7 +666,7 @@ class IdentityHubParticipantContextServiceImplTest {
                 createContext(),
                 createContext())));
 
-        assertThat(participantContextService.query(QuerySpec.max()))
+        assertThat(participantContextService.query(QuerySpec.none()))
                 .isSucceeded()
                 .satisfies(res -> assertThat(res).hasSize(3));
 

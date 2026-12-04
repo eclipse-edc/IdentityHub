@@ -38,7 +38,7 @@ public abstract class CredentialDefinitionStoreTestBase {
         var credentialDefinition = createCredentialDefinition();
         var result = getStore().create(credentialDefinition);
         assertThat(result).isSucceeded();
-        var query = getStore().query(QuerySpec.max());
+        var query = getStore().query(QuerySpec.none());
         assertThat(query).isSucceeded();
         assertThat(query.getContent()).usingRecursiveFieldByFieldElementComparator().containsExactly(credentialDefinition);
     }
@@ -50,7 +50,7 @@ public abstract class CredentialDefinitionStoreTestBase {
                 .build();
         var result = getStore().create(credentialDefinition);
         assertThat(result).isSucceeded();
-        var query = getStore().query(QuerySpec.max());
+        var query = getStore().query(QuerySpec.none());
         assertThat(query).isSucceeded();
         assertThat(query.getContent()).usingRecursiveFieldByFieldElementComparator().containsExactly(credentialDefinition);
     }

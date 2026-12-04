@@ -105,7 +105,7 @@ public abstract class AttestationDefinitionStoreTestBase {
         getStore().create(att);
 
         assertThat(getStore().deleteById(PARTICIPANT_CONTEXT_ID, "test-id")).isSucceeded();
-        assertThat(getStore().query(QuerySpec.max())).isSucceeded().satisfies(list -> assertThat(list).isEmpty());
+        assertThat(getStore().query(QuerySpec.none())).isSucceeded().satisfies(list -> assertThat(list).isEmpty());
     }
 
     @Test

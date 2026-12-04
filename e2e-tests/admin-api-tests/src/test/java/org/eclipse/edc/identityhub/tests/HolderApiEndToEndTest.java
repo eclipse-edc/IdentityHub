@@ -55,10 +55,10 @@ public class HolderApiEndToEndTest {
 
         @AfterEach
         void teardown(HolderService holderService, IdentityHubParticipantContextService pcService) {
-            holderService.queryHolders(QuerySpec.max()).getContent()
+            holderService.queryHolders(QuerySpec.none()).getContent()
                     .forEach(p -> holderService.deleteHolder(p.getParticipantContextId(), p.getHolderId()).getContent());
 
-            pcService.query(QuerySpec.max()).getContent()
+            pcService.query(QuerySpec.none()).getContent()
                     .forEach(pc -> pcService.deleteParticipantContext(pc.getParticipantContextId()).getContent());
 
         }
