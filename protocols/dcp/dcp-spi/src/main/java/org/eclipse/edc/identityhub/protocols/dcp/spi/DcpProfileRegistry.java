@@ -26,7 +26,7 @@ import java.util.List;
  * To implement a DCP profile, three things must be selected:
  * <ul>
  *     <li>a Verifiable Credential Data Model: currently, VC DataModel 1.1 and VC DataModel 2.0 are available</li>
- *     <li>a Status List implementation. Currently, StatusList2021 and BitStringStatusList are available, see {@link org.eclipse.edc.issuerservice.credentials.statuslist.bitstring.StatusListType}</li>
+ *     <li>a Status List implementation. Currently, StatusList2021 and BitStringStatusList are available, see {@code StatusListType}</li>
  *     <li>a proof format. Usually, VC data models define several proof formats, for example "jwt" or "jose"</li>
  * </ul>
  * Profiles also require a name which should hint at the combination of the selected things, for example "vc20-bssl/jose".
