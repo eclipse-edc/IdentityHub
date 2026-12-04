@@ -26,9 +26,8 @@ import java.util.List;
  * credentials and the kind of status list that holds their status, e.g. a VCDM 1.1 StatusList2021 credential
  * ({@code vc11-sl2021/jwt}) or a VCDM 2.0 Bitstring Status List credential ({@code vc20-bssl/jwt}).
  * <p>
- * The runtime does not start with a profile that is not registered, or that it cannot handle. Other profiles than those
- * of DCP can be supported by extensions, which register the profile, a credential generator for its format and a status
- * list manager for its status list type.
+ * Other profiles than those listed in the DCP specification can be supported by extensions, which register the profile, a credential generator for
+ * its format and a status list manager for its status list type.
  */
 public interface DcpIssuerProfiles {
 

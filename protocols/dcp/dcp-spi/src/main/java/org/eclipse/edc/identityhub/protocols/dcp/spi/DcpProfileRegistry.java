@@ -22,7 +22,18 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Registry for {@link DcpProfile}.
+ * Registry for {@link DcpProfile} entries. Each extension, that implements a DCP profile, must register it here.
+ * To implement a DCP profile, three things must be selected:
+ * <ul>
+ *     <li>a Verifiable Credential Data Model: currently, VC DataModel 1.1 and VC DataModel 2.0 are available</li>
+ *     <li>a Status List implementation. Currently, StatusList2021 and BitStringStatusList are available, see {@link org.eclipse.edc.issuerservice.credentials.statuslist.bitstring.StatusListType}</li>
+ *     <li>a proof format. Usually, VC data models define several proof formats, for example "jwt" or "jose"</li>
+ * </ul>
+ * Profiles also require a name which should hint at the combination of the selected things, for example "vc20-bssl/jose".
+ *
+ *
+ * @see DcpProfile
+ *
  */
 public interface DcpProfileRegistry {
 

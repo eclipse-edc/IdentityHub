@@ -76,18 +76,19 @@ public class DcpIssuerProfilesExtension implements ServiceExtension {
      */
     @Override
     public void prepare() {
-        for (var name : configuredNames()) {
-            var profile = profileRegistry.getProfile(name);
-            if (profile == null) {
-                throw new EdcException("The DCP profile '%s' ('%s') is not registered".formatted(name, ISSUER_PROFILES));
+        for (var allowedProfileName : configuredNames()) {
+            var allowedProfile = profileRegistry.getProfile(allowedProfileName);
+            if (allowedProfile == null) {
+                throw new EdcException("The DCP profile '%s' is configured in '%s' but is not registered in the runtime. To register it, add an extension that calls 'DcpProfileRegistry.registerProfile()'."
+                        .formatted(allowedProfileName, ISSUER_PROFILES));
             }
-            if (!credentialGeneratorRegistry.supports(profile.format())) {
-                throw new EdcException("The DCP profile '%s' ('%s') cannot be handled, there is no credential generator for its format %s"
-                        .formatted(name, ISSUER_PROFILES, profile.format()));
+            if (!credentialGeneratorRegistry.supports(allowedProfile.format())) {
+                throw new EdcException("The DCP profile '%s' is configured in '%s' but cannot be handled, because there is no credential generator for its VC format %s"
+                        .formatted(allowedProfileName, ISSUER_PROFILES, allowedProfile.format()));
             }
-            if (statusListManagerRegistry.getManager(profile.statusListType()) == null) {
-                throw new EdcException("The DCP profile '%s' ('%s') cannot be handled, there is no status list manager for its status list type %s"
-                        .formatted(name, ISSUER_PROFILES, profile.statusListType()));
+            if (statusListManagerRegistry.getManager(allowedProfile.statusListType()) == null) {
+                throw new EdcException("The DCP profile '%s' is configured in '%s' but cannot be handled, there is no status list manager for its status list type %s"
+                        .formatted(allowedProfileName, ISSUER_PROFILES, allowedProfile.statusListType()));
             }
         }
         if (issuerProfiles().supported().isEmpty()) {
