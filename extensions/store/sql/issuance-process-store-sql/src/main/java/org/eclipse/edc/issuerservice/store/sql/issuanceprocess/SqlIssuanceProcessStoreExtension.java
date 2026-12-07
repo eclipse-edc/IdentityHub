@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems, Inc. - remove the schema bootstrapper
  *
  */
 
@@ -26,7 +27,6 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.spi.types.TypeManager;
 import org.eclipse.edc.sql.QueryExecutor;
-import org.eclipse.edc.sql.bootstrapper.SqlSchemaBootstrapper;
 import org.eclipse.edc.transaction.datasource.spi.DataSourceRegistry;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 
@@ -37,10 +37,10 @@ import static org.eclipse.edc.sql.SqlPersistenceFeature.FEATURE_KEY;
 import static org.eclipse.edc.sql.SqlPersistenceFeature.POSTGRES;
 
 /**
- * Provides the SQL-backed {@link IssuanceProcessStore} and registers its schema with the {@link SqlSchemaBootstrapper}.
- * Falls back to the {@link PostgresDialectStatements} if no {@link IssuanceProcessStoreStatements} are provided. The
- * store leases processes in the name of the runtime ID, for the duration set by
- * {@code edc.issuer.issuance.state-machine.lease-duration-millis}. Bound to {@code edc.feature.persistence=postgres}.
+ * Provides the SQL-backed {@link IssuanceProcessStore}. Falls back to the {@link PostgresDialectStatements} if no
+ * {@link IssuanceProcessStoreStatements} are provided. The store leases processes in the name of the runtime ID, for
+ * the duration set by {@code edc.issuer.issuance.state-machine.lease-duration-millis}. Bound to
+ * {@code edc.feature.persistence=postgres}.
  */
 @Extension(value = NAME, featureKey = FEATURE_KEY, featureValue = POSTGRES)
 public class SqlIssuanceProcessStoreExtension implements ServiceExtension {
@@ -59,8 +59,6 @@ public class SqlIssuanceProcessStoreExtension implements ServiceExtension {
     private QueryExecutor queryExecutor;
     @Inject(required = false)
     private IssuanceProcessStoreStatements statements;
-    @Inject
-    private SqlSchemaBootstrapper sqlSchemaBootstrapper;
 
     // the state machine of the issuance processes leases them for as long as it may take to process a batch of them
     @Configuration(context = "edc.issuer.issuance")
@@ -68,12 +66,6 @@ public class SqlIssuanceProcessStoreExtension implements ServiceExtension {
 
     @Inject
     private Clock clock;
-
-
-    @Override
-    public void initialize(ServiceExtensionContext context) {
-        sqlSchemaBootstrapper.addStatementFromResource(dataSourceName, "issuance-process-schema.sql");
-    }
 
     @Provider
     public IssuanceProcessStore createSqlStore(ServiceExtensionContext context) {

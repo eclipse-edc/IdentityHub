@@ -20,7 +20,6 @@ import org.eclipse.edc.identityhub.store.sql.credentialoffer.schema.SqlCredentia
 import org.eclipse.edc.identityhub.store.sql.credentialoffer.schema.schema.postgres.PostgresDialectStatements;
 import org.eclipse.edc.json.JacksonTypeManager;
 import org.eclipse.edc.junit.annotations.PostgresqlIntegrationTest;
-import org.eclipse.edc.junit.testfixtures.TestUtils;
 import org.eclipse.edc.spi.monitor.ConsoleMonitor;
 import org.eclipse.edc.sql.QueryExecutor;
 import org.eclipse.edc.sql.testfixtures.PostgresqlStoreSetupExtension;
@@ -82,14 +81,13 @@ class SqlCredentialOfferStoreLeaseTest {
         otherStore = createStore(registry, extension.getDatasourceName(), queryExecutor, "other-runtime-id");
         leaseUtil = new RowLeaseUtil(transactionContext, extension::getConnection, statements, statements.getCredentialOffersTable(), clock);
 
-        extension.runQuery(TestUtils.getResourceFileContentAsString("credential-offer-schema.sql"));
+        extension.migrate("identityhub");
     }
 
     @AfterEach
     void tearDown(PostgresqlStoreSetupExtension extension) throws InterruptedException {
         executor.shutdownNow();
         assertThat(executor.awaitTermination(30, TimeUnit.SECONDS)).isTrue();
-        extension.runQuery("DROP TABLE " + statements.getCredentialOffersTable() + " CASCADE");
     }
 
     @Test

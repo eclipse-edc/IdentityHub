@@ -24,7 +24,6 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.spi.types.TypeManager;
 import org.eclipse.edc.sql.QueryExecutor;
-import org.eclipse.edc.sql.bootstrapper.SqlSchemaBootstrapper;
 import org.eclipse.edc.transaction.datasource.spi.DataSourceRegistry;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 
@@ -34,9 +33,9 @@ import static org.eclipse.edc.sql.SqlPersistenceFeature.FEATURE_KEY;
 import static org.eclipse.edc.sql.SqlPersistenceFeature.POSTGRES;
 
 /**
- * Provides the SQL-backed {@link CredentialOfferStore} and registers its schema with the {@link SqlSchemaBootstrapper}.
- * Falls back to the {@link PostgresDialectStatements} if no {@link CredentialOfferStoreStatements} are provided. The
- * store leases offers in the name of the runtime ID. Bound to {@code edc.feature.persistence=postgres}.
+ * Provides the SQL-backed {@link CredentialOfferStore}. Falls back to the {@link PostgresDialectStatements} if no
+ * {@link CredentialOfferStoreStatements} are provided. The store leases offers in the name of the runtime ID. Bound to
+ * {@code edc.feature.persistence=postgres}.
  */
 @Extension(value = SqlCredentialOfferStoreExtension.NAME, featureKey = FEATURE_KEY, featureValue = POSTGRES)
 public class SqlCredentialOfferStoreExtension implements ServiceExtension {
@@ -55,17 +54,9 @@ public class SqlCredentialOfferStoreExtension implements ServiceExtension {
     private QueryExecutor queryExecutor;
     @Inject(required = false)
     private CredentialOfferStoreStatements statements;
-    @Inject
-    private SqlSchemaBootstrapper sqlSchemaBootstrapper;
 
     @Inject
     private Clock clock;
-
-
-    @Override
-    public void initialize(ServiceExtensionContext context) {
-        sqlSchemaBootstrapper.addStatementFromResource(dataSourceName, "credential-offer-schema.sql");
-    }
 
     @Provider
     public CredentialOfferStore createSqlStore(ServiceExtensionContext context) {

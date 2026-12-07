@@ -18,7 +18,6 @@ import org.eclipse.edc.iam.decentralizedclaims.sts.store.schema.BaseSqlDialectSt
 import org.eclipse.edc.iam.decentralizedclaims.sts.store.schema.postgres.PostgresDialectStatements;
 import org.eclipse.edc.json.JacksonTypeManager;
 import org.eclipse.edc.junit.annotations.ComponentTest;
-import org.eclipse.edc.junit.testfixtures.TestUtils;
 import org.eclipse.edc.spi.monitor.ConsoleMonitor;
 import org.eclipse.edc.spi.query.QuerySpec;
 import org.eclipse.edc.spi.result.StoreFailure;
@@ -71,14 +70,13 @@ class SqlStsAccountStoreConcurrencyTest {
         store = new SqlStsAccountStore(registry, extension.getDatasourceName(), transactionContext,
                 new JacksonTypeManager()::getMapper, statements, queryExecutor);
 
-        extension.runQuery(TestUtils.getResourceFileContentAsString("sts-client-schema.sql"));
+        extension.migrate("identityhub");
     }
 
     @AfterEach
     void tearDown(PostgresqlStoreSetupExtension extension) throws InterruptedException {
         executor.shutdownNow();
         assertThat(executor.awaitTermination(30, TimeUnit.SECONDS)).isTrue();
-        extension.runQuery("DROP TABLE " + statements.getStsClientTable() + " CASCADE");
     }
 
     @ParameterizedTest

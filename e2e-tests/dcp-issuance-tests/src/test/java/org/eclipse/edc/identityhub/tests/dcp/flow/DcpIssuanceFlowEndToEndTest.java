@@ -57,7 +57,6 @@ import org.eclipse.edc.junit.extensions.RuntimeExtension;
 import org.eclipse.edc.spi.event.EventEnvelope;
 import org.eclipse.edc.spi.event.EventSubscriber;
 import org.eclipse.edc.spi.result.Result;
-import org.eclipse.edc.sql.testfixtures.PostgresqlEndToEndExtension;
 import org.eclipse.edc.validator.spi.ValidationResult;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeAll;
@@ -849,7 +848,7 @@ public class DcpIssuanceFlowEndToEndTest {
 
         @Order(0)
         @RegisterExtension
-        static final PostgresqlEndToEndExtension POSTGRESQL_EXTENSION = new SharedPostgresqlEndToEndExtension();
+        static final SharedPostgresqlEndToEndExtension POSTGRESQL_EXTENSION = new SharedPostgresqlEndToEndExtension();
         @Order(2)
         @RegisterExtension
         static final RuntimeExtension ISSUER_EXTENSION = ComponentRuntimeExtension.Builder.newInstance()
@@ -863,8 +862,8 @@ public class DcpIssuanceFlowEndToEndTest {
         @Order(1) // must be the first extension to be evaluated since it starts the DB server
         @RegisterExtension
         static final BeforeAllCallback POSTGRES_CONTAINER_STARTER = context -> {
-            POSTGRESQL_EXTENSION.createDatabase(ISSUER);
-            POSTGRESQL_EXTENSION.createDatabase(IDENTITY_HUB);
+            POSTGRESQL_EXTENSION.createDatabase(ISSUER, "issuerservice");
+            POSTGRESQL_EXTENSION.createDatabase(IDENTITY_HUB, "identityhub");
         };
         @Order(2)
         @RegisterExtension

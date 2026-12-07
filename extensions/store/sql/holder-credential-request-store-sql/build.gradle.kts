@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems, Inc. - remove the schema bootstrapper
  *
  */
 
@@ -21,7 +22,6 @@ dependencies {
     implementation(project(":core:lib:common-lib"))
     implementation(libs.edc.lib.core)
     implementation(libs.edc.sql.lease)
-    implementation(libs.edc.sql.bootstrapper)
     implementation(libs.edc.spi.core)
 
     testImplementation(testFixtures(project(":spi:holder-credential-request-spi")))

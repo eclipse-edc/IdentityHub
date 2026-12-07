@@ -14,6 +14,7 @@
 
 package org.eclipse.edc.identityhub.tests.fixtures;
 
+import org.eclipse.edc.sql.testfixtures.FlywayMigrator;
 import org.eclipse.edc.sql.testfixtures.PostgresqlEndToEndExtension;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -27,7 +28,9 @@ import java.sql.SQLException;
  * removes it when the JVM exits.
  * <p>
  * Every test class still gets empty databases: {@link #createDatabase(String)} drops a database of the same name, together
- * with the connections that a previous runtime may have left open.
+ * with the connections that a previous runtime may have left open. {@link #createDatabase(String, String...)} does the
+ * same and then applies the migration scripts of the given components, so that test classes with different components
+ * can share the container.
  */
 public class SharedPostgresqlEndToEndExtension extends PostgresqlEndToEndExtension {
 
@@ -61,5 +64,11 @@ public class SharedPostgresqlEndToEndExtension extends PostgresqlEndToEndExtensi
         } catch (SQLException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    @Override
+    public void createDatabase(String name, String... components) {
+        createDatabase(name);
+        FlywayMigrator.migrateComponents(getJdbcUrl(name), getUsername(), getPassword(), components);
     }
 }

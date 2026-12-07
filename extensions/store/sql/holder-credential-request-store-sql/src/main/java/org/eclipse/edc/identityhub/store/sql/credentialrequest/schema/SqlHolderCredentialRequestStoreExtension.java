@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems, Inc. - remove the schema bootstrapper
  *
  */
 
@@ -26,7 +27,6 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.spi.types.TypeManager;
 import org.eclipse.edc.sql.QueryExecutor;
-import org.eclipse.edc.sql.bootstrapper.SqlSchemaBootstrapper;
 import org.eclipse.edc.transaction.datasource.spi.DataSourceRegistry;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 
@@ -36,10 +36,9 @@ import static org.eclipse.edc.sql.SqlPersistenceFeature.FEATURE_KEY;
 import static org.eclipse.edc.sql.SqlPersistenceFeature.POSTGRES;
 
 /**
- * Provides the SQL-backed {@link HolderCredentialRequestStore} and registers its schema with the
- * {@link SqlSchemaBootstrapper}. Falls back to the {@link PostgresDialectStatements} if no
- * {@link HolderCredentialRequestStoreStatements} are provided. The store leases requests in the name of the runtime ID,
- * for the duration set by {@code edc.iam.credential.request.state-machine.lease-duration-millis}. Bound to
+ * Provides the SQL-backed {@link HolderCredentialRequestStore}. Falls back to the {@link PostgresDialectStatements} if
+ * no {@link HolderCredentialRequestStoreStatements} are provided. The store leases requests in the name of the runtime
+ * ID, for the duration set by {@code edc.iam.credential.request.state-machine.lease-duration-millis}. Bound to
  * {@code edc.feature.persistence=postgres}.
  */
 @Extension(value = SqlHolderCredentialRequestStoreExtension.NAME, featureKey = FEATURE_KEY, featureValue = POSTGRES)
@@ -59,8 +58,6 @@ public class SqlHolderCredentialRequestStoreExtension implements ServiceExtensio
     private QueryExecutor queryExecutor;
     @Inject(required = false)
     private HolderCredentialRequestStoreStatements statements;
-    @Inject
-    private SqlSchemaBootstrapper sqlSchemaBootstrapper;
 
     // the state machine of the credential requests leases them for as long as it may take to process a batch of them
     @Configuration(context = "edc.iam.credential.request")
@@ -68,12 +65,6 @@ public class SqlHolderCredentialRequestStoreExtension implements ServiceExtensio
 
     @Inject
     private Clock clock;
-
-
-    @Override
-    public void initialize(ServiceExtensionContext context) {
-        sqlSchemaBootstrapper.addStatementFromResource(dataSourceName, "holder-credential-request-schema.sql");
-    }
 
     @Provider
     public HolderCredentialRequestStore createSqlStore(ServiceExtensionContext context) {

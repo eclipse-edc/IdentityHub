@@ -676,7 +676,7 @@ public class DcpIssuanceFlowAllInOneTest {
         @Order(1) // must be the first extension to be evaluated since it starts the DB server
         @RegisterExtension
         static final BeforeAllCallback POSTGRES_CONTAINER_STARTER = context -> {
-            POSTGRESQL_EXTENSION.createDatabase(ISSUER);
+            POSTGRESQL_EXTENSION.createDatabase(ISSUER, "identityhub", "issuerservice");
         };
     }
 }

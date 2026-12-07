@@ -19,7 +19,6 @@ plugins {
 dependencies {
     api(project(":spi:did-spi"))
     implementation(libs.edc.lib.core)
-    implementation(libs.edc.sql.bootstrapper)
     implementation(libs.edc.spi.core)
 
     testImplementation(testFixtures(project(":spi:did-spi")))

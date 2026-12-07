@@ -48,7 +48,6 @@ import org.eclipse.edc.junit.extensions.RuntimeExtension;
 import org.eclipse.edc.junit.utils.Endpoints;
 import org.eclipse.edc.spi.query.QuerySpec;
 import org.eclipse.edc.spi.result.Result;
-import org.eclipse.edc.sql.testfixtures.PostgresqlEndToEndExtension;
 import org.eclipse.edc.validator.spi.ValidationResult;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -401,12 +400,12 @@ public class DcpCredentialOfferApiEndToEndTest {
     class Postgres extends Tests {
         @Order(0)
         @RegisterExtension
-        static final PostgresqlEndToEndExtension POSTGRESQL_EXTENSION = new SharedPostgresqlEndToEndExtension();
+        static final SharedPostgresqlEndToEndExtension POSTGRESQL_EXTENSION = new SharedPostgresqlEndToEndExtension();
         @Order(1)
         @RegisterExtension
         static final BeforeAllCallback POSTGRES_CONTAINER_STARTER = context -> {
-            POSTGRESQL_EXTENSION.createDatabase(ISSUER);
-            POSTGRESQL_EXTENSION.createDatabase(IDENTITY_HUB);
+            POSTGRESQL_EXTENSION.createDatabase(ISSUER, "issuerservice");
+            POSTGRESQL_EXTENSION.createDatabase(IDENTITY_HUB, "identityhub");
         };
 
         static final Endpoints ISSUER_ENDPOINTS = DefaultRuntimes.Issuer.ENDPOINTS.build();

@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Bayerische Motoren Werke Aktiengesellschaft (BMW AG) - initial API and implementation
+ *       Metaform Systems, Inc. - apply the migration scripts with Flyway
  *
  */
 
@@ -299,7 +300,7 @@ public class BomSmokeTests {
     class IdentityHubAllInOne extends SmokeTest {
 
         @RegisterExtension
-        static final PostgresqlEndToEndExtension POSTGRES = new PostgresqlEndToEndExtension();
+        static final PostgresqlEndToEndExtension POSTGRES = new PostgresqlEndToEndExtension().withMigrations("identityhub");
 
         @RegisterExtension
         static final FeatureInfrastructure INFRASTRUCTURE = new FeatureInfrastructure();
@@ -350,7 +351,7 @@ public class BomSmokeTests {
     class IssuerServiceAllInOne extends SmokeTest {
 
         @RegisterExtension
-        static final PostgresqlEndToEndExtension POSTGRES = new PostgresqlEndToEndExtension();
+        static final PostgresqlEndToEndExtension POSTGRES = new PostgresqlEndToEndExtension().withMigrations("issuerservice");
 
         @RegisterExtension
         static final FeatureInfrastructure INFRASTRUCTURE = new FeatureInfrastructure();

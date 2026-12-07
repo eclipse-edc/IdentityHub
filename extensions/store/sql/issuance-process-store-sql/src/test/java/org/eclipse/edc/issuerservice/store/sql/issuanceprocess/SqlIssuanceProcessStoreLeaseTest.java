@@ -19,7 +19,6 @@ import org.eclipse.edc.issuerservice.spi.issuance.model.IssuanceProcess;
 import org.eclipse.edc.issuerservice.store.sql.issuanceprocess.schema.postgres.PostgresDialectStatements;
 import org.eclipse.edc.json.JacksonTypeManager;
 import org.eclipse.edc.junit.annotations.PostgresqlIntegrationTest;
-import org.eclipse.edc.junit.testfixtures.TestUtils;
 import org.eclipse.edc.spi.monitor.ConsoleMonitor;
 import org.eclipse.edc.spi.result.StoreFailure;
 import org.eclipse.edc.sql.QueryExecutor;
@@ -88,14 +87,13 @@ class SqlIssuanceProcessStoreLeaseTest {
         expiredLeaseStore = createStore(registry, extension.getDatasourceName(), queryExecutor, "expired-runtime-id", Clock.offset(clock, Duration.ofMinutes(-2)));
         leaseUtil = new RowLeaseUtil(transactionContext, extension::getConnection, statements, statements.getIssuanceProcessTable(), clock);
 
-        extension.runQuery(TestUtils.getResourceFileContentAsString("issuance-process-schema.sql"));
+        extension.migrate("issuerservice");
     }
 
     @AfterEach
     void tearDown(PostgresqlStoreSetupExtension extension) throws InterruptedException {
         executor.shutdownNow();
         assertThat(executor.awaitTermination(30, TimeUnit.SECONDS)).isTrue();
-        extension.runQuery("DROP TABLE " + statements.getIssuanceProcessTable() + " CASCADE");
     }
 
     @Test
