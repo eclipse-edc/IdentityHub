@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems, Inc. - remove the schema bootstrapper
  *
  */
 
@@ -33,7 +34,6 @@ dependencies {
     runtimeOnly(libs.edc.sql.core)
     runtimeOnly(libs.edc.transaction.local)
     runtimeOnly(libs.edc.sql.pool)
-    runtimeOnly(libs.edc.sql.bootstrapper)
     runtimeOnly(libs.edc.sql.jtivdalidation)
     runtimeOnly(libs.edc.sql.participantcontext)
     runtimeOnly(libs.edc.sql.participantcontext.config)

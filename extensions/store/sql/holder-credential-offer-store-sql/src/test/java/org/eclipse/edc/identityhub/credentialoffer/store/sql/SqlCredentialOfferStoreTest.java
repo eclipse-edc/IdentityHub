@@ -20,11 +20,9 @@ import org.eclipse.edc.identityhub.store.sql.credentialoffer.schema.schema.postg
 import org.eclipse.edc.identityhub.verifiablecredentials.store.CredentialOfferStoreTestBase;
 import org.eclipse.edc.json.JacksonTypeManager;
 import org.eclipse.edc.junit.annotations.PostgresqlIntegrationTest;
-import org.eclipse.edc.junit.testfixtures.TestUtils;
 import org.eclipse.edc.sql.QueryExecutor;
 import org.eclipse.edc.sql.testfixtures.PostgresqlStoreSetupExtension;
 import org.eclipse.edc.sql.testfixtures.RowLeaseUtil;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -49,13 +47,7 @@ class SqlCredentialOfferStoreTest extends CredentialOfferStoreTestBase {
 
         leaseUtil = new RowLeaseUtil(extension.getTransactionContext(), extension::getConnection, statements, statements.getCredentialOffersTable(), clock);
 
-        var schema = TestUtils.getResourceFileContentAsString("credential-offer-schema.sql");
-        extension.runQuery(schema);
-    }
-
-    @AfterEach
-    void tearDown(PostgresqlStoreSetupExtension extension) {
-        extension.runQuery("DROP TABLE " + statements.getCredentialOffersTable() + " CASCADE");
+        extension.migrate("identityhub");
     }
 
     @Override

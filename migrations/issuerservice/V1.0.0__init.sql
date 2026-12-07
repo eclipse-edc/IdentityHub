@@ -15,7 +15,7 @@
 
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- participantcontext-store-sql (participant-context-schema.sql)
+-- participantcontext-store-sql
 -- ---------------------------------------------------------------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS participant_context
@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS participant_context
 
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- participantcontext-config-store-sql (participant-context-config-schema.sql)
+-- participantcontext-config-store-sql
 -- ---------------------------------------------------------------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS edc_participant_context_config
@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS edc_participant_context_config
 
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- identity-hub-credentials-store-sql (credentials-schema.sql)
+-- identity-hub-credentials-store-sql
 -- ---------------------------------------------------------------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS credential_resource
@@ -73,7 +73,7 @@ CREATE INDEX IF NOT EXISTS credential_resource_participant_usage_state ON creden
 
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- identity-hub-did-store-sql (did-schema.sql)
+-- identity-hub-did-store-sql
 -- ---------------------------------------------------------------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS did_resources
@@ -89,7 +89,7 @@ CREATE TABLE IF NOT EXISTS did_resources
 
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- identity-hub-keypair-store-sql (keypairs-schema.sql)
+-- identity-hub-keypair-store-sql
 -- ---------------------------------------------------------------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS keypair_resource
@@ -126,7 +126,7 @@ $$;
 
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- sts-client-store-sql (sts-client-schema.sql)
+-- sts-client-store-sql
 -- ---------------------------------------------------------------------------------------------------------------------
 
 -- table: edc_sts_client
@@ -147,7 +147,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS sts_client_client_id_index ON edc_sts_client (
 
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- issuerservice-holder-store-sql (holder-schema.sql)
+-- issuerservice-holder-store-sql
 -- ---------------------------------------------------------------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS holders
@@ -176,7 +176,7 @@ $$;
 
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- issuerservice-attestation-definition-store-sql (attestation-definition-schema.sql)
+-- issuerservice-attestation-definition-store-sql
 -- ---------------------------------------------------------------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS attestation_definitions
@@ -193,7 +193,7 @@ CREATE TABLE IF NOT EXISTS attestation_definitions
 
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- issuerservice-credential-definition-store-sql (credential-definition-schema.sql)
+-- issuerservice-credential-definition-store-sql
 -- ---------------------------------------------------------------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS credential_definitions
@@ -217,7 +217,7 @@ CREATE TABLE IF NOT EXISTS credential_definitions
 
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- issuance-process-store-sql (issuance-process-schema.sql)
+-- issuance-process-store-sql
 -- ---------------------------------------------------------------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS edc_issuance_process
@@ -257,7 +257,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS issuance_process_holder_pid ON edc_issuance_pr
 
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- jti-validation-store-sql (jti-validation-schema.sql)
+-- jti-validation-store-sql
 -- ---------------------------------------------------------------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS edc_jti_validation

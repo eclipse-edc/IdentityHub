@@ -21,7 +21,6 @@ import org.eclipse.edc.identityhub.store.sql.credentials.schema.postgres.Postgre
 import org.eclipse.edc.identityhub.verifiablecredentials.store.CredentialStoreTestBase;
 import org.eclipse.edc.json.JacksonTypeManager;
 import org.eclipse.edc.junit.annotations.ComponentTest;
-import org.eclipse.edc.junit.testfixtures.TestUtils;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.query.Criterion;
 import org.eclipse.edc.spi.query.QuerySpec;
@@ -30,7 +29,6 @@ import org.eclipse.edc.sql.QueryExecutor;
 import org.eclipse.edc.sql.testfixtures.PostgresqlStoreSetupExtension;
 import org.eclipse.edc.transaction.local.LocalDataSourceRegistry;
 import org.eclipse.edc.transaction.local.LocalTransactionContext;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -59,13 +57,7 @@ class SqlCredentialsStoreTest extends CredentialStoreTestBase {
         store = new SqlCredentialStore(extension.getDataSourceRegistry(), extension.getDatasourceName(),
                 extension.getTransactionContext(), typeManager::getMapper, queryExecutor, statements);
 
-        var schema = TestUtils.getResourceFileContentAsString("credentials-schema.sql");
-        extension.runQuery(schema);
-    }
-
-    @AfterEach
-    void tearDown(PostgresqlStoreSetupExtension extension) {
-        extension.runQuery("DROP TABLE " + statements.getCredentialResourceTable() + " CASCADE");
+        extension.migrate("identityhub");
     }
 
     @Test

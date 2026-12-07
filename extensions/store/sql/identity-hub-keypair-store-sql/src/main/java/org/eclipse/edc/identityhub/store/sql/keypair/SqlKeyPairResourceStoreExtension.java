@@ -24,7 +24,6 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.spi.types.TypeManager;
 import org.eclipse.edc.sql.QueryExecutor;
-import org.eclipse.edc.sql.bootstrapper.SqlSchemaBootstrapper;
 import org.eclipse.edc.transaction.datasource.spi.DataSourceRegistry;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 
@@ -33,9 +32,8 @@ import static org.eclipse.edc.sql.SqlPersistenceFeature.FEATURE_KEY;
 import static org.eclipse.edc.sql.SqlPersistenceFeature.POSTGRES;
 
 /**
- * Provides the SQL-backed {@link KeyPairResourceStore} and registers its schema with the {@link SqlSchemaBootstrapper}.
- * Falls back to the {@link PostgresDialectStatements} if no {@link KeyPairResourceStoreStatements} are provided. Bound to
- * {@code edc.feature.persistence=postgres}.
+ * Provides the SQL-backed {@link KeyPairResourceStore}. Falls back to the {@link PostgresDialectStatements} if no
+ * {@link KeyPairResourceStoreStatements} are provided. Bound to {@code edc.feature.persistence=postgres}.
  */
 @Extension(value = NAME, featureKey = FEATURE_KEY, featureValue = POSTGRES)
 public class SqlKeyPairResourceStoreExtension implements ServiceExtension {
@@ -59,17 +57,9 @@ public class SqlKeyPairResourceStoreExtension implements ServiceExtension {
     @Inject(required = false)
     private KeyPairResourceStoreStatements statements;
 
-    @Inject
-    private SqlSchemaBootstrapper sqlSchemaBootstrapper;
-
     @Override
     public String name() {
         return NAME;
-    }
-
-    @Override
-    public void initialize(ServiceExtensionContext context) {
-        sqlSchemaBootstrapper.addStatementFromResource(dataSourceName, "keypairs-schema.sql");
     }
 
     @Provider

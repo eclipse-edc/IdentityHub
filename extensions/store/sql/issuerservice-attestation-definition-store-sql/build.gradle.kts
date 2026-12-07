@@ -19,7 +19,6 @@ plugins {
 dependencies {
     api(project(":spi:issuerservice:issuerservice-issuance-spi"))
     implementation(libs.edc.lib.core)
-    implementation(libs.edc.sql.bootstrapper)
     implementation(libs.edc.spi.core)
 
     testImplementation(testFixtures(project(":spi:issuerservice:issuerservice-issuance-spi")))

@@ -24,7 +24,6 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.spi.types.TypeManager;
 import org.eclipse.edc.sql.QueryExecutor;
-import org.eclipse.edc.sql.bootstrapper.SqlSchemaBootstrapper;
 import org.eclipse.edc.transaction.datasource.spi.DataSourceRegistry;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 
@@ -33,9 +32,8 @@ import static org.eclipse.edc.sql.SqlPersistenceFeature.FEATURE_KEY;
 import static org.eclipse.edc.sql.SqlPersistenceFeature.POSTGRES;
 
 /**
- * Provides the SQL-backed {@link CredentialStore} and registers its schema with the {@link SqlSchemaBootstrapper}. Falls
- * back to the {@link PostgresDialectStatements} if no {@link CredentialStoreStatements} are provided. Bound to
- * {@code edc.feature.persistence=postgres}.
+ * Provides the SQL-backed {@link CredentialStore}. Falls back to the {@link PostgresDialectStatements} if no
+ * {@link CredentialStoreStatements} are provided. Bound to {@code edc.feature.persistence=postgres}.
  */
 @Extension(value = NAME, featureKey = FEATURE_KEY, featureValue = POSTGRES)
 public class SqlCredentialStoreExtension implements ServiceExtension {
@@ -54,14 +52,6 @@ public class SqlCredentialStoreExtension implements ServiceExtension {
     private QueryExecutor queryExecutor;
     @Inject(required = false)
     private CredentialStoreStatements statements;
-
-    @Inject
-    private SqlSchemaBootstrapper sqlSchemaBootstrapper;
-
-    @Override
-    public void initialize(ServiceExtensionContext context) {
-        sqlSchemaBootstrapper.addStatementFromResource(dataSourceName, "credentials-schema.sql");
-    }
 
     @Provider
     public CredentialStore createSqlStore(ServiceExtensionContext context) {

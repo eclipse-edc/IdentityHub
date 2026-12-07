@@ -21,12 +21,10 @@ import org.eclipse.edc.identityhub.spi.keypair.store.KeyPairResourceStore;
 import org.eclipse.edc.identityhub.store.sql.keypair.schema.postgres.PostgresDialectStatements;
 import org.eclipse.edc.json.JacksonTypeManager;
 import org.eclipse.edc.junit.annotations.ComponentTest;
-import org.eclipse.edc.junit.testfixtures.TestUtils;
 import org.eclipse.edc.spi.persistence.EdcPersistenceException;
 import org.eclipse.edc.spi.query.QuerySpec;
 import org.eclipse.edc.sql.QueryExecutor;
 import org.eclipse.edc.sql.testfixtures.PostgresqlStoreSetupExtension;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,7 +37,6 @@ import static org.eclipse.edc.junit.assertions.AbstractResultAssert.assertThat;
 @ExtendWith(PostgresqlStoreSetupExtension.class)
 class SqlKeyPairResourceStoreTest extends KeyPairResourceStoreTestBase {
     private static final String PARTICIPANT_ID = "test-participant";
-    private static final String KEY_ID_INDEX = "keypair_resource_participant_key_id";
     private final KeyPairResourceStoreStatements statements = new PostgresDialectStatements();
     private SqlKeyPairResourceStore store;
 
@@ -49,13 +46,7 @@ class SqlKeyPairResourceStoreTest extends KeyPairResourceStoreTestBase {
         store = new SqlKeyPairResourceStore(extension.getDataSourceRegistry(), extension.getDatasourceName(),
                 extension.getTransactionContext(), typeManager::getMapper, queryExecutor, statements);
 
-        var schema = TestUtils.getResourceFileContentAsString("keypairs-schema.sql");
-        extension.runQuery(schema);
-    }
-
-    @AfterEach
-    void tearDown(PostgresqlStoreSetupExtension extension) {
-        extension.runQuery("DROP TABLE " + statements.getTableName() + " CASCADE");
+        extension.migrate("identityhub");
     }
 
     @Test
@@ -103,17 +94,6 @@ class SqlKeyPairResourceStoreTest extends KeyPairResourceStoreTestBase {
                         .extracting(KeyPairResource::getParticipantContextId).isEqualTo(PARTICIPANT_ID));
     }
 
-    @Test
-    void schema_whenKeyIdsAlreadyInUseSeveralTimes_shouldNotFail(PostgresqlStoreSetupExtension extension) {
-        extension.runQuery("DROP INDEX " + KEY_ID_INDEX);
-        store.create(keyPair("id1", PARTICIPANT_ID, KeyPairState.ACTIVATED));
-        store.create(keyPair("id2", PARTICIPANT_ID, KeyPairState.ACTIVATED));
-
-        extension.runQuery(TestUtils.getResourceFileContentAsString("keypairs-schema.sql"));
-
-        assertThat(store.query(QuerySpec.none())).isSucceeded()
-                .satisfies(keyPairs -> assertThat(keyPairs).hasSize(2));
-    }
 
     @Override
     protected KeyPairResourceStore getStore() {

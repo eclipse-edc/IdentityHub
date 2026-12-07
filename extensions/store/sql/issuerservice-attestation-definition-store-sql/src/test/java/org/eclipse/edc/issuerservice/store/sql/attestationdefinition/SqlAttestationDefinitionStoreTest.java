@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems, Inc. - apply the migration scripts with Flyway
  *
  */
 
@@ -19,10 +20,8 @@ import org.eclipse.edc.issuerservice.spi.issuance.attestation.store.AttestationD
 import org.eclipse.edc.issuerservice.store.sql.attestationdefinition.schema.postgres.PostgresDialectStatements;
 import org.eclipse.edc.json.JacksonTypeManager;
 import org.eclipse.edc.junit.annotations.PostgresqlIntegrationTest;
-import org.eclipse.edc.junit.testfixtures.TestUtils;
 import org.eclipse.edc.sql.QueryExecutor;
 import org.eclipse.edc.sql.testfixtures.PostgresqlStoreSetupExtension;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -39,13 +38,7 @@ class SqlAttestationDefinitionStoreTest extends AttestationDefinitionStoreTestBa
         store = new SqlAttestationDefinitionStore(extension.getDataSourceRegistry(), extension.getDatasourceName(),
                 extension.getTransactionContext(), typeManager::getMapper, queryExecutor, statements);
 
-        var schema = TestUtils.getResourceFileContentAsString("attestation-definition-schema.sql");
-        extension.runQuery(schema);
-    }
-
-    @AfterEach
-    void tearDown(PostgresqlStoreSetupExtension extension) {
-        extension.runQuery("DROP TABLE " + statements.getAttestationDefinitionTable() + " CASCADE");
+        extension.migrate("issuerservice");
     }
 
     @Override

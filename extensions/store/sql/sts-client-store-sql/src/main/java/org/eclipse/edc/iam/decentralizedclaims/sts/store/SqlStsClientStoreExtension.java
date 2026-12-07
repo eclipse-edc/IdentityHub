@@ -9,11 +9,11 @@
  *
  *  Contributors:
  *       Bayerische Motoren Werke Aktiengesellschaft (BMW AG) - initial API and implementation
+ *       Metaform Systems, Inc. - remove the schema bootstrapper
  *
  */
 
 package org.eclipse.edc.iam.decentralizedclaims.sts.store;
-
 
 import org.eclipse.edc.iam.decentralizedclaims.sts.spi.store.StsAccountStore;
 import org.eclipse.edc.iam.decentralizedclaims.sts.store.schema.StsClientStatements;
@@ -26,7 +26,6 @@ import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.spi.types.TypeManager;
 import org.eclipse.edc.sql.QueryExecutor;
-import org.eclipse.edc.sql.bootstrapper.SqlSchemaBootstrapper;
 import org.eclipse.edc.transaction.datasource.spi.DataSourceRegistry;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 
@@ -35,9 +34,8 @@ import static org.eclipse.edc.sql.SqlPersistenceFeature.POSTGRES;
 import static org.eclipse.edc.transaction.datasource.spi.DataSourceRegistry.DEFAULT_DATASOURCE;
 
 /**
- * Registers the SQL-backed {@link StsAccountStore} and adds its schema to the {@link SqlSchemaBootstrapper}. Falls back
- * to the {@link PostgresDialectStatements} if no {@link StsClientStatements} are provided. Bound to
- * {@code edc.feature.persistence=postgres}.
+ * Registers the SQL-backed {@link StsAccountStore}. Falls back to the {@link PostgresDialectStatements} if no
+ * {@link StsClientStatements} are provided. Bound to {@code edc.feature.persistence=postgres}.
  */
 @Provides({ StsAccountStore.class })
 @Extension(value = "SQL sts accounts store", featureKey = FEATURE_KEY, featureValue = POSTGRES)
@@ -61,9 +59,6 @@ public class SqlStsClientStoreExtension implements ServiceExtension {
     @Inject
     private TypeManager typeManager;
 
-    @Inject
-    private SqlSchemaBootstrapper sqlSchemaBootstrapper;
-
     @Override
     public void initialize(ServiceExtensionContext context) {
 
@@ -71,8 +66,6 @@ public class SqlStsClientStoreExtension implements ServiceExtension {
                 getStatementImpl(), queryExecutor);
 
         context.registerService(StsAccountStore.class, sqlStore);
-
-        sqlSchemaBootstrapper.addStatementFromResource(dataSourceName, "sts-client-schema.sql");
     }
 
     private StsClientStatements getStatementImpl() {

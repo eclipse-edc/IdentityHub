@@ -18,7 +18,6 @@ import org.eclipse.edc.issuerservice.spi.holder.model.Holder;
 import org.eclipse.edc.issuerservice.store.sql.holder.schema.postgres.PostgresDialectStatements;
 import org.eclipse.edc.json.JacksonTypeManager;
 import org.eclipse.edc.junit.annotations.PostgresqlIntegrationTest;
-import org.eclipse.edc.junit.testfixtures.TestUtils;
 import org.eclipse.edc.spi.monitor.ConsoleMonitor;
 import org.eclipse.edc.spi.query.QuerySpec;
 import org.eclipse.edc.spi.result.StoreFailure;
@@ -69,14 +68,13 @@ class SqlHolderStoreConcurrencyTest {
         store = new SqlHolderStore(registry, extension.getDatasourceName(), transactionContext,
                 new JacksonTypeManager()::getMapper, queryExecutor, statements);
 
-        extension.runQuery(TestUtils.getResourceFileContentAsString("holder-schema.sql"));
+        extension.migrate("issuerservice");
     }
 
     @AfterEach
     void tearDown(PostgresqlStoreSetupExtension extension) throws InterruptedException {
         executor.shutdownNow();
         assertThat(executor.awaitTermination(30, TimeUnit.SECONDS)).isTrue();
-        extension.runQuery("DROP TABLE " + statements.getHoldersTable() + " CASCADE");
     }
 
     @Test

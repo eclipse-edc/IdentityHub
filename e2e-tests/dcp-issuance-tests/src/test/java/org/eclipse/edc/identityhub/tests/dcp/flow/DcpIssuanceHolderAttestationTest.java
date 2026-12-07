@@ -30,7 +30,6 @@ import org.eclipse.edc.junit.annotations.EndToEndTest;
 import org.eclipse.edc.junit.annotations.PostgresqlIntegrationTest;
 import org.eclipse.edc.junit.extensions.ComponentRuntimeExtension;
 import org.eclipse.edc.junit.extensions.RuntimeExtension;
-import org.eclipse.edc.sql.testfixtures.PostgresqlEndToEndExtension;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Order;
@@ -185,7 +184,7 @@ public class DcpIssuanceHolderAttestationTest {
         static final String IDENTITY_HUB = "identityhub";
         @Order(0)
         @RegisterExtension
-        static final PostgresqlEndToEndExtension POSTGRESQL_EXTENSION = new SharedPostgresqlEndToEndExtension();
+        static final SharedPostgresqlEndToEndExtension POSTGRESQL_EXTENSION = new SharedPostgresqlEndToEndExtension();
         @Order(2)
         @RegisterExtension
         static final RuntimeExtension ISSUER_EXTENSION = ComponentRuntimeExtension.Builder.newInstance()
@@ -199,8 +198,8 @@ public class DcpIssuanceHolderAttestationTest {
         @Order(1)
         @RegisterExtension
         static final BeforeAllCallback POSTGRES_CONTAINER_STARTER = context -> {
-            POSTGRESQL_EXTENSION.createDatabase(ISSUER);
-            POSTGRESQL_EXTENSION.createDatabase(IDENTITY_HUB);
+            POSTGRESQL_EXTENSION.createDatabase(ISSUER, "issuerservice");
+            POSTGRESQL_EXTENSION.createDatabase(IDENTITY_HUB, "identityhub");
         };
         @Order(2)
         @RegisterExtension

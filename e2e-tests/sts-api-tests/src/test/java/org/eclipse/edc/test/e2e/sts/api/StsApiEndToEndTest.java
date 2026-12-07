@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Bayerische Motoren Werke Aktiengesellschaft (BMW AG) - initial API and implementation
+ *       Metaform Systems, Inc. - apply the migration scripts with Flyway
  *
  */
 
@@ -226,7 +227,7 @@ public class StsApiEndToEndTest {
 
         @RegisterExtension
         @Order(0)
-        static PostgresqlEndToEndExtension postgresqlExtension = new PostgresqlEndToEndExtension();
+        static PostgresqlEndToEndExtension postgresqlExtension = new PostgresqlEndToEndExtension().withMigrations("identityhub");
 
         @RegisterExtension
         static RuntimePerClassExtension identityHubWithSts = new RuntimePerClassExtension(new EmbeddedRuntime(
