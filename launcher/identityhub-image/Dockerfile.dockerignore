@@ -4,3 +4,4 @@
 !DEPENDENCIES
 !launcher/identityhub-image/NOTICE.md
 !launcher/identityhub-image/build/libs/identityhub.jar
+!launcher/identityhub-image/build/otel/opentelemetry-javaagent.jar

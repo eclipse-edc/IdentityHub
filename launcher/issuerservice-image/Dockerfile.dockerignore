@@ -4,3 +4,4 @@
 !DEPENDENCIES
 !launcher/issuerservice-image/NOTICE.md
 !launcher/issuerservice-image/build/libs/issuerservice.jar
+!launcher/issuerservice-image/build/otel/opentelemetry-javaagent.jar

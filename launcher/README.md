@@ -63,8 +63,8 @@ key pair service.
 
 The APIs are secured with OAuth2, so the runtimes need at least the URL of the JWKS of the authorization server
 (`edc.iam.oauth2.jwks.url`). The runtime is configured with environment variables, e.g.
-`EDC_FEATURE_PERSISTENCE=postgres` for `edc.feature.persistence`. JVM options, such as memory settings or a Java
-agent, are passed with `JAVA_TOOL_OPTIONS`.
+`EDC_FEATURE_PERSISTENCE=postgres` for `edc.feature.persistence`. JVM options, such as memory settings, are passed
+with `JAVA_TOOL_OPTIONS`.
 
 ```bash
 docker run --rm -p 8181:8181 \
@@ -78,8 +78,20 @@ docker run --rm -p 8181:8181 \
 The health check of the image calls the observability API (`/api/check/health` on port `8181`, or `WEB_HTTP_PATH` and
 `WEB_HTTP_PORT` if they are set).
 
-The image does not contain the OpenTelemetry Java agent. To use it, add it in an image of your own or mount it, and
-activate it with `JAVA_TOOL_OPTIONS=-javaagent:/path/to/opentelemetry-javaagent.jar`.
+### OpenTelemetry
+
+The runtime images contain the
+[OpenTelemetry Java agent](https://github.com/open-telemetry/opentelemetry-java-instrumentation). It is switched off
+by default and is activated and configured with its
+[`OTEL_*` environment variables](https://opentelemetry.io/docs/zero-code/java/agent/configuration/):
+
+| Variable                      | Default                 | Description                                              |
+|-------------------------------|-------------------------|----------------------------------------------------------|
+| `OTEL_JAVAAGENT_ENABLED`      | `false`                 | `true` activates the agent                               |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://localhost:4318` | the collector that receives the traces, metrics and logs |
+| `OTEL_SERVICE_NAME`           |                         | the name of the runtime in the telemetry data            |
+
+An active agent needs a collector at the configured endpoint, otherwise it logs an error for every failed export.
 
 ## Migrations
 
