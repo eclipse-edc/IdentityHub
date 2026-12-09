@@ -1,0 +1,7 @@
+# the build context is the root of the repository, only these files are needed
+*
+!LICENSE
+!DEPENDENCIES
+!launcher/identityhub-image/NOTICE.md
+!launcher/identityhub-image/build/libs/identityhub.jar
+!launcher/identityhub-image/build/otel/opentelemetry-javaagent.jar

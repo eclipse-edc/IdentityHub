@@ -38,3 +38,16 @@ updates:
       - "docker"
     schedule:
       interval: "weekly"
+
+  # the base images of the Docker images
+  - package-ecosystem: "docker"
+    target-branch: main
+    directories:
+      - "/launcher/identityhub-image"
+      - "/launcher/issuerservice-image"
+      - "/launcher/migrations"
+    labels:
+      - "dependabot"
+      - "docker"
+    schedule:
+      interval: "weekly"

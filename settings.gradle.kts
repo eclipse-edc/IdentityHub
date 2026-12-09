@@ -118,8 +118,10 @@ include(":extensions:issuance:local-statuslist-publisher")
 // other modules
 include(":launcher:identityhub")
 include(":launcher:identityhub-oauth2")
+include(":launcher:identityhub-image")
 include(":launcher:issuer-service")
 include(":launcher:issuer-service-oauth2")
+include(":launcher:issuerservice-image")
 
 // test modules
 include(":e2e-tests")
