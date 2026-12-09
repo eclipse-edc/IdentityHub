@@ -37,7 +37,7 @@ dependencies {
     testImplementation(testFixtures(libs.edc.core.jersey))
     testImplementation(testFixtures(project(":spi:verifiable-credential-spi")))
     testImplementation(libs.nimbus.jwt)
-    testImplementation(libs.restAssured)
+    testImplementation(libs.bundles.restAssured)
 }
 
 edcBuild {

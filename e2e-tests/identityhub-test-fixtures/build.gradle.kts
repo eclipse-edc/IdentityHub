@@ -29,7 +29,7 @@ dependencies {
     testFixturesApi(libs.junit.jupiter.api)
     testFixturesApi(libs.edc.junit)
     testFixturesApi(libs.edc.spi.core)
-    testFixturesApi(libs.restAssured)
+    testFixturesApi(libs.bundles.restAssured)
     testFixturesApi(libs.awaitility)
     testFixturesApi(libs.edc.transaction.local)
     testFixturesApi(libs.jakarta.rsApi)

@@ -90,6 +90,7 @@ junit-jupiter-params = { module = "org.junit.jupiter:junit-jupiter-params", vers
 nimbus-jwt = { module = "com.nimbusds:nimbus-jose-jwt", version.ref = "nimbus" }
 postgres = { module = "org.postgresql:postgresql", version.ref = "postgres" }
 restAssured = { module = "io.rest-assured:rest-assured", version.ref = "restAssured" }
+restAssuredJsonPath = { module = "io.rest-assured:json-path-gpath", version.ref = "restAssured" }
 swagger-jaxrs = { module = "io.swagger.core.v3:swagger-jaxrs2-jakarta", version.ref = "swagger" }
 testcontainers-junit = { module = "org.testcontainers:junit-jupiter", version.ref = "testcontainers" }
 testcontainers-postgres = { module = "org.testcontainers:postgresql", version.ref = "testcontainers" }
@@ -122,6 +123,7 @@ connector = [
     "edc-config-fs",
     "edc-core-participantcontext-config"
 ]
+restAssured = ["restAssured", "restAssuredJsonPath"]
 
 [plugins]
 edc-build = { id = "org.eclipse.edc.edc-build", version = "1.5.6" }

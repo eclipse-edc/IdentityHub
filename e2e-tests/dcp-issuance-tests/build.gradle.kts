@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems, Inc. - use the rest-assured bundle
  *
  */
 
@@ -28,7 +29,7 @@ dependencies {
 
     testImplementation(libs.edc.junit)
     testImplementation(libs.edc.lib.core)
-    testImplementation(libs.restAssured)
+    testImplementation(libs.bundles.restAssured)
     testImplementation(libs.awaitility)
     testImplementation(testFixtures(project(":e2e-tests:identityhub-test-fixtures")))
     testImplementation(libs.wiremock)

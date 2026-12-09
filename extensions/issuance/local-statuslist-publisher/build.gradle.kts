@@ -27,6 +27,6 @@ dependencies {
     implementation(libs.edc.lib.core)
 
     testImplementation(libs.edc.junit)
-    testImplementation(libs.restAssured)
+    testImplementation(libs.bundles.restAssured)
     testImplementation(testFixtures(libs.edc.core.jersey))
 }
