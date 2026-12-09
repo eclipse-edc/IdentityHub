@@ -1,0 +1,6 @@
+# the build context is the root of the repository, only these files are needed
+*
+!LICENSE
+!DEPENDENCIES
+!launcher/issuerservice-image/NOTICE.md
+!launcher/issuerservice-image/build/libs/issuerservice.jar

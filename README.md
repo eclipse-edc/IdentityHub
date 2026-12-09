@@ -92,6 +92,14 @@ docker run -d --rm --name identityhub \
             identity-hub:latest
 ```
 
+### Docker images
+
+Every build of `main` and every release publishes Docker images to the GitHub Container Registry, for `linux/amd64`
+and `linux/arm64`: `ghcr.io/eclipse-edc/identityhub` and `ghcr.io/eclipse-edc/issuerservice` with the all-in-one
+runtimes, and `ghcr.io/eclipse-edc/identityhub-migrations` and `ghcr.io/eclipse-edc/issuerservice-migrations` with
+the [database migrations](migrations). See the [Docker images](launcher/README.md) for their tags, configuration and
+how to build them locally.
+
 ## Architectural concepts of IdentityHub
 
 Key architectural concepts are
