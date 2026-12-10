@@ -9,13 +9,16 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - restrict database attestations to tables allowed by the operator, select only configured columns
  *
  */
 
 package org.eclipse.edc.issuerservice.issuance.attestations.database;
 
+import org.eclipse.edc.issuerservice.issuance.database.AllowedAttestationTables;
 import org.eclipse.edc.issuerservice.issuance.database.DatabaseAttestationSourceValidator;
 import org.eclipse.edc.issuerservice.spi.issuance.model.AttestationDefinition;
+import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.persistence.EdcPersistenceException;
 import org.eclipse.edc.sql.QueryExecutor;
 import org.eclipse.edc.transaction.datasource.spi.DataSourceRegistry;
@@ -29,6 +32,7 @@ import org.mockito.ArgumentCaptor;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import javax.sql.DataSource;
 
@@ -48,8 +52,14 @@ class DatabaseAttestationSourceValidatorTest {
     private final DataSourceRegistry dataSourceRegistry = mock();
     private final QueryExecutor queryExecutor = mock();
     private final DataSource dataSource = mock();
+    private final Monitor monitor = mock();
+    private final AllowedAttestationTables allowedTables = new AllowedAttestationTables(List.of(
+            new AllowedAttestationTables.Entry("barbaz", "membership_attestations", "participant_context_id"),
+            new AllowedAttestationTables.Entry("barbaz", "public.membership_attestations", "participant_context_id"),
+            new AllowedAttestationTables.Entry("barbaz", "not_exist", "participant_context_id"),
+            new AllowedAttestationTables.Entry("nonexistent", "membership_attestations", "participant_context_id")));
     private final DatabaseAttestationSourceValidator validator =
-            new DatabaseAttestationSourceValidator(dataSourceRegistry, new NoopTransactionContext(), queryExecutor);
+            new DatabaseAttestationSourceValidator(dataSourceRegistry, new NoopTransactionContext(), queryExecutor, allowedTables, monitor);
 
     @BeforeEach
     void setUp() throws SQLException {
@@ -130,7 +140,95 @@ class DatabaseAttestationSourceValidatorTest {
 
         var definition = createDefinition(Map.of("tableName", "membership_attestations", "dataSourceName", "barbaz"));
 
-        assertThat(validator.validate(definition)).isFailed().detail().contains("connection refused");
+        assertThat(validator.validate(definition)).isFailed().detail().doesNotContain("connection refused");
+        verify(monitor).warning(anyString(), any(SQLException.class));
+    }
+
+    @Test
+    void validate_tableNotExists_shouldNotReturnDatabaseError() {
+        when(dataSourceRegistry.resolve("barbaz")).thenReturn(dataSource);
+        when(queryExecutor.single(any(), anyBoolean(), any(), anyString()))
+                .thenThrow(new EdcPersistenceException("relation \"secret_schema.not_exist\" does not exist"));
+
+        var definition = createDefinition(Map.of("tableName", "not_exist", "dataSourceName", "barbaz"));
+
+        assertThat(validator.validate(definition)).isFailed().detail().doesNotContain("secret_schema");
+        verify(monitor).warning(anyString(), any(EdcPersistenceException.class));
+    }
+
+    @Test
+    void validate_missingColumns_shouldFail() {
+        var definition = createDefinitionWithoutDefaults(Map.of("tableName", "membership_attestations", "dataSourceName", "barbaz"));
+
+        assertThat(validator.validate(definition)).isFailed().detail().contains("columns");
+        verifyNoInteractions(dataSourceRegistry, queryExecutor);
+    }
+
+    @Test
+    void validate_emptyColumns_shouldFail() {
+        var definition = createDefinition(Map.of("tableName", "membership_attestations", "dataSourceName", "barbaz", "columns", List.of()));
+
+        assertThat(validator.validate(definition)).isFailed().detail().contains("columns");
+        verifyNoInteractions(dataSourceRegistry, queryExecutor);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"*", "membership_type, id", "membership_type FROM membership_attestations; --", "t.membership_type", "\"membership_type\""})
+    void validate_invalidColumn_shouldFail(String column) {
+        var definition = createDefinition(Map.of("tableName", "membership_attestations", "dataSourceName", "barbaz", "columns", List.of(column)));
+
+        assertThat(validator.validate(definition)).isFailed().detail().contains("columns");
+        verifyNoInteractions(dataSourceRegistry, queryExecutor);
+    }
+
+    @Test
+    void validate_columnNotString_shouldFail() {
+        var definition = createDefinition(Map.of("tableName", "membership_attestations", "dataSourceName", "barbaz", "columns", List.of(42)));
+
+        assertThat(validator.validate(definition)).isFailed().detail().contains("columns");
+    }
+
+    @Test
+    void validate_duplicateColumn_shouldFail() {
+        var definition = createDefinition(Map.of("tableName", "membership_attestations", "dataSourceName", "barbaz",
+                "columns", List.of("membership_type", "MEMBERSHIP_TYPE")));
+
+        assertThat(validator.validate(definition)).isFailed().detail().contains("Duplicate");
+    }
+
+    @Test
+    void validate_tableNotAllowed_shouldFail() {
+        var definition = createDefinition(Map.of("tableName", "edc_holders", "dataSourceName", "barbaz"));
+
+        assertThat(validator.validate(definition)).isFailed().detail().contains("not enabled");
+        verifyNoInteractions(dataSourceRegistry, queryExecutor);
+    }
+
+    @Test
+    void validate_dataSourceNotAllowed_shouldFail() {
+        var definition = createDefinition(Map.of("tableName", "membership_attestations", "dataSourceName", "other"));
+
+        assertThat(validator.validate(definition)).isFailed().detail().contains("not enabled");
+        verifyNoInteractions(dataSourceRegistry, queryExecutor);
+    }
+
+    @Test
+    void validate_tableNameDiffersInCase_shouldSucceed() {
+        when(dataSourceRegistry.resolve("barbaz")).thenReturn(dataSource);
+
+        var definition = createDefinition(Map.of("tableName", "Membership_Attestations", "dataSourceName", "barbaz"));
+
+        assertThat(validator.validate(definition)).isSucceeded();
+    }
+
+    @Test
+    void validate_idColumnIsParticipantColumn_shouldFail() {
+        var definition = createDefinition(Map.of("tableName", "membership_attestations",
+                "dataSourceName", "barbaz",
+                "idColumn", "participant_context_id"));
+
+        assertThat(validator.validate(definition)).isFailed().detail().contains("idColumn");
+        verifyNoInteractions(dataSourceRegistry, queryExecutor);
     }
 
     @Test
@@ -145,7 +243,7 @@ class DatabaseAttestationSourceValidatorTest {
 
         var queryCaptor = ArgumentCaptor.forClass(String.class);
         verify(queryExecutor).single(any(), anyBoolean(), any(), queryCaptor.capture());
-        assertThat(queryCaptor.getValue()).contains("custom_id").contains("membership_attestations");
+        assertThat(queryCaptor.getValue()).contains("custom_id").contains("participant_context_id").contains("membership_type").contains("membership_attestations");
     }
 
     @Test
@@ -192,6 +290,12 @@ class DatabaseAttestationSourceValidatorTest {
     }
 
     private AttestationDefinition createDefinition(Map<String, Object> configuration) {
+        var withColumns = new HashMap<String, Object>(configuration);
+        withColumns.putIfAbsent("columns", List.of("membership_type"));
+        return createDefinitionWithoutDefaults(withColumns);
+    }
+
+    private AttestationDefinition createDefinitionWithoutDefaults(Map<String, Object> configuration) {
         return AttestationDefinition.Builder.newInstance().id("att1")
                 .attestationType("database")
                 .participantContextId("participantContextId")

@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - scope the lookup to the participant context of the attestation definition, select only configured columns
  *
  */
 
@@ -34,7 +35,11 @@ import static org.eclipse.edc.spi.result.Result.success;
 
 /**
  * Resolves an attestation from a Postgres database. The resulting input claims map is resolved by executing a {@code SELECT} statement
- * against the database. Each column name in the result set is a key in the claims map.
+ * against the database. Only the columns listed in the attestation definition are selected, and each of them is a key
+ * in the claims map, so no other data of the row ends up in the issuance process.
+ * <p>
+ * Only the row whose ID column holds the holder ID and whose participant column holds the participant context ID of
+ * the attestation definition is read, so that a participant context cannot read rows of another one.
  */
 public class DatabaseAttestationSource extends AbstractSqlStore implements AttestationSource {
     public static final String DATASOURCE_NAME = "dataSourceName";
@@ -42,52 +47,60 @@ public class DatabaseAttestationSource extends AbstractSqlStore implements Attes
     public static final String REQUIRED = "required";
     public static final String ID_COLUMN = "idColumn";
     public static final String DEFAULT_ID_COLUMN = "holder_id";
-    private final boolean required;
+    public static final String COLUMNS = "columns";
+    private final DatabaseAttestationQuery query;
     private final TransactionContext transactionContext;
     private final QueryExecutor queryExecutor;
-    private final String tableName;
-    private final String idColumn;
 
     /**
      * Instantiate a new {@link DatabaseAttestationSource}
      *
-     * @param dataSourceName     The name of the datasource. Must be configured using a {@link org.eclipse.edc.spi.system.configuration.Config}
-     * @param required           Whether this attestation is mandatory.
+     * @param query                What to read. The datasource must be configured using a {@link org.eclipse.edc.spi.system.configuration.Config}
      * @param objectMapperSupplier Currently not needed. Simply pass {@code ObjectMapper::new}
-     * @param tableName          The name of the table that contains the attestations.
-     * @param dataSourceRegistry The datasource registry, that contains configuration for the data source
-     * @param queryExecutor      A {@link QueryExecutor}
-     * @param transactionContext A {@link TransactionContext}
-     * @param idColumn           The column name of the column that contains the participant context ID.
+     * @param dataSourceRegistry   The datasource registry, that contains configuration for the data source
+     * @param queryExecutor        A {@link QueryExecutor}
+     * @param transactionContext   A {@link TransactionContext}
      */
-    public DatabaseAttestationSource(String dataSourceName, boolean required, Supplier<ObjectMapper> objectMapperSupplier,
-                                     String tableName, DataSourceRegistry dataSourceRegistry, QueryExecutor queryExecutor,
-                                     TransactionContext transactionContext, String idColumn) {
-        super(dataSourceRegistry, dataSourceName, transactionContext, objectMapperSupplier, queryExecutor);
-        this.required = required;
+    public DatabaseAttestationSource(DatabaseAttestationQuery query, Supplier<ObjectMapper> objectMapperSupplier,
+                                     DataSourceRegistry dataSourceRegistry, QueryExecutor queryExecutor,
+                                     TransactionContext transactionContext) {
+        super(dataSourceRegistry, query.dataSourceName(), transactionContext, objectMapperSupplier, queryExecutor);
+        this.query = query;
         this.transactionContext = transactionContext;
         this.queryExecutor = queryExecutor;
-        this.tableName = tableName;
-        this.idColumn = idColumn;
     }
 
     @Override
     public Result<Map<String, Object>> execute(AttestationContext context) {
+        var tableName = query.tableName();
         if (!SqlIdentifiers.isValidTableName(tableName)) {
             return failure("Invalid table name '%s'".formatted(tableName));
         }
-        if (!SqlIdentifiers.isValidColumnName(idColumn)) {
-            return failure("Invalid ID column name '%s'".formatted(idColumn));
+        if (!SqlIdentifiers.isValidColumnName(query.idColumn())) {
+            return failure("Invalid ID column name '%s'".formatted(query.idColumn()));
         }
-        var participantContextId = context.participantContextId();
+        if (!SqlIdentifiers.isValidColumnName(query.participantColumn())) {
+            return failure("Invalid participant column name '%s'".formatted(query.participantColumn()));
+        }
+        if (query.columns().isEmpty()) {
+            return failure("No columns configured for the attestation in table '%s'".formatted(tableName));
+        }
+        var invalidColumn = query.columns().stream().filter(column -> !SqlIdentifiers.isValidColumnName(column)).findFirst();
+        if (invalidColumn.isPresent()) {
+            return failure("Invalid column name '%s'".formatted(invalidColumn.get()));
+        }
+        if (query.participantContextId() == null) {
+            return failure("No participant context ID for the attestation in table '%s'".formatted(tableName));
+        }
+        var holderId = context.participantContextId();
         return transactionContext.execute(() -> {
             try (var connection = getConnection()) {
 
-                var query = "SELECT * FROM %s where %s = ?".formatted(tableName, idColumn);
-                var claims = queryExecutor.single(connection, true, this::mapGenericResult, query, participantContextId);
+                var sql = "SELECT %s FROM %s WHERE %s = ? AND %s = ?".formatted(String.join(", ", query.columns()), tableName, query.idColumn(), query.participantColumn());
+                var claims = queryExecutor.single(connection, true, this::mapGenericResult, sql, holderId, query.participantContextId());
                 if (claims == null) {
-                    return required ?
-                            failure("No attestation found in table '%s' for '%s'".formatted(tableName, participantContextId)) :
+                    return query.required() ?
+                            failure("No attestation found in table '%s' for '%s'".formatted(tableName, holderId)) :
                             success(Map.of());
                 }
                 return success(claims);
@@ -99,7 +112,7 @@ public class DatabaseAttestationSource extends AbstractSqlStore implements Attes
     }
 
     public boolean isRequired() {
-        return required;
+        return query.required();
     }
 
     private Map<String, Object> mapGenericResult(ResultSet resultSet) {
