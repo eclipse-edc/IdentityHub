@@ -10,6 +10,7 @@
  *  Contributors:
  *       Cofinity-X - initial API and implementation
  *       Metaform Systems, Inc. - apply the migration scripts with Flyway
+ *       Metaform Systems Inc. - unique participant context IDs per test
  *
  */
 
@@ -33,6 +34,7 @@ import org.eclipse.edc.spi.query.Criterion;
 import org.eclipse.edc.spi.query.QuerySpec;
 import org.eclipse.edc.spi.query.SortOrder;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -52,6 +54,14 @@ import static org.hamcrest.Matchers.equalTo;
 @SuppressWarnings("JUnitMalformedDeclaration")
 public class IssuanceProcessApiEndToEndTest {
     abstract static class Tests {
+        private final String issuer = "issuer-" + UUID.randomUUID();
+        private final String issuer2 = "issuer2-" + UUID.randomUUID();
+
+        // the participant context must exist before any issuer data is stored for it
+        @BeforeEach
+        void createParticipant(IssuerService issuerService) {
+            issuerService.createParticipant(issuer);
+        }
 
         @AfterEach
         void tearDown(IdentityHubParticipantContextService pcService) {
@@ -62,7 +72,6 @@ public class IssuanceProcessApiEndToEndTest {
 
         @Test
         void getIssuanceProcess(IssuerService issuerService, IssuanceProcessStore store) {
-            var issuer = "issuer";
 
             var process = createIssuanceProcess(issuer);
             store.save(process);
@@ -85,8 +94,6 @@ public class IssuanceProcessApiEndToEndTest {
 
         @Test
         void getIssuanceProcess_notAuthorized(IssuerService issuerService, IssuanceProcessStore store) {
-            var issuer = "issuer";
-            var issuer2 = "issuer2";
             issuerService.createParticipant(issuer);
 
             var process = createIssuanceProcess(issuer);
@@ -103,7 +110,6 @@ public class IssuanceProcessApiEndToEndTest {
 
         @Test
         void queryIssuanceProcesses(IssuerService issuerService, IssuanceProcessStore store) {
-            var issuer = "issuer";
 
             var process = createIssuanceProcess(issuer);
             store.save(process);
@@ -133,8 +139,6 @@ public class IssuanceProcessApiEndToEndTest {
 
         @Test
         void queryIssuanceProcesses_notAuthorized(IssuerService issuerService, IssuanceProcessStore store) {
-            var issuer = "issuer";
-            var issuer2 = "issuer2";
             issuerService.createParticipant(issuer);
 
             var process = createIssuanceProcess(issuer);

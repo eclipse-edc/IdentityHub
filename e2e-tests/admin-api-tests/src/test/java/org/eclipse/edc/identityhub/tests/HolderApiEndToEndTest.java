@@ -10,6 +10,7 @@
  *  Contributors:
  *       Cofinity-X - initial API and implementation
  *       Metaform Systems, Inc. - apply the migration scripts with Flyway
+ *       Metaform Systems Inc. - unique participant context IDs per test
  *
  */
 
@@ -33,6 +34,7 @@ import org.eclipse.edc.spi.query.Criterion;
 import org.eclipse.edc.spi.query.QuerySpec;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -40,6 +42,7 @@ import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.edc.identityhub.tests.TestData.ISSUER_RUNTIME_NAME;
@@ -51,7 +54,13 @@ import static org.eclipse.edc.junit.assertions.AbstractResultAssert.assertThat;
 public class HolderApiEndToEndTest {
     abstract static class Tests {
 
-        public static final String USER = "user";
+        private final String user = "user-" + UUID.randomUUID();
+
+        // the participant context must exist before any issuer data is stored for it
+        @BeforeEach
+        void createParticipant(IssuerService issuerService) {
+            issuerService.createParticipant(user);
+        }
 
         @AfterEach
         void teardown(HolderService holderService, IdentityHubParticipantContextService pcService) {
@@ -67,7 +76,7 @@ public class HolderApiEndToEndTest {
         void createHolder(IssuerService issuer) {
             issuer.getAdminEndpoint().baseRequest()
                     .contentType(ContentType.JSON)
-                    .header(authorizeUser(USER, issuer))
+                    .header(authorizeUser(user, issuer))
                     .body("""
                             {
                               "holderId": "test-participant-id",
@@ -75,7 +84,7 @@ public class HolderApiEndToEndTest {
                               "name": null
                             }
                             """)
-                    .post("/v1/participants/%s/holders".formatted(USER))
+                    .post("/v1/participants/%s/holders".formatted(user))
                     .then()
                     .statusCode(201)
                     .header("Location", Matchers.endsWith("/holders/test-participant-id"));
@@ -86,7 +95,7 @@ public class HolderApiEndToEndTest {
             service.createHolder(createHolder("test-participant-id", "did:web:foo", "foobar"));
 
             issuer.getAdminEndpoint().baseRequest()
-                    .header(authorizeUser(USER, issuer))
+                    .header(authorizeUser(user, issuer))
                     .contentType(ContentType.JSON)
                     .body("""
                             {
@@ -95,14 +104,14 @@ public class HolderApiEndToEndTest {
                               "name": null
                             }
                             """)
-                    .post("/v1/participants/%s/holders".formatted(USER))
+                    .post("/v1/participants/%s/holders".formatted(user))
                     .then()
                     .statusCode(409);
         }
 
         @Test
         void createHolder_notAuthorized(IssuerService issuer) {
-            issuer.createParticipant(USER);
+            issuer.createParticipant(user);
 
             issuer.getAdminEndpoint().baseRequest()
                     .contentType(ContentType.JSON)
@@ -114,7 +123,7 @@ public class HolderApiEndToEndTest {
                               "name": null
                             }
                             """)
-                    .post("/v1/participants/%s/holders".formatted(USER))
+                    .post("/v1/participants/%s/holders".formatted(user))
                     .then()
                     .statusCode(403);
         }
@@ -123,14 +132,14 @@ public class HolderApiEndToEndTest {
         void createParticipant_whenMissingFields(IssuerService issuer) {
 
             issuer.getAdminEndpoint().baseRequest()
-                    .header(authorizeUser(USER, issuer))
+                    .header(authorizeUser(user, issuer))
                     .contentType(ContentType.JSON)
                     .body("""
                             {
                             "holderId": "test-participant-id"
                             }
                             """)
-                    .post("/v1/participants/%s/holders".formatted(USER))
+                    .post("/v1/participants/%s/holders".formatted(user))
                     .then()
                     .statusCode(400);
         }
@@ -142,7 +151,7 @@ public class HolderApiEndToEndTest {
 
             issuer.getAdminEndpoint().baseRequest()
                     .contentType(ContentType.JSON)
-                    .header(authorizeUser(USER, issuer))
+                    .header(authorizeUser(user, issuer))
                     .body("""
                             {
                               "holderId": "test-participant-id",
@@ -150,11 +159,11 @@ public class HolderApiEndToEndTest {
                               "name": "Foo"
                             }
                             """)
-                    .put("/v1/participants/%s/holders".formatted(USER))
+                    .put("/v1/participants/%s/holders".formatted(user))
                     .then()
                     .statusCode(200);
 
-            assertThat(service.findById(USER, "test-participant-id")).isSucceeded()
+            assertThat(service.findById(user, "test-participant-id")).isSucceeded()
                     .satisfies(holder -> {
                         assertThat(holder.getHolderName()).isEqualTo("Foo");
                     });
@@ -175,7 +184,7 @@ public class HolderApiEndToEndTest {
                               "name": "Foo"
                             }
                             """)
-                    .put("/v1/participants/%s/holders".formatted(USER))
+                    .put("/v1/participants/%s/holders".formatted(user))
                     .then()
                     .statusCode(403);
 
@@ -184,7 +193,7 @@ public class HolderApiEndToEndTest {
         @Test
         void patchHolder(IssuerService issuer, HolderService service) {
             var initialHolder = Holder.Builder.newInstance()
-                    .participantContextId(USER)
+                    .participantContextId(user)
                     .holderId("test-participant-id")
                     .did("did:web:foo")
                     .holderName("Foo")
@@ -195,7 +204,7 @@ public class HolderApiEndToEndTest {
 
             issuer.getAdminEndpoint().baseRequest()
                     .contentType(ContentType.JSON)
-                    .header(authorizeUser(USER, issuer))
+                    .header(authorizeUser(user, issuer))
                     .body("""
                             {
                               "did": "did:web:foo",
@@ -207,13 +216,13 @@ public class HolderApiEndToEndTest {
                               "removed": ["region"]
                             }
                             """)
-                    .patch("/v1/participants/%s/holders/%s".formatted(USER, "test-participant-id"))
+                    .patch("/v1/participants/%s/holders/%s".formatted(user, "test-participant-id"))
                     .then()
                     .statusCode(200)
                     .body("holderId", Matchers.equalTo("test-participant-id"))
                     .body("properties.role", Matchers.equalTo("operator"));
 
-            assertThat(service.findById(USER, "test-participant-id")).isSucceeded()
+            assertThat(service.findById(user, "test-participant-id")).isSucceeded()
                     .satisfies(holder -> {
                         assertThat(holder.getDid()).isEqualTo("did:web:foo");
                         assertThat(holder.getHolderName()).isEqualTo("Foo");
@@ -225,14 +234,14 @@ public class HolderApiEndToEndTest {
         void patchHolder_notFound(IssuerService issuer) {
             issuer.getAdminEndpoint().baseRequest()
                     .contentType(ContentType.JSON)
-                    .header(authorizeUser(USER, issuer))
+                    .header(authorizeUser(user, issuer))
                     .body("""
                             {
                               "did": "did:web:foo",
                               "name": "Foo"
                             }
                             """)
-                    .patch("/v1/participants/%s/holders/%s".formatted(USER, "test-participant-id"))
+                    .patch("/v1/participants/%s/holders/%s".formatted(user, "test-participant-id"))
                     .then()
                     .statusCode(404);
         }
@@ -243,7 +252,7 @@ public class HolderApiEndToEndTest {
 
             issuer.getAdminEndpoint().baseRequest()
                     .contentType(ContentType.JSON)
-                    .header(authorizeUser(USER, issuer))
+                    .header(authorizeUser(user, issuer))
                     .body("""
                             {
                               "did": "did:web:bar",
@@ -255,11 +264,11 @@ public class HolderApiEndToEndTest {
                               "removed": ["region"]
                             }
                             """)
-                    .patch("/v1/participants/%s/holders/%s".formatted(USER, "test-participant-id"))
+                    .patch("/v1/participants/%s/holders/%s".formatted(user, "test-participant-id"))
                     .then()
                     .statusCode(400);
 
-            assertThat(service.findById(USER, "test-participant-id")).isSucceeded()
+            assertThat(service.findById(user, "test-participant-id")).isSucceeded()
                     .satisfies(holder -> {
                         assertThat(holder.getDid()).isEqualTo("did:web:foo");
                         assertThat(holder.getProperties()).isEmpty();
@@ -272,7 +281,7 @@ public class HolderApiEndToEndTest {
 
             issuer.getAdminEndpoint().baseRequest()
                     .contentType(ContentType.JSON)
-                    .header(authorizeUser(USER, issuer))
+                    .header(authorizeUser(user, issuer))
                     .body("""
                             {
                               "did": "did:web:foo",
@@ -284,11 +293,11 @@ public class HolderApiEndToEndTest {
                               "removed": ["region"]
                             }
                             """)
-                    .patch("/v1/participants/%s/holders/%s".formatted(USER, "test-participant-id"))
+                    .patch("/v1/participants/%s/holders/%s".formatted(user, "test-participant-id"))
                     .then()
                     .statusCode(400);
 
-            assertThat(service.findById(USER, "test-participant-id")).isSucceeded()
+            assertThat(service.findById(user, "test-participant-id")).isSucceeded()
                     .satisfies(holder -> {
                         assertThat(holder.getHolderName()).isEqualTo("Foo");
                         assertThat(holder.getProperties()).isEmpty();
@@ -313,11 +322,11 @@ public class HolderApiEndToEndTest {
                               "removed": ["region"]
                             }
                             """)
-                    .patch("/v1/participants/%s/holders/%s".formatted(USER, "test-participant-id"))
+                    .patch("/v1/participants/%s/holders/%s".formatted(user, "test-participant-id"))
                     .then()
                     .statusCode(403);
 
-            assertThat(service.findById(USER, "test-participant-id")).isSucceeded()
+            assertThat(service.findById(user, "test-participant-id")).isSucceeded()
                     .satisfies(holder -> assertThat(holder.getProperties()).isEmpty());
         }
 
@@ -331,9 +340,9 @@ public class HolderApiEndToEndTest {
 
             var res = issuer.getAdminEndpoint().baseRequest()
                     .contentType(ContentType.JSON)
-                    .header(authorizeUser(USER, issuer))
+                    .header(authorizeUser(user, issuer))
                     .body(QuerySpec.Builder.newInstance().filter(new Criterion("holderName", "=", "foobar")).build())
-                    .post("/v1/participants/%s/holders/query".formatted(USER))
+                    .post("/v1/participants/%s/holders/query".formatted(user))
                     .then()
                     .statusCode(200)
                     .body(Matchers.notNullValue())
@@ -346,9 +355,9 @@ public class HolderApiEndToEndTest {
         void queryParticipant_noResult(IssuerService issuer) {
             var res = issuer.getAdminEndpoint().baseRequest()
                     .contentType(ContentType.JSON)
-                    .header(authorizeUser(USER, issuer))
+                    .header(authorizeUser(user, issuer))
                     .body(QuerySpec.Builder.newInstance().filter(new Criterion("holderId", "=", "test-participant-id")).build())
-                    .post("/v1/participants/%s/holders/query".formatted(USER))
+                    .post("/v1/participants/%s/holders/query".formatted(user))
                     .then()
                     .statusCode(200)
                     .body(Matchers.notNullValue())
@@ -363,8 +372,8 @@ public class HolderApiEndToEndTest {
             service.createHolder(expectedParticipant);
 
             var res = issuer.getAdminEndpoint().baseRequest()
-                    .header(authorizeUser(USER, issuer))
-                    .get("/v1/participants/%s/holders/test-participant-id".formatted(USER))
+                    .header(authorizeUser(user, issuer))
+                    .get("/v1/participants/%s/holders/test-participant-id".formatted(user))
                     .then()
                     .statusCode(200)
                     .body(Matchers.notNullValue())
@@ -375,14 +384,14 @@ public class HolderApiEndToEndTest {
 
         @Test
         void getById_notAuthorized(IssuerService issuer, HolderService service) {
-            issuer.createParticipant(USER);
+            issuer.createParticipant(user);
 
             var expectedParticipant = createHolder("test-participant-id", "did:web:foo", "foobar");
             service.createHolder(expectedParticipant);
 
             issuer.getAdminEndpoint().baseRequest()
                     .header(authorizeUser("anotherUser", issuer))
-                    .get("/v1/participants/%s/holders/test-participant-id".formatted(USER))
+                    .get("/v1/participants/%s/holders/test-participant-id".formatted(user))
                     .then()
                     .statusCode(403);
 
@@ -395,8 +404,8 @@ public class HolderApiEndToEndTest {
 
             issuerService.getAdminEndpoint().baseRequest()
                     .contentType(ContentType.JSON)
-                    .header(authorizeUser(USER, issuerService))
-                    .delete("/v1/participants/%s/holders/%s".formatted(USER, "test-participant-id"))
+                    .header(authorizeUser(user, issuerService))
+                    .delete("/v1/participants/%s/holders/%s".formatted(user, "test-participant-id"))
                     .then()
                     .statusCode(204);
         }
@@ -406,22 +415,22 @@ public class HolderApiEndToEndTest {
 
             issuerService.getAdminEndpoint().baseRequest()
                     .contentType(ContentType.JSON)
-                    .header(authorizeUser(USER, issuerService))
-                    .delete("/v1/participants/%s/holders/%s".formatted(USER, "test-participant-id"))
+                    .header(authorizeUser(user, issuerService))
+                    .delete("/v1/participants/%s/holders/%s".formatted(user, "test-participant-id"))
                     .then()
                     .statusCode(404);
         }
 
         @Test
         void deleteHolder_notAuthorized(IssuerService issuerService, HolderService service) {
-            issuerService.createParticipant(USER);
+            issuerService.createParticipant(user);
             var holder = createHolder("test-participant-id", "did:web:foo", "foobar");
             service.createHolder(holder);
 
             issuerService.getAdminEndpoint().baseRequest()
                     .contentType(ContentType.JSON)
                     .header(authorizeUser("anotherUser", issuerService))
-                    .delete("/v1/participants/%s/holders/%s".formatted(USER, "test-participant-id"))
+                    .delete("/v1/participants/%s/holders/%s".formatted(user, "test-participant-id"))
                     .then()
                     .statusCode(403);
         }
@@ -429,7 +438,7 @@ public class HolderApiEndToEndTest {
         protected abstract Header authorizeUser(String participantContextId, IssuerService issuerService);
 
         private Holder createHolder(String id, String did, String name) {
-            return createHolder(id, did, name, USER);
+            return createHolder(id, did, name, user);
         }
 
         private Holder createHolder(String id, String did, String name, String participantContextId) {

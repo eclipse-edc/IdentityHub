@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.util.List;
+import java.util.UUID;
 
 import static org.eclipse.edc.identityhub.spi.participantcontext.IdentityApiScopes.WRITE;
 import static org.eclipse.edc.identityhub.spi.participantcontext.IssuerAdminApiScopes.ADMIN;
@@ -48,7 +49,7 @@ public class AdminScopeSeparationEndToEndTest {
     abstract static class Tests {
 
         static final String ISSUER_ADMIN = "issuer-admin";
-        static final String OTHER_USER = "other-user";
+        private final String otherUser = "other-user-" + UUID.randomUUID();
         static final List<String> ISSUER_ADMIN_SCOPES = List.of(ADMIN, WRITE);
 
         @AfterEach
@@ -59,23 +60,23 @@ public class AdminScopeSeparationEndToEndTest {
 
         @Test
         void identityApi_issuerAdminScope_cannotReadOtherParticipant(IssuerService issuer) {
-            issuer.createParticipant(OTHER_USER);
+            issuer.createParticipant(otherUser);
 
             issuer.getIdentityEndpoint().baseRequest()
                     .header(authorizeIssuerAdmin(issuer))
-                    .get("/v1/participants/%s".formatted(OTHER_USER))
+                    .get("/v1/participants/%s".formatted(otherUser))
                     .then()
                     .statusCode(403);
         }
 
         @Test
         void identityApi_issuerAdminScope_cannotRegenerateTokenOfOtherParticipant(IssuerService issuer) {
-            issuer.createParticipant(OTHER_USER);
+            issuer.createParticipant(otherUser);
 
             issuer.getIdentityEndpoint().baseRequest()
                     .contentType(ContentType.JSON)
                     .header(authorizeIssuerAdmin(issuer))
-                    .post("/v1/participants/%s/token".formatted(OTHER_USER))
+                    .post("/v1/participants/%s/token".formatted(otherUser))
                     .then()
                     .statusCode(403);
         }
@@ -91,18 +92,18 @@ public class AdminScopeSeparationEndToEndTest {
 
         @Test
         void identityApi_superUser_canReadOtherParticipant(IssuerService issuer) {
-            issuer.createParticipant(OTHER_USER);
+            issuer.createParticipant(otherUser);
 
             issuer.getIdentityEndpoint().baseRequest()
                     .header(authorize(SUPER_USER, issuer))
-                    .get("/v1/participants/%s".formatted(OTHER_USER))
+                    .get("/v1/participants/%s".formatted(otherUser))
                     .then()
                     .statusCode(200);
         }
 
         @Test
         void issuerAdminApi_issuerAdminScope_canAccessOtherParticipant(IssuerService issuer) {
-            issuer.createParticipant(OTHER_USER);
+            issuer.createParticipant(otherUser);
 
             issuer.getAdminEndpoint().baseRequest()
                     .contentType(ContentType.JSON)
@@ -114,7 +115,7 @@ public class AdminScopeSeparationEndToEndTest {
                               "name": null
                             }
                             """)
-                    .post("/v1/participants/%s/holders".formatted(OTHER_USER))
+                    .post("/v1/participants/%s/holders".formatted(otherUser))
                     .then()
                     .statusCode(201);
         }
