@@ -110,8 +110,8 @@ public class DcpIssuerIssuanceFlowTest {
         var baseCallbackUri = URI.create(baseCallbackUrl);
 
         // prepare the issuer service:
-        createHolder(issuer, holderDid);
         var response = createParticipantContext(issuer, baseIssuerServiceUrl);
+        createHolder(issuer, holderDid);
         createDefinitions(issuer);
 
         var issuanceProcessStore = issuer.getService(IssuanceProcessStore.class);
