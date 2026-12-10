@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - restrict database attestations to tables allowed by the operator
  *
  */
 
@@ -18,6 +19,7 @@ package org.eclipse.edc.issuerservice.issuance.database;
 import org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationSource;
 import org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationSourceFactory;
 import org.eclipse.edc.issuerservice.spi.issuance.model.AttestationDefinition;
+import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.sql.QueryExecutor;
 import org.eclipse.edc.transaction.datasource.spi.DataSourceRegistry;
 import org.eclipse.edc.transaction.spi.TransactionContext;
@@ -34,7 +36,8 @@ import static org.eclipse.edc.issuerservice.issuance.database.DatabaseAttestatio
 /**
  * Creates {@link DatabaseAttestationSource}s from the configuration of an {@link AttestationDefinition}:
  * {@code dataSourceName}, {@code tableName}, {@code idColumn} (default {@code holder_id}) and {@code required} (default
- * {@code false}).
+ * {@code false}). The table must be one of the {@link AllowedAttestationTables}; for any other table, the source fails.
+ * This also covers attestation definitions that were created before the operator removed their table from the list.
  */
 public class DatabaseAttestationSourceFactory implements AttestationSourceFactory {
 
@@ -42,12 +45,15 @@ public class DatabaseAttestationSourceFactory implements AttestationSourceFactor
     private final QueryExecutor queryExecutor;
     private final Supplier<ObjectMapper> objectMapperSupplier;
     private final DataSourceRegistry dataSourceRegistry;
+    private final AllowedAttestationTables allowedTables;
 
-    public DatabaseAttestationSourceFactory(TransactionContext transactionContext, QueryExecutor queryExecutor, DataSourceRegistry dataSourceRegistry, Supplier<ObjectMapper> objectMapperSupplier) {
+    public DatabaseAttestationSourceFactory(TransactionContext transactionContext, QueryExecutor queryExecutor, DataSourceRegistry dataSourceRegistry,
+                                            Supplier<ObjectMapper> objectMapperSupplier, AllowedAttestationTables allowedTables) {
         this.transactionContext = transactionContext;
         this.queryExecutor = queryExecutor;
         this.dataSourceRegistry = dataSourceRegistry;
         this.objectMapperSupplier = objectMapperSupplier;
+        this.allowedTables = allowedTables;
     }
 
     @Override
@@ -58,6 +64,13 @@ public class DatabaseAttestationSourceFactory implements AttestationSourceFactor
         var tableName = (String) configuration.get(TABLE_NAME);
         var idColumn = configuration.get(ID_COLUMN) instanceof String col && !col.isBlank() ? col : DEFAULT_ID_COLUMN;
 
-        return new DatabaseAttestationSource(dataSourceName, required, objectMapperSupplier, tableName, dataSourceRegistry, queryExecutor, transactionContext, idColumn);
+        var allowedTable = allowedTables.find(dataSourceName, tableName);
+        if (allowedTable == null) {
+            return context -> Result.failure("Attestation '%s' uses a table that is not enabled for database attestations".formatted(definition.getId()));
+        }
+
+        var query = new DatabaseAttestationQuery(dataSourceName, tableName, idColumn, allowedTable.participantColumn(),
+                definition.getParticipantContextId(), required);
+        return new DatabaseAttestationSource(query, objectMapperSupplier, dataSourceRegistry, queryExecutor, transactionContext);
     }
 }

@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - restrict database attestations to tables allowed by the operator
  *
  */
 
@@ -16,6 +17,7 @@ package org.eclipse.edc.issuerservice.issuance.database;
 
 
 import org.eclipse.edc.issuerservice.spi.issuance.model.AttestationDefinition;
+import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.persistence.EdcPersistenceException;
 import org.eclipse.edc.sql.QueryExecutor;
 import org.eclipse.edc.transaction.datasource.spi.DataSourceRegistry;
@@ -37,21 +39,29 @@ import static org.eclipse.edc.validator.spi.Violation.violation;
 
 /**
  * Validates database attestation definitions. In addition to structural checks of the configuration, it verifies that
- * the configured datasource is registered on the runtime and that the configured table and ID column actually exist,
- * so that misconfigurations fail at attestation creation time rather than during credential issuance.
+ * the operator allowed the configured table on the configured datasource (see {@link AllowedAttestationTables}), that
+ * the datasource is registered on the runtime and that the table, the ID column and the participant column actually
+ * exist, so that misconfigurations fail at attestation creation time rather than during credential issuance.
+ * <p>
+ * Database errors are logged, not returned, because the caller is a participant and not the operator.
  */
 public class DatabaseAttestationSourceValidator implements Validator<AttestationDefinition> {
     private static final String ATTESTATION_TYPE = "database";
-    private static final String PROBE_QUERY_TEMPLATE = "SELECT %s FROM %s WHERE 1 = 0";
+    private static final String PROBE_QUERY_TEMPLATE = "SELECT %s, %s FROM %s WHERE 1 = 0";
 
     private final DataSourceRegistry dataSourceRegistry;
     private final TransactionContext transactionContext;
     private final QueryExecutor queryExecutor;
+    private final AllowedAttestationTables allowedTables;
+    private final Monitor monitor;
 
-    public DatabaseAttestationSourceValidator(DataSourceRegistry dataSourceRegistry, TransactionContext transactionContext, QueryExecutor queryExecutor) {
+    public DatabaseAttestationSourceValidator(DataSourceRegistry dataSourceRegistry, TransactionContext transactionContext, QueryExecutor queryExecutor,
+                                              AllowedAttestationTables allowedTables, Monitor monitor) {
         this.dataSourceRegistry = dataSourceRegistry;
         this.transactionContext = transactionContext;
         this.queryExecutor = queryExecutor;
+        this.allowedTables = allowedTables;
+        this.monitor = monitor;
     }
 
     @Override
@@ -74,27 +84,38 @@ public class DatabaseAttestationSourceValidator implements Validator<Attestation
             return failure(violation(format("Invalid %s '%s': only letters, digits and underscores are allowed", ID_COLUMN, idColumn), ID_COLUMN));
         }
 
+        var allowedTable = allowedTables.find(dataSourceName, tableName);
+        if (allowedTable == null) {
+            return failure(violation(format("Table '%s' on datasource '%s' is not enabled for database attestations. The operator must allow it in the runtime configuration.",
+                    tableName, dataSourceName), TABLE_NAME));
+        }
+        var participantColumn = allowedTable.participantColumn();
+        if (idColumn.equalsIgnoreCase(participantColumn)) {
+            return failure(violation(format("Invalid %s '%s': it must not be the participant column of the table", ID_COLUMN, idColumn), ID_COLUMN));
+        }
+
         var dataSource = dataSourceRegistry.resolve(dataSourceName);
         if (dataSource == null) {
             return failure(violation(format("DataSource '%s' not found. It must be configured on the runtime.", dataSourceName), DATASOURCE_NAME));
         }
 
-        return verifySchema(dataSource, tableName, idColumn);
+        return verifySchema(dataSource, tableName, idColumn, participantColumn);
     }
 
-    private ValidationResult verifySchema(DataSource dataSource, String tableName, String idColumn) {
+    private ValidationResult verifySchema(DataSource dataSource, String tableName, String idColumn, String participantColumn) {
         try {
             return transactionContext.execute(() -> {
                 try (var connection = dataSource.getConnection()) {
-                    queryExecutor.single(connection, false, resultSet -> 0, PROBE_QUERY_TEMPLATE.formatted(idColumn, tableName));
+                    queryExecutor.single(connection, false, resultSet -> 0, PROBE_QUERY_TEMPLATE.formatted(idColumn, participantColumn, tableName));
                     return success();
                 } catch (SQLException | EdcPersistenceException e) {
-                    return failure(violation(format("Table '%s' with column '%s' could not be queried on the configured datasource: %s",
-                            tableName, idColumn, e.getMessage()), TABLE_NAME));
+                    monitor.warning(format("Database attestation: table '%s' with columns '%s' and '%s' could not be queried", tableName, idColumn, participantColumn), e);
+                    return failure(violation(format("Table '%s' with column '%s' could not be queried on the configured datasource", tableName, idColumn), TABLE_NAME));
                 }
             });
         } catch (RuntimeException e) {
-            return failure(violation(format("Could not verify datasource: %s", e.getMessage()), DATASOURCE_NAME));
+            monitor.warning("Database attestation: could not verify the datasource", e);
+            return failure(violation("Could not verify datasource", DATASOURCE_NAME));
         }
     }
 }

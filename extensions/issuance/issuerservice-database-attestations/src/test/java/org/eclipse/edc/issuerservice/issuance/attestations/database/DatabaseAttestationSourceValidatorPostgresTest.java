@@ -9,11 +9,13 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - restrict database attestations to tables allowed by the operator
  *
  */
 
 package org.eclipse.edc.issuerservice.issuance.attestations.database;
 
+import org.eclipse.edc.issuerservice.issuance.database.AllowedAttestationTables;
 import org.eclipse.edc.issuerservice.issuance.database.DatabaseAttestationSourceValidator;
 import org.eclipse.edc.issuerservice.spi.issuance.model.AttestationDefinition;
 import org.eclipse.edc.junit.annotations.PostgresqlIntegrationTest;
@@ -27,9 +29,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Map;
 
 import static org.eclipse.edc.junit.assertions.AbstractResultAssert.assertThat;
+import static org.mockito.Mockito.mock;
 
 @PostgresqlIntegrationTest
 @ExtendWith(PostgresqlStoreSetupExtension.class)
@@ -49,9 +53,16 @@ class DatabaseAttestationSourceValidatorPostgresTest {
             throw new RuntimeException(e);
         }
         dataSourceName = extension.getDatasourceName();
+        var allowedTables = new AllowedAttestationTables(List.of(
+                new AllowedAttestationTables.Entry(dataSourceName, tableName, "participant_context_id"),
+                new AllowedAttestationTables.Entry(dataSourceName, "not_exist", "participant_context_id"),
+                new AllowedAttestationTables.Entry(dataSourceName, "membership_attestation_no_pc", "participant_context_id"),
+                new AllowedAttestationTables.Entry("unregistered", tableName, "participant_context_id")));
         validator = new DatabaseAttestationSourceValidator(extension.getDataSourceRegistry(),
                 extension.getTransactionContext(),
-                queryExecutor);
+                queryExecutor,
+                allowedTables,
+                mock());
     }
 
     @AfterEach
@@ -80,6 +91,25 @@ class DatabaseAttestationSourceValidatorPostgresTest {
                 "idColumn", "not_a_column"));
 
         assertThat(validator.validate(definition)).isFailed().detail().contains("not_a_column");
+    }
+
+    @Test
+    void validate_whenParticipantColumnNotExists(PostgresqlStoreSetupExtension extension) {
+        extension.runQuery("CREATE TABLE membership_attestation_no_pc (holder_id varchar)");
+        try {
+            var definition = createDefinition(Map.of("dataSourceName", dataSourceName, "tableName", "membership_attestation_no_pc"));
+
+            assertThat(validator.validate(definition)).isFailed().detail().contains("membership_attestation_no_pc");
+        } finally {
+            extension.runQuery("DROP TABLE membership_attestation_no_pc");
+        }
+    }
+
+    @Test
+    void validate_whenTableNotAllowed() {
+        var definition = createDefinition(Map.of("dataSourceName", dataSourceName, "tableName", "edc_holders"));
+
+        assertThat(validator.validate(definition)).isFailed().detail().contains("not enabled");
     }
 
     @Test
