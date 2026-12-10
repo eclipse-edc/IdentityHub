@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - unpublishing status list credentials
  *
  */
 
@@ -42,6 +43,12 @@ public class LocalCredentialPublisher implements StatusListCredentialPublisher {
     public Result<String> publish(VerifiableCredentialResource verifiableCredentialResource) {
         // the status list credential is served from the credential store, at the URL that identifies it
         return Result.success(verifiableCredentialResource.getVerifiableCredential().credential().getId());
+    }
+
+    @Override
+    public Result<Void> unpublish(VerifiableCredentialResource verifiableCredentialResource) {
+        // nothing to remove: only credentials that are stored as published are served
+        return Result.success();
     }
 
     @Override

@@ -124,8 +124,8 @@ public class DcpIssuerIssuanceFlowWithDockerTest {
         var baseCallbackUri = URI.create(baseCallbackAddress);
 
         // prepare the issuer service:
-        createHolder(issuer, holderDid);
         var response = createParticipantContext(issuer, baseIssuerServiceUrl);
+        createHolder(issuer, holderDid);
         createDefinitions(issuer);
 
         var issuanceProcessStore = issuer.getService(IssuanceProcessStore.class);

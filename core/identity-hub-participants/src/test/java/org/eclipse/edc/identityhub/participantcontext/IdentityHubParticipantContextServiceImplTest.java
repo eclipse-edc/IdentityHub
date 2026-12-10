@@ -20,6 +20,7 @@ import com.nimbusds.jose.jwk.gen.OctetKeyPairGenerator;
 import org.eclipse.edc.identityhub.spi.did.model.DidResource;
 import org.eclipse.edc.identityhub.spi.did.store.DidResourceStore;
 import org.eclipse.edc.identityhub.spi.participantcontext.AccountCredentials;
+import org.eclipse.edc.identityhub.spi.participantcontext.ParticipantContextGuardRegistry;
 import org.eclipse.edc.identityhub.spi.participantcontext.StsAccountProvisioner;
 import org.eclipse.edc.identityhub.spi.participantcontext.events.ParticipantContextObservable;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
@@ -77,6 +78,7 @@ class IdentityHubParticipantContextServiceImplTest {
     private final Vault vault = mock();
     private final ParticipantContextStore participantContextStore = mock();
     private final ParticipantContextObservable observableMock = mock();
+    private final ParticipantContextGuardRegistry guardRegistry = mock();
     private final DidResourceStore didResourceStore = mock();
     private final StsAccountProvisioner stsAccountProvisioner = mock();
     private final ParticipantContextConfigService configService = mock();
@@ -88,7 +90,9 @@ class IdentityHubParticipantContextServiceImplTest {
     void setUp() {
         var keyParserRegistry = new KeyParserRegistryImpl();
         keyParserRegistry.register(new PemParser(mock()));
-        participantContextService = new IdentityHubParticipantContextServiceImpl(participantContextStore, didResourceStore, vault, transactionContext, observableMock, stsAccountProvisioner, configService, monitor);
+        participantContextService = new IdentityHubParticipantContextServiceImpl(participantContextStore, didResourceStore, vault, transactionContext, observableMock, guardRegistry, stsAccountProvisioner, configService, monitor);
+        when(guardRegistry.canCreate(any())).thenReturn(ServiceResult.success());
+        when(guardRegistry.canDelete(any())).thenReturn(ServiceResult.success());
         when(stsAccountProvisioner.create(any())).thenReturn(ServiceResult.success());
         when(vault.deleteSecret(anyString(), anyString())).thenReturn(Result.success());
         when(configService.save(any(ParticipantContextConfiguration.class))).thenReturn(ServiceResult.success());
@@ -275,6 +279,19 @@ class IdentityHubParticipantContextServiceImplTest {
         verify(configService, never()).save(any(ParticipantContextConfiguration.class));
         verifyNoMoreInteractions(vault, participantContextStore, observableMock);
 
+    }
+
+    @Test
+    void createParticipantContext_whenGuardObjects_shouldNotCreateAnything() {
+        when(guardRegistry.canCreate(any())).thenReturn(ServiceResult.conflict("data of a deleted participant context exists"));
+
+        var manifest = createManifest().build();
+        assertThat(participantContextService.createParticipantContext(manifest)).isFailed()
+                .satisfies(f -> assertThat(f.getReason()).isEqualTo(ServiceFailure.Reason.CONFLICT))
+                .detail().isEqualTo("data of a deleted participant context exists");
+
+        verify(guardRegistry).canCreate(manifest);
+        verifyNoInteractions(participantContextStore, vault, observableMock, stsAccountProvisioner, configService);
     }
 
     @Test
@@ -510,6 +527,21 @@ class IdentityHubParticipantContextServiceImplTest {
         verify(observableMock, times(3)).invokeForEach(any());
         verify(vault).deleteSecret("test-id", "test-alias");
         verifyNoMoreInteractions(vault, observableMock);
+    }
+
+    @Test
+    void deleteParticipantContext_whenGuardObjects_shouldNotChangeAnything() {
+        when(participantContextStore.findById(anyString())).thenReturn(StoreResult.success(createContext()));
+        when(guardRegistry.canDelete(any())).thenReturn(ServiceResult.conflict("ongoing issuance processes"));
+
+        assertThat(participantContextService.deleteParticipantContext("test-id")).isFailed()
+                .satisfies(f -> assertThat(f.getReason()).isEqualTo(ServiceFailure.Reason.CONFLICT))
+                .detail().isEqualTo("ongoing issuance processes");
+
+        // neither deactivated nor deleted, and no listener was told about a deletion
+        verify(participantContextStore, never()).update(any());
+        verify(participantContextStore, never()).deleteById(anyString());
+        verifyNoInteractions(observableMock, vault);
     }
 
     @Test

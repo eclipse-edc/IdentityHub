@@ -10,6 +10,7 @@
  *  Contributors:
  *       Cofinity-X - initial API and implementation
  *       Metaform Systems Inc. - status list managers per status list type
+ *       Metaform Systems Inc. - deleting credentials, taking status list credentials offline
  *
  */
 
@@ -17,6 +18,7 @@ package org.eclipse.edc.issuerservice.credentials;
 
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialStatus;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredential;
+import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.CredentialUsage;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCredentialResource;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.store.CredentialStore;
 import org.eclipse.edc.issuerservice.credentials.statuslist.bitstring.BitstringConstants;
@@ -28,14 +30,17 @@ import org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListManage
 import org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListManagerRegistry;
 import org.eclipse.edc.spi.EdcException;
 import org.eclipse.edc.spi.monitor.Monitor;
+import org.eclipse.edc.spi.query.Criterion;
 import org.eclipse.edc.spi.query.QuerySpec;
 import org.eclipse.edc.spi.result.ServiceResult;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
+import java.util.HashMap;
 
 import static java.util.Optional.ofNullable;
+import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.queryByParticipantContextId;
 import static org.eclipse.edc.spi.result.ServiceResult.badRequest;
 import static org.eclipse.edc.spi.result.ServiceResult.from;
 import static org.eclipse.edc.spi.result.ServiceResult.success;
@@ -49,6 +54,8 @@ import static org.eclipse.edc.spi.result.ServiceResult.unexpected;
  * Only revocation is supported: suspending and resuming throw an {@link UnsupportedOperationException}.
  */
 public class CredentialStatusServiceImpl implements CredentialStatusService {
+    private static final String PUBLISHED = "metadata.published";
+    private static final int PAGE_SIZE = 100;
     private final CredentialStore credentialStore;
     private final TransactionContext transactionContext;
     private final Monitor monitor;
@@ -162,6 +169,68 @@ public class CredentialStatusServiceImpl implements CredentialStatusService {
     @Override
     public ServiceResult<VerifiableCredentialResource> getCredentialById(String participantContextId, String credentialId) {
         return getCredential(participantContextId, credentialId);
+    }
+
+    @Override
+    public ServiceResult<Void> deleteCredential(String participantContextId, String credentialId) {
+        try {
+            return transactionContext.execute(() -> getCredential(participantContextId, credentialId)
+                    .compose(credential -> {
+                        var usage = credential.getUsage();
+                        if (usage != CredentialUsage.StatusList) {
+                            // records of issued credentials and credentials the participant context holds are not deleted here
+                            return ServiceResult.badRequest("Credential '%s' cannot be deleted: only status list credentials can be deleted, but its usage is '%s'."
+                                    .formatted(credentialId, usage));
+                        }
+                        unpublish(credential);
+                        return from(credentialStore.deleteById(participantContextId, credentialId));
+                    }));
+        } catch (UpdateFailedException e) {
+            return e.failure();
+        }
+    }
+
+    @Override
+    public ServiceResult<Void> unpublishStatusListCredentials(String participantContextId) {
+        // unpublished credentials do not match the query anymore, so each page is read from the start
+        var query = queryByParticipantContextId(participantContextId)
+                .filter(new Criterion("usage", "=", CredentialUsage.StatusList.toString()))
+                .filter(new Criterion(PUBLISHED, "=", true))
+                .limit(PAGE_SIZE)
+                .build();
+        try {
+            return transactionContext.execute(() -> {
+                Collection<VerifiableCredentialResource> page;
+                do {
+                    var result = credentialStore.query(query);
+                    if (result.failed()) {
+                        throw new UpdateFailedException(from(result).mapEmpty());
+                    }
+                    page = result.getContent();
+                    page.forEach(this::unpublish);
+                } while (page.size() == PAGE_SIZE);
+                return success();
+            });
+        } catch (UpdateFailedException e) {
+            return e.failure();
+        }
+    }
+
+    /**
+     * Takes a status list credential offline: it is marked as not published, which is what the local publisher goes by,
+     * and withdrawn by the publisher. Throws an {@link UpdateFailedException} if that fails, so that the surrounding
+     * transaction is rolled back.
+     */
+    private void unpublish(VerifiableCredentialResource statusListCredential) {
+        var metadata = new HashMap<>(statusListCredential.getMetadata());
+        metadata.put("published", false);
+        update(statusListCredential.toBuilder().metadata(metadata).build());
+
+        var result = statusListCredentialPublisher.unpublish(statusListCredential);
+        if (result.failed()) {
+            throw new UpdateFailedException(unexpected("Could not unpublish status list credential '%s': %s"
+                    .formatted(statusListCredential.getId(), result.getFailureDetail())));
+        }
     }
 
     /**

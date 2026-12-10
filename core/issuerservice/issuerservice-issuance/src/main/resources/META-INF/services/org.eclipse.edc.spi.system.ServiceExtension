@@ -9,9 +9,11 @@
 #
 #  Contributors:
 #       Cofinity-X - initial API and implementation
+#       Metaform Systems Inc. - issuer participant context guard
 #
 #
 org.eclipse.edc.issuerservice.issuance.IssuanceServicesExtension
 
 org.eclipse.edc.issuerservice.issuance.IssuanceCoreExtension
 org.eclipse.edc.issuerservice.issuance.CredentialDefinitionServiceExtension
+org.eclipse.edc.issuerservice.issuance.IssuerParticipantContextGuardExtension

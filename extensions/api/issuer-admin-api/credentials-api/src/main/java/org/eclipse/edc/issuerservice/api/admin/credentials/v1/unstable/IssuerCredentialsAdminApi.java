@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - deleting credentials
  *
  */
 
@@ -103,6 +104,21 @@ public interface IssuerCredentialsAdminApi {
             }
     )
     CredentialStatusResponse checkRevocationStatus(String participantContextId, String credentialId, SecurityContext context);
+
+    @Operation(description = "Deletes a status list credential of the issuer. It is taken offline, so the credentials that have an entry on it cannot be verified anymore. " +
+            "Only status list credentials can be deleted: the issuer's records of the credentials it issued cannot.",
+            operationId = "deleteCredential",
+            responses = {
+                    @ApiResponse(responseCode = "204", description = "The credential was deleted successfully."),
+                    @ApiResponse(responseCode = "400", description = "The credential is not a status list credential, so it cannot be deleted.",
+                            content = @Content(array = @ArraySchema(schema = @Schema(implementation = ApiErrorDetail.class)), mediaType = "application/json")),
+                    @ApiResponse(responseCode = "401", description = "The request could not be completed, because either the authentication was missing or was not valid.",
+                            content = @Content(array = @ArraySchema(schema = @Schema(implementation = ApiErrorDetail.class)), mediaType = "application/json")),
+                    @ApiResponse(responseCode = "404", description = "The credential or the participant was not found.",
+                            content = @Content(array = @ArraySchema(schema = @Schema(implementation = ApiErrorDetail.class)), mediaType = "application/json"))
+            }
+    )
+    Response deleteCredential(String participantContextId, String credentialId, SecurityContext context);
 
     @Operation(description = "Triggers a DCP CredentialOffer message being sent to the holder.",
             operationId = "sendCredentialOffer",

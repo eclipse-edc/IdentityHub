@@ -10,6 +10,7 @@
  *  Contributors:
  *       Cofinity-X - initial API and implementation
  *       Metaform Systems Inc. - status list managers per status list type
+ *       Metaform Systems Inc. - deleting credentials, taking status list credentials offline
  *
  */
 
@@ -27,6 +28,7 @@ import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialStatus;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredential;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredentialContainer;
+import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.CredentialUsage;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VcStatus;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCredentialResource;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.store.CredentialStore;
@@ -39,6 +41,8 @@ import org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListInfo;
 import org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListManager;
 import org.eclipse.edc.json.JacksonTypeManager;
 import org.eclipse.edc.spi.monitor.Monitor;
+import org.eclipse.edc.spi.query.Criterion;
+import org.eclipse.edc.spi.query.QuerySpec;
 import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.spi.result.ServiceResult;
 import org.eclipse.edc.spi.result.StoreResult;
@@ -49,6 +53,7 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
@@ -56,7 +61,10 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.text.ParseException;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -73,6 +81,7 @@ import static org.eclipse.edc.spi.result.StoreResult.notFound;
 import static org.eclipse.edc.spi.result.StoreResult.success;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -404,6 +413,163 @@ class CredentialStatusServiceImplTest {
     }
 
     @Nested
+    class Delete {
+        @BeforeEach
+        void setUp() {
+            when(credentialStore.update(any())).thenReturn(success());
+            when(credentialStore.deleteById(any(), any())).thenReturn(success());
+            when(publisher.unpublish(any())).thenReturn(Result.success());
+        }
+
+        @Test
+        void deleteCredential_whenIssuedCredential_shouldFail() {
+            var credential = createCredentialBuilder(EXAMPLE_CREDENTIAL, EXAMPLE_CREDENTIAL_JWT.replace("\n", ""))
+                    .usage(CredentialUsage.IssuanceTracking)
+                    .build();
+            when(credentialStore.findById(eq(OWNER_ID), eq(CREDENTIAL_ID))).thenReturn(success(credential));
+
+            var result = revocationService.deleteCredential(OWNER_ID, CREDENTIAL_ID);
+
+            // only status list credentials can be deleted, not the issuer's records of issued credentials
+            assertThat(result).isFailed().detail().contains(CREDENTIAL_ID).contains("IssuanceTracking");
+            assertThat(result.getFailure().getReason()).isEqualTo(BAD_REQUEST);
+            verify(credentialStore, never()).deleteById(any(), any());
+            verify(credentialStore, never()).update(any());
+            verifyNoInteractions(publisher);
+        }
+
+        @Test
+        void deleteCredential_whenStatusListCredential_shouldTakeItOfflineFirst() {
+            var statusListCredential = publishedStatusListCredential();
+            when(credentialStore.findById(eq(OWNER_ID), eq(REVOCATION_CREDENTIAL_ID))).thenReturn(success(statusListCredential));
+
+            assertThat(revocationService.deleteCredential(OWNER_ID, REVOCATION_CREDENTIAL_ID)).isSucceeded();
+
+            var inOrder = inOrder(credentialStore, publisher);
+            inOrder.verify(credentialStore).update(argThat(updated -> Boolean.FALSE.equals(updated.getMetadata().get("published"))));
+            inOrder.verify(publisher).unpublish(statusListCredential);
+            inOrder.verify(credentialStore).deleteById(OWNER_ID, REVOCATION_CREDENTIAL_ID);
+        }
+
+        @Test
+        void deleteCredential_whenStatusListCannotBeUnpublished_shouldNotDelete() {
+            when(credentialStore.findById(eq(OWNER_ID), eq(REVOCATION_CREDENTIAL_ID))).thenReturn(success(publishedStatusListCredential()));
+            when(publisher.unpublish(any())).thenReturn(Result.failure("publisher down"));
+
+            assertThat(revocationService.deleteCredential(OWNER_ID, REVOCATION_CREDENTIAL_ID)).isFailed()
+                    .detail().contains("publisher down");
+
+            verify(credentialStore, never()).deleteById(any(), any());
+        }
+
+        @Test
+        void deleteCredential_whenHolderCredential_shouldFail() {
+            var credential = createCredentialBuilder(EXAMPLE_CREDENTIAL, EXAMPLE_CREDENTIAL_JWT.replace("\n", ""))
+                    .usage(CredentialUsage.Holder)
+                    .build();
+            when(credentialStore.findById(eq(OWNER_ID), eq(CREDENTIAL_ID))).thenReturn(success(credential));
+
+            var result = revocationService.deleteCredential(OWNER_ID, CREDENTIAL_ID);
+
+            assertThat(result).isFailed().detail().contains(CREDENTIAL_ID).contains("Holder");
+            assertThat(result.getFailure().getReason()).isEqualTo(BAD_REQUEST);
+            verify(credentialStore, never()).deleteById(any(), any());
+            verify(credentialStore, never()).update(any());
+            verifyNoInteractions(publisher);
+        }
+
+        @Test
+        void deleteCredential_whenNotFound_shouldFail() {
+            when(credentialStore.findById(eq(OWNER_ID), eq(CREDENTIAL_ID))).thenReturn(notFound("foo"));
+
+            var result = revocationService.deleteCredential(OWNER_ID, CREDENTIAL_ID);
+
+            assertThat(result).isFailed().detail().isEqualTo("foo");
+            assertThat(result.getFailure().getReason()).isEqualTo(NOT_FOUND);
+            verify(credentialStore, never()).deleteById(any(), any());
+        }
+    }
+
+    @Nested
+    class UnpublishStatusListCredentials {
+        @BeforeEach
+        void setUp() {
+            when(credentialStore.update(any())).thenReturn(success());
+            when(publisher.unpublish(any())).thenReturn(Result.success());
+        }
+
+        @Test
+        void shouldUnpublishAllPublishedStatusListCredentialsOfParticipantContext() {
+            var first = publishedStatusListCredential();
+            var second = publishedStatusListCredential();
+            when(credentialStore.query(any())).thenReturn(success(List.of(first, second)));
+
+            assertThat(revocationService.unpublishStatusListCredentials(OWNER_ID)).isSucceeded();
+
+            var query = ArgumentCaptor.forClass(QuerySpec.class);
+            verify(credentialStore).query(query.capture());
+            assertThat(query.getValue().getFilterExpression()).containsExactly(
+                    new Criterion("participantContextId", "=", OWNER_ID),
+                    new Criterion("usage", "=", "StatusList"),
+                    new Criterion("metadata.published", "=", true));
+            verify(credentialStore, times(2)).update(argThat(updated -> Boolean.FALSE.equals(updated.getMetadata().get("published"))));
+            verify(publisher).unpublish(first);
+            verify(publisher).unpublish(second);
+            // they are kept: removing them is up to the client
+            verify(credentialStore, never()).deleteById(any(), any());
+        }
+
+        @Test
+        void shouldReadNextPage_whenPageIsFull() {
+            var fullPage = Stream.generate(() -> publishedStatusListCredential()).limit(100).toList();
+            when(credentialStore.query(any()))
+                    .thenReturn(success(fullPage))
+                    .thenReturn(success(List.of(publishedStatusListCredential())));
+
+            assertThat(revocationService.unpublishStatusListCredentials(OWNER_ID)).isSucceeded();
+
+            verify(credentialStore, times(2)).query(any());
+            verify(credentialStore, times(101)).update(any());
+        }
+
+        @Test
+        void shouldSucceed_whenNoStatusListCredentialIsPublished() {
+            when(credentialStore.query(any())).thenReturn(success(List.of()));
+
+            assertThat(revocationService.unpublishStatusListCredentials(OWNER_ID)).isSucceeded();
+
+            verifyNoInteractions(publisher);
+        }
+
+        @Test
+        void shouldFail_whenPublisherFails() {
+            when(credentialStore.query(any())).thenReturn(success(List.of(publishedStatusListCredential())));
+            when(publisher.unpublish(any())).thenReturn(Result.failure("publisher down"));
+
+            assertThat(revocationService.unpublishStatusListCredentials(OWNER_ID)).isFailed()
+                    .detail().contains("publisher down");
+        }
+
+        @Test
+        void shouldFail_whenStatusListCannotBeWritten() {
+            when(credentialStore.query(any())).thenReturn(success(List.of(publishedStatusListCredential())));
+            when(credentialStore.update(any())).thenReturn(StoreResult.generalError("database down"));
+
+            assertThat(revocationService.unpublishStatusListCredentials(OWNER_ID)).isFailed()
+                    .detail().contains("database down");
+            verifyNoInteractions(publisher);
+        }
+
+        @Test
+        void shouldFail_whenQueryFails() {
+            when(credentialStore.query(any())).thenReturn(StoreResult.generalError("database down"));
+
+            assertThat(revocationService.unpublishStatusListCredentials(OWNER_ID)).isFailed()
+                    .detail().contains("database down");
+        }
+    }
+
+    @Nested
     class Suspend {
         @Test
         void suspend() {
@@ -471,6 +637,12 @@ class CredentialStatusServiceImplTest {
         } catch (JOSEException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    private VerifiableCredentialResource publishedStatusListCredential() {
+        return createCredentialBuilder(EXAMPLE_REVOCATION_CREDENTIAL, EXAMPLE_REVOCATION_CREDENTIAL_JWT.replace("\n", ""))
+                .metadata(new HashMap<>(Map.of("published", true, "publicUrl", REVOCATION_CREDENTIAL_ID)))
+                .build();
     }
 
     private VerifiableCredentialResource createCredential(String credentialJson, @Nullable String rawVc) {

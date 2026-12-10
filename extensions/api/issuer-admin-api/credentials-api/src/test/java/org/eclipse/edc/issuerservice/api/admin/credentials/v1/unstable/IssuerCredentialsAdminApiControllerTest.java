@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - deleting credentials
  *
  */
 
@@ -125,6 +126,55 @@ class IssuerCredentialsAdminApiControllerTest extends RestControllerTestBase {
                 .then()
                 .statusCode(404)
                 .body(containsString("not found"));
+    }
+
+    @Test
+    void deleteCredential() {
+        when(credentialStatusService.deleteCredential(eq(PARTICIPANT_ID_ENCODED), anyString()))
+                .thenReturn(ServiceResult.success());
+
+        baseRequest()
+                .delete("/test-credential")
+                .then()
+                .statusCode(204);
+
+        verify(credentialStatusService).deleteCredential(PARTICIPANT_ID_ENCODED, "test-credential");
+    }
+
+    @Test
+    void deleteCredential_whenNotFound() {
+        when(credentialStatusService.deleteCredential(eq(PARTICIPANT_ID_ENCODED), anyString()))
+                .thenReturn(ServiceResult.notFound("foo"));
+
+        baseRequest()
+                .delete("/test-credential")
+                .then()
+                .statusCode(404)
+                .body(containsString("not found"));
+    }
+
+    @Test
+    void deleteCredential_whenWrongUsage() {
+        when(credentialStatusService.deleteCredential(eq(PARTICIPANT_ID_ENCODED), anyString()))
+                .thenReturn(ServiceResult.badRequest("wrong usage"));
+
+        baseRequest()
+                .delete("/test-credential")
+                .then()
+                .statusCode(400)
+                .body(containsString("wrong usage"));
+    }
+
+    @Test
+    void deleteCredential_whenNotAuthorized() {
+        when(authorizationService.authorize(any(), anyString(), anyString(), any())).thenReturn(ServiceResult.unauthorized("not yours"));
+
+        baseRequest()
+                .delete("/test-credential")
+                .then()
+                .statusCode(403);
+
+        verifyNoInteractions(credentialStatusService);
     }
 
     @Test

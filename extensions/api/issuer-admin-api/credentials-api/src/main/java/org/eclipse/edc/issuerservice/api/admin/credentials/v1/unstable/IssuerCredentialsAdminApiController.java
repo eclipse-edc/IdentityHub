@@ -9,12 +9,14 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - deleting credentials
  *
  */
 
 package org.eclipse.edc.issuerservice.api.admin.credentials.v1.unstable;
 
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -115,6 +117,17 @@ public class IssuerCredentialsAdminApiController implements IssuerCredentialsAdm
         return authorizationService.authorize(context, participantContextId, credentialId, VerifiableCredentialResource.class)
                 .compose(u -> credentialStatusService.getCredentialStatus(participantContextId, credentialId))
                 .map(status -> new CredentialStatusResponse(credentialId, status, null))
+                .orElseThrow(exceptionMapper(VerifiableCredential.class, credentialId));
+    }
+
+    @DELETE
+    @RequiredScope("issuer-admin-api:credentials:write")
+    @Path("/{credentialId}")
+    @Override
+    public Response deleteCredential(@PathParam("participantContextId") String participantContextId, @PathParam("credentialId") String credentialId, @Context SecurityContext context) {
+        return authorizationService.authorize(context, participantContextId, credentialId, VerifiableCredentialResource.class)
+                .compose(u -> credentialStatusService.deleteCredential(participantContextId, credentialId))
+                .map(v -> Response.noContent().build())
                 .orElseThrow(exceptionMapper(VerifiableCredential.class, credentialId));
     }
 

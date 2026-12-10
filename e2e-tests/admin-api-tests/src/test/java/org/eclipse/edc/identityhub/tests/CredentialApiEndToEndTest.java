@@ -10,6 +10,7 @@
  *  Contributors:
  *       Cofinity-X - initial API and implementation
  *       Metaform Systems Inc. - multiple DCP profiles per issuer
+ *       Metaform Systems Inc. - unique participant context IDs per test
  *
  */
 
@@ -96,7 +97,7 @@ import static org.mockito.Mockito.when;
 public class CredentialApiEndToEndTest {
     public static final String SIGNING_KEY_ALIAS = "signing-key";
     public static final int STATUS_LIST_INDEX = 94567;
-    public static final String USER = "user";
+    private final String user = "user-" + UUID.randomUUID();
     protected static final DidResolverRegistry DID_RESOLVER_REGISTRY = mock();
     private static final String STATUS_LIST_CREDENTIAL_URL = "https://example.com/credentials/status/" + UUID.randomUUID();
     private final ObjectMapper objectMapper = new JacksonTypeManager().getMapper().rebuild()
@@ -105,7 +106,7 @@ public class CredentialApiEndToEndTest {
             .build();
 
     private @NotNull VerifiableCredentialResource createCredential(String credentialId) {
-        return createCredential(credentialId, USER);
+        return createCredential(credentialId, user);
     }
 
     private @NotNull VerifiableCredentialResource createCredential(String credentialId, String participantContextId) {
@@ -140,7 +141,7 @@ public class CredentialApiEndToEndTest {
                     .issuerId("issuer-id")
                     .holderId("holder-id")
                     .id(UUID.randomUUID().toString())
-                    .participantContextId(USER)
+                    .participantContextId(user)
                     .credential(new VerifiableCredentialContainer(credentialJwt, CredentialFormat.VC2_0_JOSE, credential))
                     .build();
         } catch (JacksonException e) {
@@ -151,9 +152,11 @@ public class CredentialApiEndToEndTest {
     abstract class Tests {
 
         @BeforeEach
-        void prepare(Vault vault) throws JOSEException {
+        void prepare(Vault vault, IssuerService issuer) throws JOSEException {
             // put signing key in vault
             vault.storeSecret(SIGNING_KEY_ALIAS, new ECKeyGenerator(Curve.P_256).generate().toJSONString());
+            // the participant context must exist before any issuer data is stored for it
+            issuer.createParticipant(user);
 
         }
 
@@ -180,8 +183,8 @@ public class CredentialApiEndToEndTest {
             issuer.getAdminEndpoint()
                     .baseRequest()
                     .contentType(JSON)
-                    .header(authorizeUser(USER, issuer))
-                    .post("/v1/participants/%s/credentials/test-cred/revoke".formatted(USER))
+                    .header(authorizeUser(user, issuer))
+                    .post("/v1/participants/%s/credentials/test-cred/revoke".formatted(user))
                     .then()
                     .log().ifValidationFails()
                     .statusCode(204);
@@ -203,8 +206,8 @@ public class CredentialApiEndToEndTest {
             issuer.getAdminEndpoint()
                     .baseRequest()
                     .contentType(JSON)
-                    .header(authorizeUser(USER, issuer))
-                    .post("/v1/participants/%s/credentials/test-cred/revoke".formatted(USER))
+                    .header(authorizeUser(user, issuer))
+                    .post("/v1/participants/%s/credentials/test-cred/revoke".formatted(user))
                     .then()
                     .log().ifValidationFails()
                     .statusCode(204);
@@ -220,8 +223,8 @@ public class CredentialApiEndToEndTest {
             issuer.getAdminEndpoint()
                     .baseRequest()
                     .contentType(JSON)
-                    .header(authorizeUser(USER, issuer))
-                    .post("/v1/participants/%s/credentials/test-cred/revoke".formatted(USER))
+                    .header(authorizeUser(user, issuer))
+                    .post("/v1/participants/%s/credentials/test-cred/revoke".formatted(user))
                     .then()
                     .log().ifValidationFails()
                     .statusCode(404)
@@ -230,7 +233,7 @@ public class CredentialApiEndToEndTest {
 
         @Test
         void revoke_whenNotAuthorized(IssuerService issuer, CredentialStore credentialStore) {
-            issuer.createParticipant(USER);
+            issuer.createParticipant(user);
             var token = issuer.createParticipant("anotherUser").apiKey();
 
             // create revocation credential
@@ -244,7 +247,7 @@ public class CredentialApiEndToEndTest {
                     .baseRequest()
                     .contentType(JSON)
                     .header(authorizeUser("anotherUser", issuer))
-                    .post("/v1/participants/%s/credentials/test-cred/revoke".formatted(USER))
+                    .post("/v1/participants/%s/credentials/test-cred/revoke".formatted(user))
                     .then()
                     .log().ifValidationFails()
                     .statusCode(403);
@@ -259,8 +262,8 @@ public class CredentialApiEndToEndTest {
             issuer.getAdminEndpoint()
                     .baseRequest()
                     .contentType(JSON)
-                    .header(authorizeUser(USER, issuer))
-                    .post("/v1/participants/%s/credentials/test-cred/revoke".formatted(USER))
+                    .header(authorizeUser(user, issuer))
+                    .post("/v1/participants/%s/credentials/test-cred/revoke".formatted(user))
                     .then()
                     .log().ifValidationFails()
                     .statusCode(404)
@@ -290,8 +293,8 @@ public class CredentialApiEndToEndTest {
             issuer.getAdminEndpoint()
                     .baseRequest()
                     .contentType(JSON)
-                    .header(authorizeUser(USER, issuer))
-                    .post("/v1/participants/%s/credentials/test-cred/revoke".formatted(USER))
+                    .header(authorizeUser(user, issuer))
+                    .post("/v1/participants/%s/credentials/test-cred/revoke".formatted(user))
                     .then()
                     .log().ifValidationFails()
                     .statusCode(400)
@@ -308,11 +311,11 @@ public class CredentialApiEndToEndTest {
             issuer.getAdminEndpoint()
                     .baseRequest()
                     .contentType(JSON)
-                    .header(authorizeUser(USER, issuer))
+                    .header(authorizeUser(user, issuer))
                     .body(QuerySpec.Builder.newInstance()
                             .filter(new Criterion("issuerId", "=", "issuer-id"))
                             .build())
-                    .post("/v1/participants/%s/credentials/query".formatted(USER))
+                    .post("/v1/participants/%s/credentials/query".formatted(user))
                     .then()
                     .log().ifValidationFails()
                     .statusCode(200)
@@ -335,12 +338,12 @@ public class CredentialApiEndToEndTest {
             issuer.getAdminEndpoint()
                     .baseRequest()
                     .contentType(JSON)
-                    .header(authorizeUser(USER, issuer))
+                    .header(authorizeUser(user, issuer))
                     .body(QuerySpec.Builder.newInstance()
                             .filter(new Criterion("holderId", "=", participantContextId))
                             .filter(new Criterion("verifiableCredential.credential.type", "contains", type))
                             .build())
-                    .post("/v1/participants/%s/credentials/query".formatted(USER))
+                    .post("/v1/participants/%s/credentials/query".formatted(user))
                     .then()
                     .log().ifValidationFails()
                     .statusCode(200)
@@ -350,7 +353,7 @@ public class CredentialApiEndToEndTest {
 
         @Test
         void queryCredentials_notAuthorized(IssuerService issuer, CredentialStore credentialStore) {
-            issuer.createParticipant(USER);
+            issuer.createParticipant(user);
 
             credentialStore.create(createCredential("test-cred"));
 
@@ -361,7 +364,7 @@ public class CredentialApiEndToEndTest {
                     .body(QuerySpec.Builder.newInstance()
                             .filter(new Criterion("issuerId", "=", "issuer-id"))
                             .build())
-                    .post("/v1/participants/%s/credentials/query".formatted(USER))
+                    .post("/v1/participants/%s/credentials/query".formatted(user))
                     .then()
                     .log().ifValidationFails()
                     .statusCode(200)
@@ -381,8 +384,8 @@ public class CredentialApiEndToEndTest {
 
             issuer.getAdminEndpoint()
                     .baseRequest()
-                    .header(authorizeUser(USER, issuer))
-                    .get("/v1/participants/%s/credentials/test-cred/status".formatted(USER))
+                    .header(authorizeUser(user, issuer))
+                    .get("/v1/participants/%s/credentials/test-cred/status".formatted(user))
                     .then()
                     .log().ifValidationFails()
                     .statusCode(200)
@@ -391,7 +394,7 @@ public class CredentialApiEndToEndTest {
 
         @Test
         void checkStatus_notAuthorized(IssuerService issuer, CredentialStore credentialStore) {
-            issuer.createParticipant(USER);
+            issuer.createParticipant(user);
 
             // create revocation credential
             var res = createRevocationCredential(exampleRevocationCredential(STATUS_LIST_CREDENTIAL_URL), EXAMPLE_REVOCATION_CREDENTIAL_JWT);
@@ -403,7 +406,7 @@ public class CredentialApiEndToEndTest {
             issuer.getAdminEndpoint()
                     .baseRequest()
                     .header(authorizeUser("anotherUser", issuer))
-                    .get("/v1/participants/%s/credentials/test-cred/status".formatted(USER))
+                    .get("/v1/participants/%s/credentials/test-cred/status".formatted(user))
                     .then()
                     .log().ifValidationFails()
                     .statusCode(403);
@@ -412,13 +415,13 @@ public class CredentialApiEndToEndTest {
         @Test
         @DisplayName("IS-OFF-01: the issuer POSTs a well-formed CredentialOfferMessage to the holder's offers endpoint")
         void sendCredentialOffer(IssuerService issuer, HolderStore holderStore, CredentialDefinitionStore definitionStore) {
-            issuer.createParticipant(USER);
+            issuer.createParticipant(user);
             definitionStore.create(CredentialDefinition.Builder.newInstance()
                             .id("test-credential-id")
                             .credentialType("TestCredential")
                             .profile("vc11-sl2021/jwt")
                             .jsonSchemaUrl("https://example.com/schemas/test-credential.json")
-                            .participantContextId(USER)
+                            .participantContextId(user)
                             .build())
                     .orElseThrow(AssertionError::new);
 
@@ -436,7 +439,7 @@ public class CredentialApiEndToEndTest {
 
                 holderStore.create(Holder.Builder.newInstance()
                         .holderId("test-holder-id")
-                        .participantContextId(USER)
+                        .participantContextId(user)
                         .did("did:web:holder")
                         .build());
 
@@ -449,9 +452,9 @@ public class CredentialApiEndToEndTest {
                 issuer.getAdminEndpoint()
                         .baseRequest()
                         .contentType(JSON)
-                        .header(authorizeUser(USER, issuer))
+                        .header(authorizeUser(user, issuer))
                         .body(getOfferRequestBody())
-                        .post("/v1/participants/%s/credentials/offer".formatted(USER))
+                        .post("/v1/participants/%s/credentials/offer".formatted(user))
                         .then()
                         .log().ifValidationFails()
                         .statusCode(204);
@@ -481,7 +484,7 @@ public class CredentialApiEndToEndTest {
 
                 holderStore.create(Holder.Builder.newInstance()
                         .holderId("test-holder-id")
-                        .participantContextId(USER)
+                        .participantContextId(user)
                         .did("did:web:holder")
                         .build());
 
@@ -494,9 +497,9 @@ public class CredentialApiEndToEndTest {
                 issuer.getAdminEndpoint()
                         .baseRequest()
                         .contentType(JSON)
-                        .header(authorizeUser(USER, issuer))
+                        .header(authorizeUser(user, issuer))
                         .body(getOfferRequestBody())
-                        .post("/v1/participants/%s/credentials/offer".formatted(USER))
+                        .post("/v1/participants/%s/credentials/offer".formatted(user))
                         .then()
                         .log().ifValidationFails()
                         .statusCode(400);
@@ -513,16 +516,16 @@ public class CredentialApiEndToEndTest {
 
             holderStore.create(Holder.Builder.newInstance()
                     .holderId("test-holder-id")
-                    .participantContextId(USER)
+                    .participantContextId(user)
                     .did("did:web:holder")
                     .build());
 
             issuer.getAdminEndpoint()
                     .baseRequest()
                     .contentType(JSON)
-                    .header(authorizeUser(USER, issuer))
+                    .header(authorizeUser(user, issuer))
                     .body(getOfferRequestBody())
-                    .post("/v1/participants/%s/credentials/offer".formatted(USER))
+                    .post("/v1/participants/%s/credentials/offer".formatted(user))
                     .then()
                     .log().ifValidationFails()
                     .statusCode(400);
@@ -535,9 +538,9 @@ public class CredentialApiEndToEndTest {
             issuer.getAdminEndpoint()
                     .baseRequest()
                     .contentType(JSON)
-                    .header(authorizeUser(USER, issuer))
+                    .header(authorizeUser(user, issuer))
                     .body(getOfferRequestBody())
-                    .post("/v1/participants/%s/credentials/offer".formatted(USER))
+                    .post("/v1/participants/%s/credentials/offer".formatted(user))
                     .then()
                     .log().ifValidationFails()
                     .statusCode(404)
@@ -546,11 +549,11 @@ public class CredentialApiEndToEndTest {
 
         @Test
         void sendCredentialOffer_participantNotAuthorized(IssuerService issuer, HolderStore holderStore) {
-            issuer.createParticipant(USER);
+            issuer.createParticipant(user);
 
             holderStore.create(Holder.Builder.newInstance()
                     .holderId("test-holder-id")
-                    .participantContextId(USER)
+                    .participantContextId(user)
                     .did("did:web:holder")
                     .build());
 
@@ -559,7 +562,7 @@ public class CredentialApiEndToEndTest {
                     .contentType(JSON)
                     .header(authorizeUser("another-issuer", issuer))
                     .body(getOfferRequestBody())
-                    .post("/v1/participants/%s/credentials/offer".formatted(USER))
+                    .post("/v1/participants/%s/credentials/offer".formatted(user))
                     .then()
                     .log().ifValidationFails()
                     .statusCode(403);
@@ -567,7 +570,7 @@ public class CredentialApiEndToEndTest {
 
         @Test
         void sendCredentialOffer_participantDoesNotOwnResource(IssuerService issuer, HolderStore holderStore) {
-            issuer.createParticipant(USER);
+            issuer.createParticipant(user);
 
             holderStore.create(Holder.Builder.newInstance()
                     .holderId("test-holder-id")
@@ -580,7 +583,7 @@ public class CredentialApiEndToEndTest {
                     .contentType(JSON)
                     .header(authorizeUser("anotherIssuer", issuer))
                     .body(getOfferRequestBody())
-                    .post("/v1/participants/%s/credentials/offer".formatted(USER))
+                    .post("/v1/participants/%s/credentials/offer".formatted(user))
                     .then()
                     .log().ifValidationFails()
                     .statusCode(404);

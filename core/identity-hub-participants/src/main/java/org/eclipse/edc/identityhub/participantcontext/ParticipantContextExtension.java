@@ -16,6 +16,7 @@ package org.eclipse.edc.identityhub.participantcontext;
 
 import org.eclipse.edc.identityhub.spi.did.store.DidResourceStore;
 import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService;
+import org.eclipse.edc.identityhub.spi.participantcontext.ParticipantContextGuardRegistry;
 import org.eclipse.edc.identityhub.spi.participantcontext.StsAccountProvisioner;
 import org.eclipse.edc.identityhub.spi.participantcontext.events.ParticipantContextObservable;
 import org.eclipse.edc.participantcontext.spi.config.service.ParticipantContextConfigService;
@@ -59,6 +60,7 @@ public class ParticipantContextExtension implements ServiceExtension {
     private StsAccountProvisioner stsAccountProvisioner;
 
     private ParticipantContextObservable participantContextObservable;
+    private ParticipantContextGuardRegistry participantContextGuardRegistry;
     @Inject
     private ParticipantContextConfigService configService;
     @Inject
@@ -73,7 +75,15 @@ public class ParticipantContextExtension implements ServiceExtension {
 
     @Provider
     public IdentityHubParticipantContextService createParticipantService() {
-        return new IdentityHubParticipantContextServiceImpl(participantContextStore, didResourceStore, vault, transactionContext, participantContextObservable(), stsAccountProvisioner, configService, monitor);
+        return new IdentityHubParticipantContextServiceImpl(participantContextStore, didResourceStore, vault, transactionContext, participantContextObservable(), participantContextGuardRegistry(), stsAccountProvisioner, configService, monitor);
+    }
+
+    @Provider
+    public ParticipantContextGuardRegistry participantContextGuardRegistry() {
+        if (participantContextGuardRegistry == null) {
+            participantContextGuardRegistry = new ParticipantContextGuardRegistryImpl();
+        }
+        return participantContextGuardRegistry;
     }
 
     @Provider

@@ -20,6 +20,7 @@ import org.eclipse.edc.identityhub.spi.did.store.DidResourceStore;
 import org.eclipse.edc.identityhub.spi.participantcontext.IdentityApiScopes;
 import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService;
 import org.eclipse.edc.identityhub.spi.participantcontext.IssuerAdminApiScopes;
+import org.eclipse.edc.identityhub.spi.participantcontext.ParticipantContextGuardRegistry;
 import org.eclipse.edc.identityhub.spi.participantcontext.StsAccountProvisioner;
 import org.eclipse.edc.identityhub.spi.participantcontext.events.ParticipantContextObservable;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.CreateParticipantContextResponse;
@@ -69,6 +70,7 @@ public class IdentityHubParticipantContextServiceImpl implements IdentityHubPart
     private final TransactionContext transactionContext;
     private final ApiTokenGenerator tokenGenerator;
     private final ParticipantContextObservable observable;
+    private final ParticipantContextGuardRegistry guardRegistry;
     private final StsAccountProvisioner stsAccountProvisioner;
     private final ParticipantContextConfigService configService;
     private final Monitor monitor;
@@ -79,6 +81,7 @@ public class IdentityHubParticipantContextServiceImpl implements IdentityHubPart
                                                     Vault vault,
                                                     TransactionContext transactionContext,
                                                     ParticipantContextObservable observable,
+                                                    ParticipantContextGuardRegistry guardRegistry,
                                                     StsAccountProvisioner stsAccountProvisioner,
                                                     ParticipantContextConfigService configService,
                                                     Monitor monitor) {
@@ -87,6 +90,7 @@ public class IdentityHubParticipantContextServiceImpl implements IdentityHubPart
         this.vault = vault;
         this.transactionContext = transactionContext;
         this.observable = observable;
+        this.guardRegistry = guardRegistry;
         this.stsAccountProvisioner = stsAccountProvisioner;
         this.configService = configService;
         this.monitor = monitor;
@@ -100,6 +104,11 @@ public class IdentityHubParticipantContextServiceImpl implements IdentityHubPart
             return transactionContext.execute(() -> {
                 if (didResourceStore.findById(manifest.getDid()) != null) {
                     return ServiceResult.conflict("Another participant with the same DID '%s' already exists.".formatted(manifest.getDid()));
+                }
+                // asked before anything is created, so that a refused request leaves nothing behind
+                var guardResult = guardRegistry.canCreate(manifest);
+                if (guardResult.failed()) {
+                    return guardResult.mapFailure();
                 }
                 var context = convert(manifest);
 
@@ -161,7 +170,12 @@ public class IdentityHubParticipantContextServiceImpl implements IdentityHubPart
             if (participantContext == null) {
                 return ServiceResult.notFound("A ParticipantContext with ID '%s' does not exist.".formatted(participantContextId));
             }
-            // deactivating the PC must be the first step, because unpublishing DIDs requires the PC to be in the DEACTIVATED state.
+            // asked before anything is changed, because unpublishing DIDs and revoking keys cannot be rolled back
+            var guardResult = guardRegistry.canDelete(participantContext);
+            if (guardResult.failed()) {
+                return guardResult;
+            }
+            // deactivating the PC must be the first step after that, because unpublishing DIDs requires the PC to be in the DEACTIVATED state.
             // Unpublishing DIDs happens in callback of the "-Deleting" Event
             return updateParticipant(participantContextId, IdentityHubParticipantContext::deactivate)
                     .compose(v -> {

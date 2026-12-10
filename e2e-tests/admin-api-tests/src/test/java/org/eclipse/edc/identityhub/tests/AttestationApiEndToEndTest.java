@@ -10,6 +10,7 @@
  *  Contributors:
  *       Cofinity-X - initial API and implementation
  *       Metaform Systems, Inc. - apply the migration scripts with Flyway
+ *       Metaform Systems Inc. - unique participant context IDs per test
  *
  */
 
@@ -37,6 +38,7 @@ import org.eclipse.edc.validator.spi.ValidationResult;
 import org.eclipse.edc.validator.spi.Violation;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -44,6 +46,7 @@ import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.util.Map;
+import java.util.UUID;
 
 import static io.restassured.http.ContentType.JSON;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,7 +62,13 @@ public class AttestationApiEndToEndTest {
 
     abstract static class Tests {
 
-        public static final String USER = "user";
+        private final String user = "user-" + UUID.randomUUID();
+
+        // the participant context must exist before any issuer data is stored for it
+        @BeforeEach
+        void createParticipant(IssuerService issuerService) {
+            issuerService.createParticipant(user);
+        }
 
         @BeforeAll
         static void setup(IssuerService issuer) {
@@ -84,24 +93,24 @@ public class AttestationApiEndToEndTest {
         void createAttestationDefinition(IssuerService issuer, AttestationDefinitionStore store, IssuerService issuerService) {
             issuer.getAdminEndpoint().baseRequest()
                     .contentType(JSON)
-                    .header(authorizeUser(USER, issuerService))
+                    .header(authorizeUser(user, issuerService))
                     .body(createAttestationDefinition("test-id", "test-type", Map.of("foo", "bar")))
-                    .post("/v1/participants/%s/attestations".formatted(USER))
+                    .post("/v1/participants/%s/attestations".formatted(user))
                     .then()
                     .log().ifValidationFails()
                     .statusCode(201);
 
-            assertThat(store.resolveDefinition(USER, "test-id")).isNotNull();
+            assertThat(store.resolveDefinition(user, "test-id")).isNotNull();
         }
 
         @Test
         void createAttestationDefinition_notAuthorized(IssuerService issuer) {
-            issuer.createParticipant(USER);
+            issuer.createParticipant(user);
             issuer.getAdminEndpoint().baseRequest()
                     .contentType(JSON)
                     .header(authorizeUser("anotherUser", issuer))
                     .body(createAttestationDefinition("test-id", "test-type", Map.of("foo", "bar")))
-                    .post("/v1/participants/%s/attestations".formatted(USER))
+                    .post("/v1/participants/%s/attestations".formatted(user))
                     .then()
                     .log().ifValidationFails()
                     .statusCode(403);
@@ -113,9 +122,9 @@ public class AttestationApiEndToEndTest {
 
             issuer.getAdminEndpoint().baseRequest()
                     .contentType(JSON)
-                    .header(authorizeUser(USER, issuer))
+                    .header(authorizeUser(user, issuer))
                     .body(createAttestationDefinition("test-id", "test-failure-type", Map.of("foo", "bar")))
-                    .post("/v1/participants/%s/attestations".formatted(USER))
+                    .post("/v1/participants/%s/attestations".formatted(user))
                     .then()
                     .log().ifValidationFails()
                     .statusCode(400);
@@ -141,25 +150,25 @@ public class AttestationApiEndToEndTest {
 
             issuer.getAdminEndpoint().baseRequest()
                     .contentType(JSON)
-                    .header(authorizeUser(USER, issuer))
+                    .header(authorizeUser(user, issuer))
                     .body(QuerySpec.Builder.newInstance()
                             .sortField("id")
                             .sortOrder(SortOrder.ASC)
                             .filter(criterion("attestationType", "=", "test-type"))
                             .build())
-                    .post("/v1/participants/%s/attestations/query".formatted(USER))
+                    .post("/v1/participants/%s/attestations/query".formatted(user))
                     .then()
                     .log().ifValidationFails()
                     .statusCode(200)
                     .body("size()", equalTo(1))
                     .body("[0].id", equalTo("att1"))
-                    .body("[0].participantContextId", equalTo("user"));
+                    .body("[0].participantContextId", equalTo(user));
 
         }
 
         @Test
         void queryAttestations_notAuthorized(IssuerService issuer, AttestationDefinitionStore store) {
-            issuer.createParticipant(USER);
+            issuer.createParticipant(user);
 
             var attestation1 = createAttestationDefinition("att1", "test-type", Map.of("key1", "val1"));
 
@@ -174,7 +183,7 @@ public class AttestationApiEndToEndTest {
                             .sortOrder(SortOrder.ASC)
                             .filter(new Criterion("attestationType", "=", "test-type"))
                             .build())
-                    .post("/v1/participants/%s/attestations/query".formatted(USER))
+                    .post("/v1/participants/%s/attestations/query".formatted(user))
                     .then()
                     .log().ifValidationFails()
                     .statusCode(200)
@@ -185,12 +194,12 @@ public class AttestationApiEndToEndTest {
         protected abstract Header authorizeUser(String participantContextId, IssuerService issuerService);
 
         private AttestationDefinition createAttestationDefinition(String id, String type, Map<String, Object> configuration) {
-            return createAttestationDefinition(id, type, configuration, USER);
+            return createAttestationDefinition(id, type, configuration, user);
         }
 
         private Holder createHolder(String id, String did, String name) {
             return Holder.Builder.newInstance()
-                    .participantContextId(USER)
+                    .participantContextId(user)
                     .holderId(id)
                     .did(did)
                     .holderName(name)

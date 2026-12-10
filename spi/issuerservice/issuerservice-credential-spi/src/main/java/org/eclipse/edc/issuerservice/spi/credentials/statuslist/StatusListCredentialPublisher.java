@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - unpublishing status list credentials
  *
  */
 
@@ -40,5 +41,14 @@ public interface StatusListCredentialPublisher {
      * @return the URL
      */
     String publicUrl(String statusListId);
+
+    /**
+     * Takes a published status list credential offline, so that it cannot be resolved at its public URL anymore. Credentials
+     * that have an entry on it cannot be verified after that.
+     *
+     * @param verifiableCredentialResource the status list credential resource
+     * @return success if the credential is not available anymore, also if it was not published, a failure otherwise
+     */
+    Result<Void> unpublish(VerifiableCredentialResource verifiableCredentialResource);
 
 }

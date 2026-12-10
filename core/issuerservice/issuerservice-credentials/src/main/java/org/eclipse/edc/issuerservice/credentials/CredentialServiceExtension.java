@@ -10,6 +10,7 @@
  *  Contributors:
  *       Cofinity-X - initial API and implementation
  *       Metaform Systems Inc. - status list managers per status list type
+ *       Metaform Systems Inc. - taking status list credentials offline
  *
  */
 
@@ -20,8 +21,10 @@ import org.eclipse.edc.iam.decentralizedclaims.spi.CredentialServiceUrlResolver;
 import org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerMetadataService;
 import org.eclipse.edc.identityhub.spi.authentication.ParticipantSecureTokenService;
 import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService;
+import org.eclipse.edc.identityhub.spi.participantcontext.events.ParticipantContextDeleting;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.store.CredentialStore;
 import org.eclipse.edc.issuerservice.credentials.offers.IssuerCredentialOfferServiceImpl;
+import org.eclipse.edc.issuerservice.credentials.statuslist.StatusListCredentialUnpublisher;
 import org.eclipse.edc.issuerservice.credentials.statuslist.bitstring.BitstringStatusListFactory;
 import org.eclipse.edc.issuerservice.credentials.statuslist.bitstring.StatusListType;
 import org.eclipse.edc.issuerservice.spi.credentials.CredentialStatusService;
@@ -34,6 +37,7 @@ import org.eclipse.edc.jsonld.spi.JsonLd;
 import org.eclipse.edc.runtime.metamodel.annotation.Extension;
 import org.eclipse.edc.runtime.metamodel.annotation.Inject;
 import org.eclipse.edc.runtime.metamodel.annotation.Provider;
+import org.eclipse.edc.spi.event.EventRouter;
 import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.transaction.spi.TransactionContext;
@@ -81,20 +85,34 @@ public class CredentialServiceExtension implements ServiceExtension {
     private JsonLd jsonLd;
     @Inject
     private Clock clock;
+    @Inject
+    private EventRouter eventRouter;
+
+    private CredentialStatusService credentialStatusService;
 
     @Override
     public String name() {
         return NAME;
     }
 
+    @Override
+    public void initialize(ServiceExtensionContext context) {
+        // synchronous, so that it runs in the transaction that deletes the participant context
+        eventRouter.registerSync(ParticipantContextDeleting.class,
+                new StatusListCredentialUnpublisher(getStatusListService(context), context.getMonitor()));
+    }
+
     @Provider
     public CredentialStatusService getStatusListService(ServiceExtensionContext context) {
-        for (var type : StatusListType.values()) {
-            statusListInfoFactoryRegistry.register(type.entryType(), new BitstringStatusListFactory(store, type));
-        }
+        if (credentialStatusService == null) {
+            for (var type : StatusListType.values()) {
+                statusListInfoFactoryRegistry.register(type.entryType(), new BitstringStatusListFactory(store, type));
+            }
 
-        return new CredentialStatusServiceImpl(store, transactionContext, context.getMonitor(), statusListInfoFactoryRegistry, statusListManagerRegistry,
-                statusListCredentialPublisher);
+            credentialStatusService = new CredentialStatusServiceImpl(store, transactionContext, context.getMonitor(), statusListInfoFactoryRegistry, statusListManagerRegistry,
+                    statusListCredentialPublisher);
+        }
+        return credentialStatusService;
     }
 
     @Provider

@@ -10,6 +10,7 @@
  *  Contributors:
  *       Cofinity-X - initial API and implementation
  *       Metaform Systems Inc. - status list managers per status list type
+ *       Metaform Systems Inc. - deleting credentials, taking status list credentials offline
  *
  */
 
@@ -106,4 +107,25 @@ public interface CredentialStatusService {
      * @return The credential resource, or a failure if the credential does not exist.
      */
     ServiceResult<VerifiableCredentialResource> getCredentialById(String participantContextId, String credentialId);
+
+    /**
+     * Deletes a status list credential of the issuer. It is taken offline before it is deleted, so the credentials that
+     * have an entry on it cannot be verified anymore. Only status list credentials can be deleted: the issuer's records of
+     * the credentials it issued, and credentials the participant context holds, are refused.
+     *
+     * @param participantContextId The ID of the participant context (=tenant) that owns the credential.
+     * @param credentialId         The ID of the credential resource.
+     * @return success if deleted, a failure if the credential does not exist, if it is not a status list credential, or
+     *         if it could not be deleted.
+     */
+    ServiceResult<Void> deleteCredential(String participantContextId, String credentialId);
+
+    /**
+     * Takes all status list credentials of a participant context offline, so that they cannot be resolved at their
+     * public URL anymore. The status list credentials stay in storage.
+     *
+     * @param participantContextId The ID of the participant context (=tenant) that owns the status list credentials.
+     * @return success if none of them is published anymore, a failure otherwise, in which case none was changed.
+     */
+    ServiceResult<Void> unpublishStatusListCredentials(String participantContextId);
 }
