@@ -9,7 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
- *       Metaform Systems Inc. - restrict database attestations to tables allowed by the operator
+ *       Metaform Systems Inc. - restrict database attestations to tables allowed by the operator, select only configured columns
  *
  */
 
@@ -29,6 +29,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -106,6 +107,15 @@ class DatabaseAttestationSourceValidatorPostgresTest {
     }
 
     @Test
+    void validate_whenColumnNotExists() {
+        var definition = createDefinition(Map.of("dataSourceName", dataSourceName,
+                "tableName", tableName,
+                "columns", List.of("membership_type", "not_a_column")));
+
+        assertThat(validator.validate(definition)).isFailed().detail().contains("not_a_column");
+    }
+
+    @Test
     void validate_whenTableNotAllowed() {
         var definition = createDefinition(Map.of("dataSourceName", dataSourceName, "tableName", "edc_holders"));
 
@@ -120,10 +130,12 @@ class DatabaseAttestationSourceValidatorPostgresTest {
     }
 
     private AttestationDefinition createDefinition(Map<String, Object> configuration) {
+        var withColumns = new HashMap<String, Object>(configuration);
+        withColumns.putIfAbsent("columns", List.of("membership_type"));
         return AttestationDefinition.Builder.newInstance().id("att1")
                 .attestationType("database")
                 .participantContextId("participantContextId")
-                .configuration(configuration)
+                .configuration(withColumns)
                 .build();
     }
 }

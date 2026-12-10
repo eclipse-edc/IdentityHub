@@ -9,7 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
- *       Metaform Systems Inc. - restrict database attestations to tables allowed by the operator
+ *       Metaform Systems Inc. - restrict database attestations to tables allowed by the operator, select only configured columns
  *
  */
 
@@ -25,8 +25,10 @@ import org.eclipse.edc.transaction.datasource.spi.DataSourceRegistry;
 import org.eclipse.edc.transaction.spi.TransactionContext;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.List;
 import java.util.function.Supplier;
 
+import static org.eclipse.edc.issuerservice.issuance.database.DatabaseAttestationSource.COLUMNS;
 import static org.eclipse.edc.issuerservice.issuance.database.DatabaseAttestationSource.DATASOURCE_NAME;
 import static org.eclipse.edc.issuerservice.issuance.database.DatabaseAttestationSource.DEFAULT_ID_COLUMN;
 import static org.eclipse.edc.issuerservice.issuance.database.DatabaseAttestationSource.ID_COLUMN;
@@ -35,8 +37,8 @@ import static org.eclipse.edc.issuerservice.issuance.database.DatabaseAttestatio
 
 /**
  * Creates {@link DatabaseAttestationSource}s from the configuration of an {@link AttestationDefinition}:
- * {@code dataSourceName}, {@code tableName}, {@code idColumn} (default {@code holder_id}) and {@code required} (default
- * {@code false}). The table must be one of the {@link AllowedAttestationTables}; for any other table, the source fails.
+ * {@code dataSourceName}, {@code tableName}, {@code columns}, {@code idColumn} (default {@code holder_id}) and
+ * {@code required} (default {@code false}). The table must be one of the {@link AllowedAttestationTables}; for any other table, the source fails.
  * This also covers attestation definitions that were created before the operator removed their table from the list.
  */
 public class DatabaseAttestationSourceFactory implements AttestationSourceFactory {
@@ -64,13 +66,26 @@ public class DatabaseAttestationSourceFactory implements AttestationSourceFactor
         var tableName = (String) configuration.get(TABLE_NAME);
         var idColumn = configuration.get(ID_COLUMN) instanceof String col && !col.isBlank() ? col : DEFAULT_ID_COLUMN;
 
+        var columns = columns(configuration.get(COLUMNS));
+
         var allowedTable = allowedTables.find(dataSourceName, tableName);
         if (allowedTable == null) {
             return context -> Result.failure("Attestation '%s' uses a table that is not enabled for database attestations".formatted(definition.getId()));
         }
 
         var query = new DatabaseAttestationQuery(dataSourceName, tableName, idColumn, allowedTable.participantColumn(),
-                definition.getParticipantContextId(), required);
+                definition.getParticipantContextId(), columns, required);
         return new DatabaseAttestationSource(query, objectMapperSupplier, dataSourceRegistry, queryExecutor, transactionContext);
+    }
+
+    /**
+     * Reads the {@code columns} list of the configuration. Entries that are not strings are skipped; a missing list
+     * yields an empty one, which the source rejects.
+     */
+    static List<String> columns(Object value) {
+        if (!(value instanceof List<?> list)) {
+            return List.of();
+        }
+        return list.stream().filter(String.class::isInstance).map(String.class::cast).toList();
     }
 }

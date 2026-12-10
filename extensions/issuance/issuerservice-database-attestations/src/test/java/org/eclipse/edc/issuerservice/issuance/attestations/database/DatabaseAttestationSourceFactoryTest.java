@@ -9,13 +9,14 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
- *       Metaform Systems Inc. - restrict database attestations to tables allowed by the operator
+ *       Metaform Systems Inc. - restrict database attestations to tables allowed by the operator, select only configured columns
  *
  */
 
 package org.eclipse.edc.issuerservice.issuance.attestations.database;
 
 import org.eclipse.edc.issuerservice.issuance.database.AllowedAttestationTables;
+import org.eclipse.edc.issuerservice.issuance.database.DatabaseAttestationQuery;
 import org.eclipse.edc.issuerservice.issuance.database.DatabaseAttestationSource;
 import org.eclipse.edc.issuerservice.issuance.database.DatabaseAttestationSourceFactory;
 import org.eclipse.edc.issuerservice.spi.issuance.model.AttestationDefinition;
@@ -53,6 +54,28 @@ class DatabaseAttestationSourceFactoryTest {
         var source = factory.createSource(createDefinition(configuration));
         assertThat(source).isInstanceOf(DatabaseAttestationSource.class);
         assertThat((DatabaseAttestationSource) source).extracting(DatabaseAttestationSource::isRequired).isEqualTo(true);
+    }
+
+    @Test
+    void createSource_readsColumns() {
+        Map<String, Object> configuration = Map.of("dataSourceName", "test-datasource",
+                "tableName", "foobar_table",
+                "columns", List.of("membership_type", "start_date"));
+        var source = factory.createSource(createDefinition(configuration));
+
+        assertThat(source).isInstanceOf(DatabaseAttestationSource.class)
+                .extracting("query")
+                .isEqualTo(new DatabaseAttestationQuery("test-datasource", "foobar_table", "holder_id", "participant_context_id",
+                        "participantContextId", List.of("membership_type", "start_date"), false));
+    }
+
+    @Test
+    void createSource_whenColumnsMissing_shouldFailOnExecute() {
+        Map<String, Object> configuration = Map.of("dataSourceName", "test-datasource",
+                "tableName", "foobar_table");
+        var source = factory.createSource(createDefinition(configuration));
+
+        assertThat(source.execute(new TestAttestationContext("holder-1", Map.of()))).isFailed().detail().contains("No columns");
     }
 
     @Test

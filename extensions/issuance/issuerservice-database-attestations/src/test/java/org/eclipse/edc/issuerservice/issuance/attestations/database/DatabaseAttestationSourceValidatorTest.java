@@ -9,7 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
- *       Metaform Systems Inc. - restrict database attestations to tables allowed by the operator
+ *       Metaform Systems Inc. - restrict database attestations to tables allowed by the operator, select only configured columns
  *
  */
 
@@ -157,6 +157,46 @@ class DatabaseAttestationSourceValidatorTest {
     }
 
     @Test
+    void validate_missingColumns_shouldFail() {
+        var definition = createDefinitionWithoutDefaults(Map.of("tableName", "membership_attestations", "dataSourceName", "barbaz"));
+
+        assertThat(validator.validate(definition)).isFailed().detail().contains("columns");
+        verifyNoInteractions(dataSourceRegistry, queryExecutor);
+    }
+
+    @Test
+    void validate_emptyColumns_shouldFail() {
+        var definition = createDefinition(Map.of("tableName", "membership_attestations", "dataSourceName", "barbaz", "columns", List.of()));
+
+        assertThat(validator.validate(definition)).isFailed().detail().contains("columns");
+        verifyNoInteractions(dataSourceRegistry, queryExecutor);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"*", "membership_type, id", "membership_type FROM membership_attestations; --", "t.membership_type", "\"membership_type\""})
+    void validate_invalidColumn_shouldFail(String column) {
+        var definition = createDefinition(Map.of("tableName", "membership_attestations", "dataSourceName", "barbaz", "columns", List.of(column)));
+
+        assertThat(validator.validate(definition)).isFailed().detail().contains("columns");
+        verifyNoInteractions(dataSourceRegistry, queryExecutor);
+    }
+
+    @Test
+    void validate_columnNotString_shouldFail() {
+        var definition = createDefinition(Map.of("tableName", "membership_attestations", "dataSourceName", "barbaz", "columns", List.of(42)));
+
+        assertThat(validator.validate(definition)).isFailed().detail().contains("columns");
+    }
+
+    @Test
+    void validate_duplicateColumn_shouldFail() {
+        var definition = createDefinition(Map.of("tableName", "membership_attestations", "dataSourceName", "barbaz",
+                "columns", List.of("membership_type", "MEMBERSHIP_TYPE")));
+
+        assertThat(validator.validate(definition)).isFailed().detail().contains("Duplicate");
+    }
+
+    @Test
     void validate_tableNotAllowed_shouldFail() {
         var definition = createDefinition(Map.of("tableName", "edc_holders", "dataSourceName", "barbaz"));
 
@@ -203,7 +243,7 @@ class DatabaseAttestationSourceValidatorTest {
 
         var queryCaptor = ArgumentCaptor.forClass(String.class);
         verify(queryExecutor).single(any(), anyBoolean(), any(), queryCaptor.capture());
-        assertThat(queryCaptor.getValue()).contains("custom_id").contains("participant_context_id").contains("membership_attestations");
+        assertThat(queryCaptor.getValue()).contains("custom_id").contains("participant_context_id").contains("membership_type").contains("membership_attestations");
     }
 
     @Test
@@ -250,6 +290,12 @@ class DatabaseAttestationSourceValidatorTest {
     }
 
     private AttestationDefinition createDefinition(Map<String, Object> configuration) {
+        var withColumns = new HashMap<String, Object>(configuration);
+        withColumns.putIfAbsent("columns", List.of("membership_type"));
+        return createDefinitionWithoutDefaults(withColumns);
+    }
+
+    private AttestationDefinition createDefinitionWithoutDefaults(Map<String, Object> configuration) {
         return AttestationDefinition.Builder.newInstance().id("att1")
                 .attestationType("database")
                 .participantContextId("participantContextId")

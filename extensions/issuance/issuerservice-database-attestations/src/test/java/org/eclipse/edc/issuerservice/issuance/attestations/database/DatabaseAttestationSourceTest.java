@@ -9,7 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
- *       Metaform Systems Inc. - restrict database attestations to tables allowed by the operator
+ *       Metaform Systems Inc. - restrict database attestations to tables allowed by the operator, select only configured columns
  *
  */
 
@@ -32,6 +32,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Map;
 
 import static org.eclipse.edc.junit.assertions.AbstractResultAssert.assertThat;
@@ -42,6 +43,7 @@ class DatabaseAttestationSourceTest {
 
     private static final String PARTICIPANT_COLUMN = "participant_context_id";
     private static final String PARTICIPANT_CONTEXT_ID = "participant-1";
+    private static final List<String> ALL_COLUMNS = List.of("membership_type", "holder_id", "participant_context_id", "membership_start_date", "id");
     private final String tableName = "membership_attestation";
     private DatabaseAttestationSource attestationSource;
     private PostgresqlStoreSetupExtension extension;
@@ -93,6 +95,35 @@ class DatabaseAttestationSourceTest {
         var result = attestationSource.execute(new TestAttestationContext("holder-2", Map.of()));
 
         assertThat(result).isFailed().detail().contains("holder-2");
+    }
+
+    @Test
+    void execute_selectsOnlyConfiguredColumns() {
+        var source = createSource(tableName, "holder_id", PARTICIPANT_CONTEXT_ID, List.of("membership_type"), true);
+
+        var map = source.execute(new TestAttestationContext("holder-1", Map.of()));
+
+        assertThat(map).isSucceeded()
+                .satisfies(m -> Assertions.assertThat(m).containsOnlyKeys("membership_type").containsEntry("membership_type", "0"));
+    }
+
+    @Test
+    void execute_noColumns_shouldFail() {
+        var source = createSource(tableName, "holder_id", PARTICIPANT_CONTEXT_ID, List.of(), true);
+
+        var result = source.execute(new TestAttestationContext("holder-1", Map.of()));
+
+        assertThat(result).isFailed().detail().contains("No columns");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"*", "membership_type, id", "id FROM edc_holders --"})
+    void execute_invalidColumn_shouldFail(String column) {
+        var source = createSource(tableName, "holder_id", PARTICIPANT_CONTEXT_ID, List.of(column), true);
+
+        var result = source.execute(new TestAttestationContext("holder-1", Map.of()));
+
+        assertThat(result).isFailed().detail().contains("column name");
     }
 
     @Test
@@ -159,8 +190,12 @@ class DatabaseAttestationSourceTest {
     }
 
     private DatabaseAttestationSource createSource(String tableName, String idColumn, String participantContextId, boolean required) {
+        return createSource(tableName, idColumn, participantContextId, ALL_COLUMNS, required);
+    }
+
+    private DatabaseAttestationSource createSource(String tableName, String idColumn, String participantContextId, List<String> columns, boolean required) {
         var query = new DatabaseAttestationQuery(extension.getDatasourceName(), tableName, idColumn, PARTICIPANT_COLUMN,
-                participantContextId, required);
+                participantContextId, columns, required);
         return new DatabaseAttestationSource(query,
                 ObjectMapper::new,
                 extension.getDataSourceRegistry(),

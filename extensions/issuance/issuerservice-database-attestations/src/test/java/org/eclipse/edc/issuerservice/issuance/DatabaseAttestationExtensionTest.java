@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -117,7 +118,7 @@ class DatabaseAttestationExtensionTest {
         return AttestationDefinition.Builder.newInstance().id("att1")
                 .attestationType(DATABASE_ATTESTATION_TYPE)
                 .participantContextId("participantContextId")
-                .configuration(Map.of("dataSourceName", dataSourceName, "tableName", tableName))
+                .configuration(Map.of("dataSourceName", dataSourceName, "tableName", tableName, "columns", List.of("membership_type")))
                 .build();
     }
 }

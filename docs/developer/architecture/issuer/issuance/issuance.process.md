@@ -269,6 +269,7 @@ require the following attestation definition:
     "dataSourceName": "default",
     "tableName": "onboarding",
     "idColumn": "holder_id",
+    "columns": ["signedDocuments", "onboardingDate"],
     "required": true
   }
 }
@@ -293,6 +294,9 @@ The attestation source reads the row whose `idColumn` holds the holder ID and wh
 participant context ID of the attestation definition, so a participant context never sees rows of another one. Without
 any allowed table, no database attestation definition can be created. Attestation definitions whose table is no longer
 allowed fail at issuance.
+
+Only the `columns` listed in the attestation definition are read, and each of them becomes a claim. The issuance process
+stores these claims, so list only the columns that the credential mappings and rules need.
 
 ##### The `AttestationPipeline` Service
 
