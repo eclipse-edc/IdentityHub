@@ -47,8 +47,9 @@ import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.q
  * before it deletes the participant context. This guard makes sure that this does not go wrong unnoticed:
  * <ul>
  *     <li>A participant context cannot be deleted while it has issuance processes that are not in a terminal state.</li>
- *     <li>A participant context cannot be created if issuer data exists for its ID. That data belongs to a participant
- *     context that had the same ID and was deleted, and the new participant context must not inherit it.</li>
+ *     <li>A participant context cannot be created if issuer data exists for its ID. That data was created before the
+ *     participant context, or belongs to a participant context that had the same ID and was deleted, and the new
+ *     participant context must not inherit it.</li>
  * </ul>
  */
 public class IssuerParticipantContextGuard implements ParticipantContextGuard {
@@ -99,8 +100,9 @@ public class IssuerParticipantContextGuard implements ParticipantContextGuard {
                     return result.mapEmpty();
                 }
                 if (result.getContent()) {
-                    return ServiceResult.conflict(("Cannot create participant context '%s': %s exist for this ID, which were left behind by a " +
-                            "participant context with the same ID that was deleted. Use another ID.")
+                    return ServiceResult.conflict(("Cannot create participant context '%s': %s exist for this ID. They were created before " +
+                            "the participant context, or left behind by a deleted one with the same ID, and a new participant context " +
+                            "must not take them over. Use another ID.")
                             .formatted(participantContextId, check.getKey()));
                 }
             }

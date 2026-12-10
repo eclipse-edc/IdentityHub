@@ -59,8 +59,9 @@ Although it does not delete the data, the IssuerService makes sure that deleting
   them before. As a consequence, the credentials that were issued by a deleted issuer cannot be verified anymore.
 - **IDs of deleted issuers cannot be reused while their data exists.** Creating a participant context is rejected with
   `409 Conflict` if issuance processes, holders, attestation definitions, credential definitions, records of issued
-  credentials or status list credentials exist for its ID. That data was left behind by a participant context with the
-  same ID that was deleted, and a new participant context must not inherit it. As issuance processes and records of
+  credentials or status list credentials exist for its ID. That data was created before the participant context,
+  or left behind by a participant context with the same ID that was deleted, and a new participant context must not
+  inherit it. As issuance processes and records of
   issued credentials cannot be deleted, the ID of an issuer that ever received a credential request cannot be used again.
 
 ## The holder side
