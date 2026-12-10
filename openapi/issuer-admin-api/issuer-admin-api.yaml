@@ -539,6 +539,59 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ApiErrorDetail"
+  /v1/participants/{participantContextId}/credentials/{credentialId}:
+    delete:
+      tags:
+      - Issuer Service Credentials Admin API
+      description: "Deletes a status list credential of the issuer. It is taken offline,\
+        \ so the credentials that have an entry on it cannot be verified anymore.\
+        \ Only status list credentials can be deleted: the issuer's records of the\
+        \ credentials it issued cannot."
+      operationId: deleteCredential
+      parameters:
+      - name: participantContextId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+      - name: credentialId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: The credential was deleted successfully.
+        "400":
+          description: "The credential is not a status list credential, so it cannot\
+            \ be deleted."
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApiErrorDetail"
+        "401":
+          description: "The request could not be completed, because either the authentication\
+            \ was missing or was not valid."
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApiErrorDetail"
+        "404":
+          description: The credential or the participant was not found.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApiErrorDetail"
   /v1/participants/{participantContextId}/credentials/{credentialId}/resume:
     post:
       tags:
