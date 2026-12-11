@@ -25,6 +25,7 @@ import org.eclipse.edc.identityhub.spi.verifiablecredentials.CredentialStatusChe
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VcStatus;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCredentialResource;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.store.CredentialStore;
+import org.eclipse.edc.identityhub.store.PagedQueryAnswer;
 import org.eclipse.edc.identityhub.transaction.TrackingTransactionContext;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.persistence.EdcPersistenceException;
@@ -34,6 +35,7 @@ import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.spi.result.ServiceResult;
 import org.eclipse.edc.spi.result.StoreResult;
 import org.eclipse.edc.transaction.spi.NoopTransactionContext;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -45,13 +47,12 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
@@ -107,7 +108,7 @@ class CredentialWatchdogTest {
         watchdog.run();
 
         // verify the store was queried with the proper filter expressions
-        verify(credentialStore).query(argThat(querySpec ->
+        verify(credentialStore, atLeastOnce()).query(argThat(querySpec ->
                 querySpec.getFilterExpression().size() == 2 &&
                         querySpec.getFilterExpression().get(0).toString().equals("state in " + ALLOWED_STATES)));
     }
@@ -124,8 +125,9 @@ class CredentialWatchdogTest {
 
     @Test
     void run_whenRequiresUpdate() {
-        var cred1 = createCredentialBuilder().build();
-        var cred2 = createCredentialBuilder().build();
+        // the credentials are checked in the order of their IDs
+        var cred1 = createCredentialBuilder().id("credential-1").build();
+        var cred2 = createCredentialBuilder().id("credential-2").build();
 
         storeHolds(cred1, cred2);
         when(credentialStatusCheckService.checkStatus(any()))
@@ -134,7 +136,8 @@ class CredentialWatchdogTest {
 
         watchdog.run();
 
-        verify(credentialStore).query(any());
+        // the participant context of the credentials, their only page, and the end of the participant contexts
+        verify(credentialStore, times(3)).query(any());
         verify(credentialStore, times(4)).queryForUpdate(any());
         verify(credentialStore).update(argThat(vcr -> vcr.getId().equals(cred1.getId())));
         verifyNoMoreInteractions(credentialStore);
@@ -151,7 +154,8 @@ class CredentialWatchdogTest {
                 .thenReturn(Result.success(ISSUED));
         watchdog.run();
 
-        verify(credentialStore).query(any());
+        // the participant context of the credentials, their only page, and the end of the participant contexts
+        verify(credentialStore, times(3)).query(any());
         verify(credentialStore, times(4)).queryForUpdate(any());
         verify(credentialStore).update(argThat(vcr -> vcr.getStateAsEnum() == VcStatus.ERROR));
         verifyNoMoreInteractions(credentialStore);
@@ -165,7 +169,7 @@ class CredentialWatchdogTest {
 
         watchdog.run();
 
-        verify(credentialStore).query(argThat(querySpec ->
+        verify(credentialStore, atLeastOnce()).query(argThat(querySpec ->
                 querySpec.getFilterExpression().get(0).getOperandRight() instanceof Collection<?> states && states.contains(VcStatus.ERROR.code())));
         verify(credentialStatusCheckService).checkStatus(cred);
         verify(credentialStore).update(argThat(vcr -> vcr.getId().equals(cred.getId()) && vcr.getStateAsEnum() == ISSUED));
@@ -219,7 +223,7 @@ class CredentialWatchdogTest {
         watchdog.run();
 
         // verify the store was queried with the proper filter expressions
-        verify(credentialStore).query(argThat(querySpec ->
+        verify(credentialStore, atLeastOnce()).query(argThat(querySpec ->
                 querySpec.getFilterExpression().size() == 2 &&
                         querySpec.getFilterExpression().get(0).toString().equals("state in " + ALLOWED_STATES)));
 
@@ -264,7 +268,7 @@ class CredentialWatchdogTest {
         watchdog.run();
 
         // verify the store was queried with the proper filter expressions
-        verify(credentialStore).query(argThat(querySpec ->
+        verify(credentialStore, atLeastOnce()).query(argThat(querySpec ->
                 querySpec.getFilterExpression().size() == 2 &&
                         querySpec.getFilterExpression().get(0).toString().equals("state in " + ALLOWED_STATES)));
 
@@ -332,7 +336,7 @@ class CredentialWatchdogTest {
         watchdog.run();
 
         // verify the store was queried with the proper filter expressions
-        verify(credentialStore).query(argThat(querySpec ->
+        verify(credentialStore, atLeastOnce()).query(argThat(querySpec ->
                 querySpec.getFilterExpression().size() == 2 &&
                         querySpec.getFilterExpression().get(0).toString().equals("state in " + ALLOWED_STATES)));
 
@@ -544,8 +548,9 @@ class CredentialWatchdogTest {
 
     @Test
     void run_whenCheckingOneCredentialFails_shouldCheckTheOthers() {
-        var failing = createCredentialBuilder().build();
-        var revoked = createCredentialBuilder().build();
+        // the credentials are checked in the order of their IDs
+        var failing = createCredentialBuilder().id("credential-1").build();
+        var revoked = createCredentialBuilder().id("credential-2").build();
         storeHolds(failing, revoked);
         when(credentialStatusCheckService.checkStatus(any()))
                 .thenThrow(new EdcPersistenceException("database unavailable"))
@@ -583,10 +588,10 @@ class CredentialWatchdogTest {
 
         watchdog.run();
 
-        // the credentials are fetched in the first transaction. Each one is reconciled in a transaction, and updated in
-        // another one of its own: if they shared a transaction, a failure on one of them would roll back the updates of
-        // all the others
-        assertThat(transactionsOfUpdates).containsExactly(3, 5);
+        // their participant context is looked up in the first transaction, and the credentials are fetched in the second
+        // one. Each one is reconciled in a transaction, and updated in another one of its own: if they shared a transaction,
+        // a failure on one of them would roll back the updates of all the others
+        assertThat(transactionsOfUpdates).containsExactly(4, 6);
     }
 
     @Test
@@ -629,9 +634,10 @@ class CredentialWatchdogTest {
 
         watchdog.run();
 
-        // the credential is read anew and locked in both of its transactions, the second of which updates it
-        assertThat(transactionsOfLocks).containsExactly(2, 3);
-        assertThat(transactionsOfUpdates).containsExactly(3);
+        // after its participant context is looked up and its page is fetched, the credential is read anew and locked in
+        // both of its transactions, the second of which updates it
+        assertThat(transactionsOfLocks).containsExactly(3, 4);
+        assertThat(transactionsOfUpdates).containsExactly(4);
         verify(credentialStore, times(2)).queryForUpdate(argThat(query -> query.getFilterExpression().contains(new Criterion("id", "=", credential.getId()))));
     }
 
@@ -698,37 +704,34 @@ class CredentialWatchdogTest {
         var credentials = IntStream.range(0, 250)
                 .mapToObj(i -> createCredentialBuilder().id("credential-%03d".formatted(i)).build())
                 .toList();
-        credentials.forEach(credential -> storedCredentials.put(credential.getId(), credential));
-        when(credentialStore.query(any())).thenAnswer(i -> StoreResult.success(page(credentials, i.getArgument(0))));
+        storeHolds(credentials.toArray(VerifiableCredentialResource[]::new));
 
         watchdog.run();
 
         verify(credentialStatusCheckService, times(250)).checkStatus(any());
     }
 
-    /**
-     * The page of the credentials that a store returns for the query: those matching its ID criterion, ordered by ID, up to
-     * its limit.
-     */
-    private List<VerifiableCredentialResource> page(List<VerifiableCredentialResource> credentials, QuerySpec query) {
-        var after = query.getFilterExpression().stream()
-                .filter(criterion -> criterion.getOperandLeft().equals("id") && criterion.getOperator().equals(">"))
-                .map(criterion -> criterion.getOperandRight().toString())
-                .findFirst()
-                .orElse("");
-        return credentials.stream()
-                .filter(credential -> credential.getId().compareTo(after) > 0)
-                .sorted(Comparator.comparing(VerifiableCredentialResource::getId))
-                .limit(query.getLimit())
+    @Test
+    void run_whenParticipantContextsHoldCredentialsWithTheSameIds_shouldCheckAll() {
+        // credential IDs are unique per participant context only
+        var credentials = Stream.of("participant-a", "participant-b")
+                .flatMap(participantContextId -> IntStream.range(0, 150)
+                        .mapToObj(i -> createCredentialBuilder().participantContextId(participantContextId).id("credential-%03d".formatted(i)).build()))
                 .toList();
+        storeHolds(credentials.toArray(VerifiableCredentialResource[]::new));
+
+        watchdog.run();
+
+        credentials.forEach(credential -> verify(credentialStatusCheckService).checkStatus(credential));
     }
 
     /**
      * Lets the store hold the given credentials: the watchdog finds them with its query, and reads each one anew by its ID.
      */
     private void storeHolds(VerifiableCredentialResource... credentials) {
-        Arrays.stream(credentials).forEach(credential -> storedCredentials.put(credential.getId(), credential));
-        when(credentialStore.query(any())).thenReturn(StoreResult.success(List.of(credentials)));
+        Arrays.stream(credentials).forEach(credential -> storedCredentials.put(keyOf(credential.getParticipantContextId(), credential.getId()), credential));
+        var answer = new PagedQueryAnswer<>(List.of(credentials), VerifiableCredentialResource::getParticipantContextId, VerifiableCredentialResource::getId);
+        when(credentialStore.query(any())).thenAnswer(i -> StoreResult.success(answer.apply(i.getArgument(0))));
     }
 
     private List<VerifiableCredentialResource> byId(QuerySpec query) {
@@ -736,11 +739,21 @@ class CredentialWatchdogTest {
         if (query == null) {
             return List.of();
         }
+        var participantContextId = operandOf(query, "participantContextId");
+        var id = operandOf(query, "id");
+        return Stream.ofNullable(storedCredentials.get(keyOf(participantContextId, id))).toList();
+    }
+
+    private @Nullable String operandOf(QuerySpec query, String field) {
         return query.getFilterExpression().stream()
-                .filter(criterion -> criterion.getOperandLeft().equals("id") && criterion.getOperator().equals("="))
-                .map(criterion -> storedCredentials.get(criterion.getOperandRight().toString()))
-                .filter(Objects::nonNull)
-                .toList();
+                .filter(criterion -> criterion.getOperandLeft().equals(field) && criterion.getOperator().equals("="))
+                .map(criterion -> criterion.getOperandRight().toString())
+                .findFirst()
+                .orElse(null);
+    }
+
+    private String keyOf(@Nullable String participantContextId, @Nullable String id) {
+        return participantContextId + "/" + id;
     }
 
     private VerifiableCredentialResource.Builder createExpiringCredential() {

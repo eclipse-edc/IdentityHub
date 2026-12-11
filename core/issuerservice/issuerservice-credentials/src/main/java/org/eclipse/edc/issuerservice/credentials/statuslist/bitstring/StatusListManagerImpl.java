@@ -10,6 +10,7 @@
  *  Contributors:
  *       Cofinity-X - initial API and implementation
  *       Metaform Systems Inc. - status list managers per status list type
+ *       Metaform Systems Inc. - page status list credentials per participant context
  *
  */
 
@@ -184,7 +185,8 @@ public class StatusListManagerImpl implements StatusListManager {
     public void renewExpiring(Duration within) {
         var deadline = clock.instant().plus(within);
         var expiring = new ArrayList<StatusListKey>();
-        QueryPages.forEachPage(allStatusLists(), PAGE_SIZE, this::query, VerifiableCredentialResource::getId,
+        QueryPages.forEachPageOfEachParticipantContext(allStatusLists(), PAGE_SIZE, this::query,
+                VerifiableCredentialResource::getParticipantContextId, VerifiableCredentialResource::getId,
                 page -> page.stream().filter(statusList -> expiresBefore(statusList, deadline))
                         .forEach(statusList -> expiring.add(new StatusListKey(statusList.getParticipantContextId(), statusList.getId()))));
 
