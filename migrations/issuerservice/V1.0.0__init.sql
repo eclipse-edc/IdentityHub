@@ -70,6 +70,10 @@ COMMENT ON COLUMN credential_resource.vc_format IS '0 = JSON-LD, 1 = JWT';
 COMMENT ON COLUMN credential_resource.verifiable_credential IS 'JSON-representation of the VerifiableCredential';
 
 CREATE INDEX IF NOT EXISTS credential_resource_participant_usage_state ON credential_resource (participant_context_id, usage, vc_state);
+-- status list credentials are resolved by their public URL, without a participant context
+CREATE INDEX IF NOT EXISTS credential_resource_usage_vc_id ON credential_resource (usage, (verifiable_credential ->> 'id'));
+-- the credentials of an issuance process are tracked by its ID in the metadata
+CREATE INDEX IF NOT EXISTS credential_resource_participant_usage_issuance_process ON credential_resource (participant_context_id, usage, (metadata ->> 'issuanceProcessId'));
 
 
 -- ---------------------------------------------------------------------------------------------------------------------
