@@ -15,13 +15,15 @@
 package org.eclipse.edc.identityhub.store.sql.credentials.schema.postgres;
 
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredential;
+import org.eclipse.edc.spi.query.Criterion;
+import org.eclipse.edc.sql.translation.FieldTranslator;
+import org.eclipse.edc.sql.translation.JsonArrayFieldTranslator;
 import org.eclipse.edc.sql.translation.JsonFieldTranslator;
+import org.eclipse.edc.sql.translation.SqlOperator;
+import org.eclipse.edc.sql.translation.WhereClause;
 import org.eclipse.edc.util.reflection.PathItem;
 
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Maps the canonical format of a {@link VerifiableCredential} onto its JSON representation
@@ -29,37 +31,31 @@ import java.util.Map;
  */
 public class CredentialJsonMapping extends JsonFieldTranslator {
 
-    private final Map<String, String> replacements = new HashMap<>();
+    private static final String CREDENTIAL_SUBJECT = "credentialSubject";
+
+    private final FieldTranslator credentialSubjectTranslator;
 
     public CredentialJsonMapping(String columnName) {
         super(columnName);
-        replacements.put("credentialSubject", PostgresDialectStatements.CREDENTIAL_SUBJECT_ALIAS);
+        credentialSubjectTranslator = new JsonArrayFieldTranslator("%s -> '%s'".formatted(columnName, CREDENTIAL_SUBJECT));
     }
 
     @Override
     public String getLeftOperand(List<PathItem> path, Class<?> type) {
         var stmt = super.getLeftOperand(path, type);
 
-
         if (path.stream().allMatch(p -> p.toString().equals("types"))) {
             return "(%s)::jsonb".formatted(stmt).replace("->>", "->");
         }
-
-        if (path.size() == 1) {
-            return stmt;
-        }
-        // the WHERE clause can't handle set-returning functions such as "json_array_elements". thus, we must use an alias
-        // in the FROM clause, and re-use the same alias in the WHERE clause, for example:
-        // SELECT * FROM credential_resource r, json_array_elements(r.verifiable_credential -> 'credentialSubject') subj WHERE subj ->> 'test-key' = 'test-val2';
-        var firstPathItem = path.get(0).toString();
-        var replacement = replacements.get(firstPathItem);
-        if (replacement != null) {
-            var newPath = new ArrayList<PathItem>();
-            path.stream().skip(1).forEach(newPath::add);
-            var newMapping = new JsonFieldTranslator(replacement);
-            return newMapping.getLeftOperand(newPath, type);
-        }
-
         return stmt;
+    }
+
+    @Override
+    public WhereClause toWhereClause(List<PathItem> path, Criterion criterion, SqlOperator operator) {
+        // credentialSubject is stored as a JSON array, so a criterion on one of its fields matches if any subject has it
+        if (path.size() > 1 && CREDENTIAL_SUBJECT.equals(path.get(0).toString())) {
+            return credentialSubjectTranslator.toWhereClause(path.subList(1, path.size()), criterion, operator);
+        }
+        return super.toWhereClause(path, criterion, operator);
     }
 }

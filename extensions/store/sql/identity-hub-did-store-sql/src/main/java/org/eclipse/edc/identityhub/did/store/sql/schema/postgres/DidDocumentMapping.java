@@ -15,7 +15,7 @@
 package org.eclipse.edc.identityhub.did.store.sql.schema.postgres;
 
 import org.eclipse.edc.identityhub.did.store.sql.DidResourceStatements;
-import org.eclipse.edc.sql.translation.JsonFieldTranslator;
+import org.eclipse.edc.sql.translation.JsonArrayFieldTranslator;
 import org.eclipse.edc.sql.translation.TranslationMapping;
 
 /**
@@ -30,8 +30,12 @@ public class DidDocumentMapping extends TranslationMapping {
 
     public DidDocumentMapping(DidResourceStatements statements) {
         add(FIELD_ID, statements.getIdColumn());
-        add(FIELD_SERVICE, new JsonFieldTranslator(FIELD_SERVICE));
-        add(FIELD_VERIFICATION_METHOD, new JsonFieldTranslator(FIELD_VERIFICATION_METHOD));
-        add(FIELD_AUTHENTICATION, FIELD_AUTHENTICATION);
+        add(FIELD_SERVICE, new JsonArrayFieldTranslator(arrayOf(statements, FIELD_SERVICE)));
+        add(FIELD_VERIFICATION_METHOD, new JsonArrayFieldTranslator(arrayOf(statements, FIELD_VERIFICATION_METHOD)));
+        add(FIELD_AUTHENTICATION, new JsonStringArrayFieldTranslator(arrayOf(statements, FIELD_AUTHENTICATION)));
+    }
+
+    private static String arrayOf(DidResourceStatements statements, String field) {
+        return "%s -> '%s'".formatted(statements.getDidDocumentColumn(), field);
     }
 }
