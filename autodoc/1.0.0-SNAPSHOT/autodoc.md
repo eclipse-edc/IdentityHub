@@ -36,31 +36,6 @@ Module `common-core`
 _None_
 
 ### Extensions
-#### Class: `org.eclipse.edc.identityhub.ScopeMappingExtension`
-**Name:** "Scope Mapping Extension"
-
-**Overview:**  Provides the in-memory default stores and the default {@link ScopeToCriterionTransformer},
- {@link SignatureSuiteRegistry} and {@link JwsSignerProvider}. Registers the validation rules for the self-issued
- tokens and the access tokens of DCP presentation requests, and caches the JSON-LD context documents that are bundled
- on the classpath.
-
-
-
-### Configuration
-
-| Key                                          | Required | Type     | Default | Pattern | Min | Max | Description                                                                                |
-| -------------------------------------------- | -------- | -------- | ------- | ------- | --- | --- | ------------------------------------------------------------------------------------------ |
-| `edc.identityhub.scope.<alias>.pattern`      | `*`      | `string` | ``      |         |     |     | The regular expression the scope string is matched against.                                |
-| `edc.identityhub.scope.<alias>.leftoperand`  | `*`      | `string` | ``      |         |     |     | The left operand of the resulting criterion, may reference regex capture groups (e.g. $1)  |
-| `edc.identityhub.scope.<alias>.operator`     | `*`      | `string` | ``      |         |     |     | The operator of the resulting criterion, e.g. 'contains'                                   |
-| `edc.identityhub.scope.<alias>.rightoperand` | `*`      | `string` | ``      |         |     |     | The right operand of the resulting criterion, may reference regex capture groups (e.g. $1) |
-
-#### Provided services
-- `org.eclipse.edc.identityhub.spi.transformation.ScopeMappingRegistry`
-
-#### Referenced (injected) services
-_None_
-
 #### Class: `org.eclipse.edc.identityhub.DiscriminatorMappingExtension`
 **Name:** "Discriminator Mapping Extension"
 
@@ -120,6 +95,31 @@ _None_
 - `org.eclipse.edc.identityhub.spi.transformation.DiscriminatorMappingRegistry` (required)
 - `org.eclipse.edc.identityhub.spi.transformation.ScopeMappingRegistry` (required)
 - `org.eclipse.edc.spi.system.ExecutorInstrumentation` (required)
+
+#### Class: `org.eclipse.edc.identityhub.ScopeMappingExtension`
+**Name:** "Scope Mapping Extension"
+
+**Overview:**  Provides the in-memory default stores and the default {@link ScopeToCriterionTransformer},
+ {@link SignatureSuiteRegistry} and {@link JwsSignerProvider}. Registers the validation rules for the self-issued
+ tokens and the access tokens of DCP presentation requests, and caches the JSON-LD context documents that are bundled
+ on the classpath.
+
+
+
+### Configuration
+
+| Key                                          | Required | Type     | Default | Pattern | Min | Max | Description                                                                                |
+| -------------------------------------------- | -------- | -------- | ------- | ------- | --- | --- | ------------------------------------------------------------------------------------------ |
+| `edc.identityhub.scope.<alias>.pattern`      | `*`      | `string` | ``      |         |     |     | The regular expression the scope string is matched against.                                |
+| `edc.identityhub.scope.<alias>.leftoperand`  | `*`      | `string` | ``      |         |     |     | The left operand of the resulting criterion, may reference regex capture groups (e.g. $1)  |
+| `edc.identityhub.scope.<alias>.operator`     | `*`      | `string` | ``      |         |     |     | The operator of the resulting criterion, e.g. 'contains'                                   |
+| `edc.identityhub.scope.<alias>.rightoperand` | `*`      | `string` | ``      |         |     |     | The right operand of the resulting criterion, may reference regex capture groups (e.g. $1) |
+
+#### Provided services
+- `org.eclipse.edc.identityhub.spi.transformation.ScopeMappingRegistry`
+
+#### Referenced (injected) services
+_None_
 
 Module `credential-definition-api`
 ----------------------------------
@@ -458,29 +458,6 @@ Module `dcp-issuer-core`
 _None_
 
 ### Extensions
-#### Class: `org.eclipse.edc.identityhub.protocols.dcp.issuer.DcpIssuerProfilesExtension`
-**Name:** "DCP Issuer Profiles Extension"
-
-**Overview:**  Provides the {@link DcpIssuerProfiles} of the issuer. It is an extension of its own, so that the services that
- validate credential definitions against the profiles do not depend on the services of the DCP issuer, which in turn
- depend on them.
-
-
-
-### Configuration
-
-| Key                      | Required | Type     | Default | Pattern | Min | Max | Description                                                                                                                                                                                                                                                                                                                                                                                |
-| ------------------------ | -------- | -------- | ------- | ------- | --- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `edc.issuer.dcp.profile` |          | `string` | ``      |         |     |     | Comma-separated list of the DCP profiles the issuer supports, e.g. 'vc20-bssl/jwt' (VCDM 2.0 Bitstring Status List) or 'vc11-sl2021/jwt' (VCDM 1.1 StatusList2021). Each credential definition has one of them, which determines the format of its credentials and the kind of status list that holds their status. If omitted, all registered profiles that can be handled are supported. |
-
-#### Provided services
-- `org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerProfiles`
-
-#### Referenced (injected) services
-- `org.eclipse.edc.identityhub.protocols.dcp.spi.DcpProfileRegistry` (required)
-- `org.eclipse.edc.issuerservice.spi.issuance.generator.CredentialGeneratorRegistry` (required)
-- `org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListManagerRegistry` (required)
-
 #### Class: `org.eclipse.edc.identityhub.protocols.dcp.issuer.DcpIssuerCoreExtension`
 **Name:** "DCP Issuer Core Extension"
 
@@ -534,6 +511,29 @@ _None_
 - `org.eclipse.edc.jwt.validation.jti.JtiValidationStore` (optional)
 - `org.eclipse.edc.spi.telemetry.Telemetry` (required)
 - `org.eclipse.edc.issuerservice.spi.issuance.events.IssuanceObservable` (required)
+
+#### Class: `org.eclipse.edc.identityhub.protocols.dcp.issuer.DcpIssuerProfilesExtension`
+**Name:** "DCP Issuer Profiles Extension"
+
+**Overview:**  Provides the {@link DcpIssuerProfiles} of the issuer. It is an extension of its own, so that the services that
+ validate credential definitions against the profiles do not depend on the services of the DCP issuer, which in turn
+ depend on them.
+
+
+
+### Configuration
+
+| Key                      | Required | Type     | Default | Pattern | Min | Max | Description                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------ | -------- | -------- | ------- | ------- | --- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `edc.issuer.dcp.profile` |          | `string` | ``      |         |     |     | Comma-separated list of the DCP profiles the issuer supports, e.g. 'vc20-bssl/jwt' (VCDM 2.0 Bitstring Status List) or 'vc11-sl2021/jwt' (VCDM 1.1 StatusList2021). Each credential definition has one of them, which determines the format of its credentials and the kind of status list that holds their status. If omitted, all registered profiles that can be handled are supported. |
+
+#### Provided services
+- `org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerProfiles`
+
+#### Referenced (injected) services
+- `org.eclipse.edc.identityhub.protocols.dcp.spi.DcpProfileRegistry` (required)
+- `org.eclipse.edc.issuerservice.spi.issuance.generator.CredentialGeneratorRegistry` (required)
+- `org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListManagerRegistry` (required)
 
 Module `did-api`
 ----------------
@@ -921,24 +921,6 @@ Module `identity-hub-did`
 _None_
 
 ### Extensions
-#### Class: `org.eclipse.edc.identityhub.did.defaults.DidDefaultServicesExtension`
-**Name:** "DID Default Services Extension"
-
-**Overview:**  Provides the {@link DidDocumentService} and the {@link DidDocumentPublisherRegistry}. The service is subscribed to
- {@link ParticipantContextUpdated}, {@link KeyPairActivated} and {@link KeyPairRevoked} events, to keep the DID
- documents of a participant context and their publication in line with its state and its key pairs.
-
-
-
-### Configuration_None_
-
-#### Provided services
-- `org.eclipse.edc.identityhub.spi.did.store.DidResourceStore`
-- `org.eclipse.edc.identityhub.spi.did.DidWebParser`
-
-#### Referenced (injected) services
-- `org.eclipse.edc.spi.query.CriterionOperatorRegistry` (required)
-
 #### Class: `org.eclipse.edc.identityhub.did.DidServicesExtension`
 **Name:** "DID Service Extension"
 
@@ -961,6 +943,24 @@ _None_
 - `org.eclipse.edc.keys.spi.KeyParserRegistry` (required)
 - `org.eclipse.edc.participantcontext.spi.store.ParticipantContextStore` (required)
 - `org.eclipse.edc.spi.telemetry.Telemetry` (required)
+
+#### Class: `org.eclipse.edc.identityhub.did.defaults.DidDefaultServicesExtension`
+**Name:** "DID Default Services Extension"
+
+**Overview:**  Provides the {@link DidDocumentService} and the {@link DidDocumentPublisherRegistry}. The service is subscribed to
+ {@link ParticipantContextUpdated}, {@link KeyPairActivated} and {@link KeyPairRevoked} events, to keep the DID
+ documents of a participant context and their publication in line with its state and its key pairs.
+
+
+
+### Configuration_None_
+
+#### Provided services
+- `org.eclipse.edc.identityhub.spi.did.store.DidResourceStore`
+- `org.eclipse.edc.identityhub.spi.did.DidWebParser`
+
+#### Referenced (injected) services
+- `org.eclipse.edc.spi.query.CriterionOperatorRegistry` (required)
 
 Module `identity-hub-did-store-sql`
 -----------------------------------
@@ -1076,6 +1076,31 @@ Module `identity-hub-keypairs-transit`
 _None_
 
 ### Extensions
+#### Class: `org.eclipse.edc.identityhub.keypairs.TransitKeyPairServiceExtension`
+**Name:** "Hashicorp Transit KeyPair Service Extension"
+
+**Overview:**  Provides the {@link TransitEngine} for the HashiCorp Vault at {@code edc.vault.hashicorp.url}, and a
+ {@link JwsSignerProvider} that signs with the keys in it. Only loaded if {@code edc.feature.keypairs} is set to
+ {@code transit}.
+
+
+
+**Feature:** `edc.feature.keypairs=transit`
+
+### Configuration_None_
+
+#### Provided services
+- `org.eclipse.edc.identityhub.spi.keypair.KeyPairService`
+
+#### Referenced (injected) services
+- `org.eclipse.edc.identityhub.spi.keypair.store.KeyPairResourceStore` (required)
+- `org.eclipse.edc.spi.event.EventRouter` (required)
+- `org.eclipse.edc.transaction.spi.TransactionContext` (required)
+- `org.eclipse.edc.participantcontext.spi.store.ParticipantContextStore` (required)
+- `org.eclipse.edc.identityhub.spi.keypair.events.KeyPairObservable` (required)
+- `org.eclipse.edc.identityhub.transit.TransitEngine` (required)
+- `java.time.Clock` (required)
+
 #### Class: `org.eclipse.edc.identityhub.TransitSecurityExtension`
 **Name:** "Hashicorp Transit Security Extension"
 
@@ -1102,31 +1127,6 @@ _None_
 - `org.eclipse.edc.http.spi.EdcHttpClient` (required)
 - `org.eclipse.edc.spi.types.TypeManager` (required)
 
-#### Class: `org.eclipse.edc.identityhub.keypairs.TransitKeyPairServiceExtension`
-**Name:** "Hashicorp Transit KeyPair Service Extension"
-
-**Overview:**  Provides the {@link TransitEngine} for the HashiCorp Vault at {@code edc.vault.hashicorp.url}, and a
- {@link JwsSignerProvider} that signs with the keys in it. Only loaded if {@code edc.feature.keypairs} is set to
- {@code transit}.
-
-
-
-**Feature:** `edc.feature.keypairs=transit`
-
-### Configuration_None_
-
-#### Provided services
-- `org.eclipse.edc.identityhub.spi.keypair.KeyPairService`
-
-#### Referenced (injected) services
-- `org.eclipse.edc.identityhub.spi.keypair.store.KeyPairResourceStore` (required)
-- `org.eclipse.edc.spi.event.EventRouter` (required)
-- `org.eclipse.edc.transaction.spi.TransactionContext` (required)
-- `org.eclipse.edc.participantcontext.spi.store.ParticipantContextStore` (required)
-- `org.eclipse.edc.identityhub.spi.keypair.events.KeyPairObservable` (required)
-- `org.eclipse.edc.identityhub.transit.TransitEngine` (required)
-- `java.time.Clock` (required)
-
 Module `identity-hub-participants`
 ----------------------------------
 **Artifact:** org.eclipse.edc:identity-hub-participants:1.0.0-SNAPSHOT
@@ -1137,29 +1137,6 @@ Module `identity-hub-participants`
 _None_
 
 ### Extensions
-#### Class: `org.eclipse.edc.identityhub.participantcontext.ParticipantContextCoordinatorExtension`
-**Name:** "ParticipantContext Coordinator Extension"
-
-**Overview:**  Subscribes the {@link ParticipantContextEventCoordinator} to {@link ParticipantContextCreated} and
- {@link ParticipantContextDeleting} events. The coordinator creates the DID document and the key pairs of a
- participant context that is created, and deletes the DID document and revokes the key pairs of one that is about to be
- deleted.
-
-
-
-### Configuration_None_
-
-#### Provided services
-_None_
-
-#### Referenced (injected) services
-- `org.eclipse.edc.identityhub.spi.did.DidDocumentService` (required)
-- `org.eclipse.edc.identityhub.spi.keypair.KeyPairService` (required)
-- `java.time.Clock` (required)
-- `org.eclipse.edc.spi.event.EventRouter` (required)
-- `org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService` (required)
-- `org.eclipse.edc.spi.telemetry.Telemetry` (required)
-
 #### Class: `org.eclipse.edc.identityhub.participantcontext.ParticipantContextExtension`
 **Name:** "ParticipantContext Extension"
 
@@ -1188,6 +1165,29 @@ _None_
 - `org.eclipse.edc.participantcontext.spi.config.service.ParticipantContextConfigService` (required)
 - `org.eclipse.edc.spi.telemetry.Telemetry` (required)
 - `org.eclipse.edc.spi.monitor.Monitor` (required)
+
+#### Class: `org.eclipse.edc.identityhub.participantcontext.ParticipantContextCoordinatorExtension`
+**Name:** "ParticipantContext Coordinator Extension"
+
+**Overview:**  Subscribes the {@link ParticipantContextEventCoordinator} to {@link ParticipantContextCreated} and
+ {@link ParticipantContextDeleting} events. The coordinator creates the DID document and the key pairs of a
+ participant context that is created, and deletes the DID document and revokes the key pairs of one that is about to be
+ deleted.
+
+
+
+### Configuration_None_
+
+#### Provided services
+_None_
+
+#### Referenced (injected) services
+- `org.eclipse.edc.identityhub.spi.did.DidDocumentService` (required)
+- `org.eclipse.edc.identityhub.spi.keypair.KeyPairService` (required)
+- `java.time.Clock` (required)
+- `org.eclipse.edc.spi.event.EventRouter` (required)
+- `org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService` (required)
+- `org.eclipse.edc.spi.telemetry.Telemetry` (required)
 
 Module `identityhub-api-authentication`
 ---------------------------------------
@@ -1569,38 +1569,6 @@ Module `issuerservice-credentials`
 _None_
 
 ### Extensions
-#### Class: `org.eclipse.edc.issuerservice.credentials.CredentialDefaultServiceExtension`
-**Name:** "Issuer Service Credential Default Services"
-
-**Overview:**  Provides the {@link StatusListInfoFactoryRegistry} and the {@link StatusListManagerRegistry}, with a
- {@link StatusListManagerImpl} for Bitstring Status List and one for StatusList2021. Their status list credentials that are about to
- expire are renewed periodically, unless the configured renewal period is 0 or less.
-
-
-
-### Configuration
-
-| Key                                       | Required | Type     | Default    | Pattern | Min | Max | Description                                                                                                                      |
-| ----------------------------------------- | -------- | -------- | ---------- | ------- | --- | --- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `edc.issuer.statuslist.bitstring.size`    | `*`      | `string` | `131072`   |         |     |     | The number of entries of a status list. A lower value than the minimum of the W3C Bitstring Status List, 131072, is raised to it |
-| `edc.issuer.statuslist.validity`          | `*`      | `string` | `31536000` |         |     |     | How long a status list credential is valid after it was signed, in seconds                                                       |
-| `edc.issuer.statuslist.renewal.period`    | `*`      | `string` | `86400`    |         |     |     | How often status list credentials that are about to expire are renewed, in seconds. 0 or less deactivates the renewal            |
-| `edc.issuer.statuslist.renewal.threshold` | `*`      | `string` | `2592000`  |         |     |     | How long before it expires a status list credential is renewed, in seconds                                                       |
-
-#### Provided services
-- `org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListInfoFactoryRegistry`
-- `org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListManagerRegistry`
-
-#### Referenced (injected) services
-- `org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListCredentialPublisher` (required)
-- `org.eclipse.edc.transaction.spi.TransactionContext` (required)
-- `org.eclipse.edc.identityhub.spi.verifiablecredentials.store.CredentialStore` (required)
-- `org.eclipse.edc.issuerservice.spi.issuance.generator.CredentialGeneratorRegistry` (required)
-- `org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService` (required)
-- `java.time.Clock` (required)
-- `org.eclipse.edc.spi.system.ExecutorInstrumentation` (required)
-- `org.eclipse.edc.spi.monitor.Monitor` (required)
-
 #### Class: `org.eclipse.edc.issuerservice.credentials.CredentialServiceExtension`
 **Name:** "Issuer Service Credential Service"
 
@@ -1632,6 +1600,38 @@ _None_
 - `org.eclipse.edc.jsonld.spi.JsonLd` (required)
 - `java.time.Clock` (required)
 - `org.eclipse.edc.spi.event.EventRouter` (required)
+
+#### Class: `org.eclipse.edc.issuerservice.credentials.CredentialDefaultServiceExtension`
+**Name:** "Issuer Service Credential Default Services"
+
+**Overview:**  Provides the {@link StatusListInfoFactoryRegistry} and the {@link StatusListManagerRegistry}, with a
+ {@link StatusListManagerImpl} for Bitstring Status List and one for StatusList2021. Their status list credentials that are about to
+ expire are renewed periodically, unless the configured renewal period is 0 or less.
+
+
+
+### Configuration
+
+| Key                                       | Required | Type     | Default    | Pattern | Min | Max | Description                                                                                                                      |
+| ----------------------------------------- | -------- | -------- | ---------- | ------- | --- | --- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `edc.issuer.statuslist.bitstring.size`    | `*`      | `string` | `131072`   |         |     |     | The number of entries of a status list. A lower value than the minimum of the W3C Bitstring Status List, 131072, is raised to it |
+| `edc.issuer.statuslist.validity`          | `*`      | `string` | `31536000` |         |     |     | How long a status list credential is valid after it was signed, in seconds                                                       |
+| `edc.issuer.statuslist.renewal.period`    | `*`      | `string` | `86400`    |         |     |     | How often status list credentials that are about to expire are renewed, in seconds. 0 or less deactivates the renewal            |
+| `edc.issuer.statuslist.renewal.threshold` | `*`      | `string` | `2592000`  |         |     |     | How long before it expires a status list credential is renewed, in seconds                                                       |
+
+#### Provided services
+- `org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListInfoFactoryRegistry`
+- `org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListManagerRegistry`
+
+#### Referenced (injected) services
+- `org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListCredentialPublisher` (required)
+- `org.eclipse.edc.transaction.spi.TransactionContext` (required)
+- `org.eclipse.edc.identityhub.spi.verifiablecredentials.store.CredentialStore` (required)
+- `org.eclipse.edc.issuerservice.spi.issuance.generator.CredentialGeneratorRegistry` (required)
+- `org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService` (required)
+- `java.time.Clock` (required)
+- `org.eclipse.edc.spi.system.ExecutorInstrumentation` (required)
+- `org.eclipse.edc.spi.monitor.Monitor` (required)
 
 Module `issuerservice-database-attestations`
 --------------------------------------------
@@ -1816,6 +1816,28 @@ _None_
 - `org.eclipse.edc.identityhub.protocols.dcp.issuer.spi.DcpIssuerProfiles` (required)
 - `org.eclipse.edc.issuerservice.spi.issuance.events.IssuanceObservable` (required)
 
+#### Class: `org.eclipse.edc.issuerservice.issuance.IssuerParticipantContextGuardExtension`
+**Name:** "Issuer Participant Context Guard Extension"
+
+**Overview:**  Provides the {@link IssuanceProcessService} and the {@link IssuanceProcessManager}, and starts and stops the latter's
+ state machine with the runtime. The state machine is configured under {@code edc.issuer.issuance}.
+
+
+
+### Configuration_None_
+
+#### Provided services
+_None_
+
+#### Referenced (injected) services
+- `org.eclipse.edc.identityhub.spi.participantcontext.ParticipantContextGuardRegistry` (required)
+- `org.eclipse.edc.issuerservice.spi.issuance.process.store.IssuanceProcessStore` (required)
+- `org.eclipse.edc.issuerservice.spi.holder.store.HolderStore` (required)
+- `org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationDefinitionStore` (required)
+- `org.eclipse.edc.issuerservice.spi.issuance.credentialdefinition.store.CredentialDefinitionStore` (required)
+- `org.eclipse.edc.identityhub.spi.verifiablecredentials.store.CredentialStore` (required)
+- `org.eclipse.edc.transaction.spi.TransactionContext` (required)
+
 #### Class: `org.eclipse.edc.issuerservice.issuance.CredentialDefinitionServiceExtension`
 **Name:** "IssuerService Credential Definition Service Extension"
 
@@ -1867,28 +1889,6 @@ _None_
 - `java.time.Clock` (required)
 - `org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService` (required)
 - `org.eclipse.edc.spi.event.EventRouter` (required)
-
-#### Class: `org.eclipse.edc.issuerservice.issuance.IssuerParticipantContextGuardExtension`
-**Name:** "Issuer Participant Context Guard Extension"
-
-**Overview:**  Provides the {@link IssuanceProcessService} and the {@link IssuanceProcessManager}, and starts and stops the latter's
- state machine with the runtime. The state machine is configured under {@code edc.issuer.issuance}.
-
-
-
-### Configuration_None_
-
-#### Provided services
-_None_
-
-#### Referenced (injected) services
-- `org.eclipse.edc.identityhub.spi.participantcontext.ParticipantContextGuardRegistry` (required)
-- `org.eclipse.edc.issuerservice.spi.issuance.process.store.IssuanceProcessStore` (required)
-- `org.eclipse.edc.issuerservice.spi.holder.store.HolderStore` (required)
-- `org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationDefinitionStore` (required)
-- `org.eclipse.edc.issuerservice.spi.issuance.credentialdefinition.store.CredentialDefinitionStore` (required)
-- `org.eclipse.edc.identityhub.spi.verifiablecredentials.store.CredentialStore` (required)
-- `org.eclipse.edc.transaction.spi.TransactionContext` (required)
 
 Module `issuerservice-issuance-rules`
 -------------------------------------
@@ -2199,6 +2199,25 @@ Module `sts-api`
 _None_
 
 ### Extensions
+#### Class: `org.eclipse.edc.api.iam.decentralizedclaims.sts.SecureTokenServiceApiExtension`
+**Name:** "Secure Token Service API"
+
+**Overview:**  Configures the {@link IdentityHubApiContext#STS} web context from the {@code web.http.sts.*} settings: registers its
+ port mapping, binds it to the configured host, if any, and registers the versions of the STS API with the
+ {@link ApiVersionService}.
+
+
+
+### Configuration_None_
+
+#### Provided services
+_None_
+
+#### Referenced (injected) services
+- `org.eclipse.edc.iam.decentralizedclaims.sts.spi.service.StsAccountService` (required)
+- `org.eclipse.edc.iam.decentralizedclaims.sts.spi.service.StsClientTokenGeneratorService` (required)
+- `org.eclipse.edc.web.spi.WebService` (required)
+
 #### Class: `org.eclipse.edc.api.iam.decentralizedclaims.sts.StsApiConfigurationExtension`
 **Name:** "Secure Token Service API configuration"
 
@@ -2224,25 +2243,6 @@ _None_
 - `org.eclipse.edc.spi.types.TypeManager` (required)
 - `org.eclipse.edc.spi.system.apiversion.ApiVersionService` (required)
 - `org.eclipse.edc.web.jetty.JettyService` (optional)
-
-#### Class: `org.eclipse.edc.api.iam.decentralizedclaims.sts.SecureTokenServiceApiExtension`
-**Name:** "Secure Token Service API"
-
-**Overview:**  Configures the {@link IdentityHubApiContext#STS} web context from the {@code web.http.sts.*} settings: registers its
- port mapping, binds it to the configured host, if any, and registers the versions of the STS API with the
- {@link ApiVersionService}.
-
-
-
-### Configuration_None_
-
-#### Provided services
-_None_
-
-#### Referenced (injected) services
-- `org.eclipse.edc.iam.decentralizedclaims.sts.spi.service.StsAccountService` (required)
-- `org.eclipse.edc.iam.decentralizedclaims.sts.spi.service.StsClientTokenGeneratorService` (required)
-- `org.eclipse.edc.web.spi.WebService` (required)
 
 Module `sts-client-store-sql`
 -----------------------------
@@ -2306,6 +2306,26 @@ _None_
 #### Referenced (injected) services
 - `org.eclipse.edc.spi.query.CriterionOperatorRegistry` (required)
 
+#### Class: `org.eclipse.edc.iam.decentralizedclaims.sts.StsClientTokenGeneratorExtension`
+**Name:** "STS Client Token Generator Extension"
+
+**Overview:**  Provides the {@link EmbeddedSecureTokenService} as default {@link ParticipantSecureTokenService}, so that Self-Issued
+ ID tokens are created in this runtime. Their validity is configured with {@code edc.iam.sts.token.expiration}.
+
+
+
+### Configuration
+
+| Key                            | Required | Type     | Default | Pattern | Min | Max | Description                                                         |
+| ------------------------------ | -------- | -------- | ------- | ------- | --- | --- | ------------------------------------------------------------------- |
+| `edc.iam.sts.token.expiration` | `*`      | `string` | `5`     |         |     |     | Self-issued ID Token expiration in minutes. By default is 5 minutes |
+
+#### Provided services
+- `org.eclipse.edc.iam.decentralizedclaims.sts.spi.service.StsClientTokenGeneratorService`
+
+#### Referenced (injected) services
+- `org.eclipse.edc.identityhub.spi.authentication.ParticipantSecureTokenService` (required)
+
 #### Class: `org.eclipse.edc.iam.decentralizedclaims.sts.EmbeddedStsServiceExtension`
 **Name:** "Local (embedded) STS Account Service Extension"
 
@@ -2329,26 +2349,6 @@ _None_
 - `org.eclipse.edc.transaction.spi.TransactionContext` (required)
 - `org.eclipse.edc.identityhub.spi.keypair.KeyPairService` (required)
 - `org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService` (required)
-
-#### Class: `org.eclipse.edc.iam.decentralizedclaims.sts.StsClientTokenGeneratorExtension`
-**Name:** "STS Client Token Generator Extension"
-
-**Overview:**  Provides the {@link EmbeddedSecureTokenService} as default {@link ParticipantSecureTokenService}, so that Self-Issued
- ID tokens are created in this runtime. Their validity is configured with {@code edc.iam.sts.token.expiration}.
-
-
-
-### Configuration
-
-| Key                            | Required | Type     | Default | Pattern | Min | Max | Description                                                         |
-| ------------------------------ | -------- | -------- | ------- | ------- | --- | --- | ------------------------------------------------------------------- |
-| `edc.iam.sts.token.expiration` | `*`      | `string` | `5`     |         |     |     | Self-issued ID Token expiration in minutes. By default is 5 minutes |
-
-#### Provided services
-- `org.eclipse.edc.iam.decentralizedclaims.sts.spi.service.StsClientTokenGeneratorService`
-
-#### Referenced (injected) services
-- `org.eclipse.edc.identityhub.spi.authentication.ParticipantSecureTokenService` (required)
 
 Module `test-attestations`
 --------------------------
