@@ -10,6 +10,7 @@
  *  Contributors:
  *       Cofinity-X - initial API and implementation
  *       Metaform Systems Inc. - deleting credentials
+ *       Metaform Systems Inc. - authorize list requests once per participant context
  *
  */
 
@@ -43,7 +44,7 @@ import java.util.Collection;
 public interface IssuerCredentialsAdminApi {
 
 
-    @Operation(description = "Query credentials, possibly across multiple participants.",
+    @Operation(description = "Query the credentials of a participant context. A limit above 1000 is reduced to 1000.",
             operationId = "queryCredentials",
             requestBody = @RequestBody(content = @Content(schema = @Schema(implementation = QuerySpec.class), mediaType = "application/json")),
             responses = {

@@ -21,6 +21,7 @@ import org.eclipse.edc.identityhub.api.Versions;
 import org.eclipse.edc.identityhub.api.keypair.validation.KeyDescriptorValidator;
 import org.eclipse.edc.identityhub.spi.keypair.KeyPairService;
 import org.eclipse.edc.identityhub.spi.keypair.model.KeyPairResource;
+import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyDescriptor;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyPairUsage;
 import org.eclipse.edc.junit.annotations.ApiTest;
@@ -39,7 +40,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.IntStream;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,7 +49,6 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -166,26 +165,63 @@ class KeyPairResourceApiControllerTest extends RestControllerTestBase {
     }
 
     @Test
-    void findForParticipant_moreThanOnePage() {
-        var firstPage = IntStream.range(0, 100).mapToObj(i -> createKeyPair().id("id-%03d".formatted(i)).build()).toList();
-        var lastKeyPair = createKeyPair().id("id-100").build();
-        when(keyPairService.query(any()))
-                .thenReturn(ServiceResult.success(firstPage))
-                .thenReturn(ServiceResult.success(List.of(lastKeyPair)));
+    void findForParticipant_defaultPage() {
+        when(keyPairService.query(any())).thenReturn(ServiceResult.success(List.of()));
 
-        var found = baseRequest()
+        baseRequest()
                 .get("")
                 .then()
-                .statusCode(200)
-                .log().ifError()
-                .extract().body().as(KeyPairResource[].class);
-        assertThat(found).hasSize(101);
+                .log().ifValidationFails()
+                .statusCode(200);
 
+        verify(keyPairService).query(argThat(q -> q.getOffset() == 0 && q.getLimit() == QuerySpec.DEFAULT_PAGE_SIZE && "id".equals(q.getSortField())));
+    }
+
+    @Test
+    void findForParticipant_withOffsetAndLimit() {
+        var keyPair = createKeyPair().build();
+        when(keyPairService.query(any())).thenReturn(ServiceResult.success(List.of(keyPair)));
+
+        var found = baseRequest()
+                .get("?offset=100&limit=10")
+                .then()
+                .log().ifValidationFails()
+                .statusCode(200)
+                .extract().body().as(KeyPairResource[].class);
+
+        assertThat(found).hasSize(1);
         var captor = ArgumentCaptor.forClass(QuerySpec.class);
-        verify(keyPairService, times(2)).query(captor.capture());
-        assertThat(captor.getAllValues().get(1).getFilterExpression()).containsExactlyInAnyOrder(
-                new Criterion("participantContextId", "=", PARTICIPANT_ID),
-                new Criterion("id", ">", "id-099"));
+        verify(keyPairService).query(captor.capture());
+        assertThat(captor.getValue().getOffset()).isEqualTo(100);
+        assertThat(captor.getValue().getLimit()).isEqualTo(10);
+        assertThat(captor.getValue().getFilterExpression()).containsExactly(new Criterion("participantContextId", "=", PARTICIPANT_ID));
+        verify(authService).authorize(any(), eq(PARTICIPANT_ID), eq(PARTICIPANT_ID), eq(IdentityHubParticipantContext.class));
+    }
+
+    @Test
+    void findForParticipant_limitAboveMaximum_reducedToMaximum() {
+        when(keyPairService.query(any())).thenReturn(ServiceResult.success(List.of()));
+
+        baseRequest()
+                .get("?limit=1001")
+                .then()
+                .log().ifValidationFails()
+                .statusCode(200);
+
+        verify(keyPairService).query(argThat(q -> q.getLimit() == 1000));
+    }
+
+    @Test
+    void findForParticipant_notAuthorized_expect403() {
+        when(authService.authorize(any(), anyString(), anyString(), any())).thenReturn(ServiceResult.unauthorized("test-message"));
+
+        baseRequest()
+                .get("")
+                .then()
+                .log().ifValidationFails()
+                .statusCode(403);
+
+        verifyNoInteractions(keyPairService);
     }
 
     @ParameterizedTest(name = "Make default: {0}")

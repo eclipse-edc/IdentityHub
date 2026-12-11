@@ -70,7 +70,7 @@ public interface DidManagementApi {
     )
     void unpublishDid(String participantContextId, DidRequestPayload didRequestPayload, SecurityContext securityContext);
 
-    @Operation(description = "Query for DID documents.",
+    @Operation(description = "Query for DID documents. A limit above 1000 is reduced to 1000.",
             operationId = "queryDids",
             requestBody = @RequestBody(content = @Content(schema = @Schema(implementation = QuerySpec.class), mediaType = "application/json")),
             responses = {

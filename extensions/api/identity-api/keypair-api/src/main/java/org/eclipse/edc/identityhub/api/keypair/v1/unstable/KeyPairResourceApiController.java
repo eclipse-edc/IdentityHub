@@ -15,6 +15,7 @@
 package org.eclipse.edc.identityhub.api.keypair.v1.unstable;
 
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
@@ -32,18 +33,18 @@ import org.eclipse.edc.identityhub.spi.keypair.KeyPairService;
 import org.eclipse.edc.identityhub.spi.keypair.model.KeyPairResource;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyDescriptor;
+import org.eclipse.edc.identityhub.spi.query.QueryLimiter;
 import org.eclipse.edc.spi.EdcException;
 import org.eclipse.edc.web.spi.exception.ObjectNotFoundException;
 import org.eclipse.edc.web.spi.exception.ValidationFailureException;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.Collection;
 
 import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
 import static org.eclipse.edc.identityhub.spi.authorization.AuthorizationResultHandler.exceptionMapper;
-import static org.eclipse.edc.identityhub.store.QueryPages.forEachPage;
 import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.queryByParticipantContextId;
+import static org.eclipse.edc.spi.query.QuerySpec.DEFAULT_PAGE_SIZE;
 
 /**
  * Serves the {@link KeyPairResourceApi} under {@code /v1/participants/{participantContextId}/keypairs}. The endpoints
@@ -55,11 +56,10 @@ import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.q
 @Path(Versions.STABLE + "/participants/{participantContextId}/keypairs")
 public class KeyPairResourceApiController implements KeyPairResourceApi {
 
-    private static final int PAGE_SIZE = 100;
-
     private final AuthorizationService authorizationService;
     private final KeyPairService keyPairService;
     private final KeyDescriptorValidator keyDescriptorValidator;
+    private final QueryLimiter queryLimiter = new QueryLimiter();
 
     public KeyPairResourceApiController(AuthorizationService authorizationService, KeyPairService keyPairService, KeyDescriptorValidator keyDescriptorValidator) {
         this.authorizationService = authorizationService;
@@ -88,14 +88,19 @@ public class KeyPairResourceApiController implements KeyPairResourceApi {
     @GET
     @RequiredScope("identity-api:keypairs:read")
     @Override
-    public Collection<KeyPairResource> queryKeyPairByParticipantContextId(@PathParam("participantContextId") String participantContextId, @Context SecurityContext securityContext) {
+    public Collection<KeyPairResource> queryKeyPairByParticipantContextId(@PathParam("participantContextId") String participantContextId,
+                                                                          @QueryParam("offset") @DefaultValue("0") int offset,
+                                                                          @QueryParam("limit") @DefaultValue("" + DEFAULT_PAGE_SIZE) int limit,
+                                                                          @Context SecurityContext securityContext) {
+        var query = queryLimiter.apply(queryByParticipantContextId(participantContextId)
+                .sortField("id")
+                .offset(offset)
+                .limit(limit)
+                .build());
 
-        var keyPairs = new ArrayList<KeyPairResource>();
-        forEachPage(queryByParticipantContextId(participantContextId).build(), PAGE_SIZE,
-                q -> keyPairService.query(q).orElseThrow(exceptionMapper(KeyPairResource.class, participantContextId)),
-                KeyPairResource::getId, keyPairs::addAll);
-        return keyPairs.stream()
-                .filter(kpr -> authorizationService.authorize(securityContext, participantContextId, kpr.getId(), KeyPairResource.class).succeeded()).toList();
+        return authorizationService.authorize(securityContext, participantContextId, participantContextId, IdentityHubParticipantContext.class)
+                .compose(u -> keyPairService.query(query))
+                .orElseThrow(exceptionMapper(KeyPairResource.class, participantContextId));
     }
 
     @PUT

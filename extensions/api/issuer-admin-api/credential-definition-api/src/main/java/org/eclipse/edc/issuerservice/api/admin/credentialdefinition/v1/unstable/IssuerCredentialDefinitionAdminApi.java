@@ -10,6 +10,7 @@
  *  Contributors:
  *       Cofinity-X - initial API and implementation
  *       Metaform Systems Inc. - multiple DCP profiles per issuer
+ *       Metaform Systems Inc. - authorize list requests once per participant context
  *
  */
 
@@ -87,7 +88,7 @@ public interface IssuerCredentialDefinitionAdminApi {
     )
     CredentialDefinition getCredentialDefinitionById(String participantContextId, String credentialDefinitionId, SecurityContext securityContext);
 
-    @Operation(description = "Gets all credential definitions for a certain query.",
+    @Operation(description = "Gets all credential definitions for a certain query. A limit above 1000 is reduced to 1000.",
             operationId = "queryCredentialDefinitions",
             requestBody = @RequestBody(content = @Content(schema = @Schema(implementation = QuerySpec.class), mediaType = "application/json")),
             responses = {

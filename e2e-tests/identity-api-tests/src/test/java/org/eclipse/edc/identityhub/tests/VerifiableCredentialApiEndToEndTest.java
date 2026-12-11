@@ -10,6 +10,7 @@
  *  Contributors:
  *       Amadeus IT Group - initial API and implementation
  *       Metaform Systems, Inc. - apply the migration scripts with Flyway
+ *       Metaform Systems Inc. - authorize list requests once per participant context
  *
  */
 
@@ -35,6 +36,7 @@ import org.eclipse.edc.identityhub.spi.keypair.store.KeyPairResourceStore;
 import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService;
 import org.eclipse.edc.identityhub.spi.transformation.DiscriminatorMappingRegistry;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCredentialManifest;
+import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCredentialResource;
 import org.eclipse.edc.identityhub.tests.fixtures.DefaultRuntimes;
 import org.eclipse.edc.identityhub.tests.fixtures.SharedPostgresqlEndToEndExtension;
 import org.eclipse.edc.identityhub.tests.fixtures.credentialservice.IdentityHub;
@@ -61,6 +63,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.IntStream;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -370,6 +373,42 @@ public class VerifiableCredentialApiEndToEndTest {
                             .log().ifValidationFails()
                             .statusCode(200)
                             .body(notNullValue()));
+        }
+
+        @Test
+        void queryByType_withOffsetAndLimit(IdentityHub identityHub) {
+            var user = "user1";
+            var userAuth = authorizeUser(user, identityHub);
+            var resourceIds = IntStream.range(0, 3)
+                    .mapToObj(i -> identityHub.storeCredential(createCredential(), user))
+                    .sorted()
+                    .toList();
+
+            var page = identityHub.getIdentityEndpoint().baseRequest()
+                    .contentType(JSON)
+                    .header(userAuth)
+                    .get("/v1/participants/%s/credentials?offset=1&limit=1".formatted(user))
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(200)
+                    .extract().body().as(VerifiableCredentialResource[].class);
+
+            assertThat(page).extracting(VerifiableCredentialResource::getId).containsExactly(resourceIds.get(1));
+        }
+
+        @Test
+        void queryByType_notAuthorized(IdentityHub identityHub) {
+            var user = "user1";
+            identityHub.createParticipant(user);
+            var attackerAuth = authorizeUser("attacker", identityHub);
+
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .contentType(JSON)
+                    .header(attackerAuth)
+                    .get("/v1/participants/%s/credentials".formatted(user))
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(403);
         }
 
         @DisplayName("CS-REQ-01: the holder initiates a credential request against the addressed issuer")

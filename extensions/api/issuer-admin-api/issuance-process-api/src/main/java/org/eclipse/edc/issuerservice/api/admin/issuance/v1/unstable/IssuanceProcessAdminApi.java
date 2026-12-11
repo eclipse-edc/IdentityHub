@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - authorize list requests once per participant context
  *
  */
 
@@ -53,7 +54,7 @@ public interface IssuanceProcessAdminApi {
     )
     IssuanceProcessDto getIssuanceProcessById(String participantContextId, String issuanceProcessId, SecurityContext securityContext);
 
-    @Operation(description = "Gets all issuance processes for a certain query.",
+    @Operation(description = "Gets all issuance processes for a certain query. A limit above 1000 is reduced to 1000.",
             operationId = "queryIssuanceProcesses",
             requestBody = @RequestBody(content = @Content(schema = @Schema(implementation = QuerySpec.class), mediaType = "application/json")),
             responses = {

@@ -54,8 +54,12 @@ public interface KeyPairResourceApi {
     )
     KeyPairResource getKeyPair(String participantContextId, String id, SecurityContext securityContext);
 
-    @Operation(description = "Finds all KeyPairResources for a particular ParticipantContext.",
+    @Operation(description = "Finds the KeyPairResources of a particular ParticipantContext, one page at a time, ordered by ID.",
             operationId = "queryKeyPairByParticipantContextId",
+            parameters = {
+                    @Parameter(name = "offset", description = "The number of KeyPairResources to skip. Defaults to 0."),
+                    @Parameter(name = "limit", description = "The maximum number of KeyPairResources to return. Defaults to 50, a limit above 1000 is reduced to 1000.")
+            },
             responses = {
                     @ApiResponse(responseCode = "200", description = "The KeyPairResource.",
                             content = @Content(array = @ArraySchema(schema = @Schema(implementation = KeyPairResource.class)))),
@@ -63,11 +67,11 @@ public interface KeyPairResourceApi {
                             content = @Content(array = @ArraySchema(schema = @Schema(implementation = ApiErrorDetail.class)), mediaType = "application/json")),
                     @ApiResponse(responseCode = "401", description = "The request could not be completed, because either the authentication was missing or was not valid.",
                             content = @Content(array = @ArraySchema(schema = @Schema(implementation = ApiErrorDetail.class)), mediaType = "application/json")),
-                    @ApiResponse(responseCode = "404", description = "A KeyPairResource with the given ID does not exist.",
+                    @ApiResponse(responseCode = "404", description = "The ParticipantContext does not exist.",
                             content = @Content(array = @ArraySchema(schema = @Schema(implementation = ApiErrorDetail.class)), mediaType = "application/json"))
             }
     )
-    Collection<KeyPairResource> queryKeyPairByParticipantContextId(String participantContextId, SecurityContext securityContext);
+    Collection<KeyPairResource> queryKeyPairByParticipantContextId(String participantContextId, int offset, int limit, SecurityContext securityContext);
 
     @Operation(description = "Adds a new key pair to a ParticipantContext. Note that the key pair is either generated, or the private key is expected to be found in the vault.",
             operationId = "addKeyPair",

@@ -92,10 +92,12 @@ public interface VerifiableCredentialsApi {
     void updateCredential(String participantContextId, VerifiableCredentialManifest manifest, SecurityContext securityContext);
 
 
-    @Operation(description = "Query VerifiableCredentials by type.",
+    @Operation(description = "Query VerifiableCredentials by type, one page at a time, ordered by ID.",
             operationId = "queryCredentialsByType",
             parameters = {
-                    @Parameter(name = "type", description = "Credential type. If omitted, all credentials are returned (limited to 50 elements).")
+                    @Parameter(name = "type", description = "Credential type. If omitted, credentials of all types are returned."),
+                    @Parameter(name = "offset", description = "The number of credentials to skip. Defaults to 0."),
+                    @Parameter(name = "limit", description = "The maximum number of credentials to return. Defaults to 50, a limit above 1000 is reduced to 1000.")
             },
             responses = {
                     @ApiResponse(responseCode = "200", description = "The list of VerifiableCredentials.",
@@ -106,7 +108,7 @@ public interface VerifiableCredentialsApi {
                             content = @Content(array = @ArraySchema(schema = @Schema(implementation = ApiErrorDetail.class)), mediaType = "application/json")),
             }
     )
-    Collection<VerifiableCredentialResource> queryCredentialsByType(String participantContextId, String type, SecurityContext securityContext);
+    Collection<VerifiableCredentialResource> queryCredentialsByType(String participantContextId, String type, int offset, int limit, SecurityContext securityContext);
 
     @Operation(description = "Delete a VerifiableCredential.",
             operationId = "deleteCredential",

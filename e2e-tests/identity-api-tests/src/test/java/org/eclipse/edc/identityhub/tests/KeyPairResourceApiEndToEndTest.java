@@ -155,18 +155,13 @@ public class KeyPairResourceApiEndToEndTest {
 
             identityHub.createKeyPair(PARTICIPANT_CONTEXT_ID);
 
-            // attempt to publish user1's DID document, which should fail
-            var res = identityHub.getIdentityEndpoint().baseRequest()
+            identityHub.getIdentityEndpoint().baseRequest()
                     .contentType(JSON)
                     .header(user2Auth)
                     .get("/v1/participants/%s/keypairs".formatted(PARTICIPANT_CONTEXT_ID))
                     .then()
                     .log().ifValidationFails()
-                    .statusCode(200)
-                    .extract().body().as(KeyPairResource[].class);
-
-            assertThat(res).isEmpty();
-
+                    .statusCode(403);
         }
 
         @Test

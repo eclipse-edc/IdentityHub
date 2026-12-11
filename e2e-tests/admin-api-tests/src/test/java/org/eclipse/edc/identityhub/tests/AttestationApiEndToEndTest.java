@@ -11,6 +11,7 @@
  *       Cofinity-X - initial API and implementation
  *       Metaform Systems, Inc. - apply the migration scripts with Flyway
  *       Metaform Systems Inc. - unique participant context IDs per test
+ *       Metaform Systems Inc. - authorize list requests once per participant context
  *
  */
 
@@ -186,8 +187,7 @@ public class AttestationApiEndToEndTest {
                     .post("/v1/participants/%s/attestations/query".formatted(user))
                     .then()
                     .log().ifValidationFails()
-                    .statusCode(200)
-                    .body("size()", equalTo(0));
+                    .statusCode(403);
 
         }
 
