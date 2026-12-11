@@ -5,7 +5,7 @@ info:
   license:
     name: "The Apache License, Version 2.0"
     url: http://www.apache.org/licenses/LICENSE-2.0.txt
-  version: 1.0.0
+  version: 1.1.0
 servers:
 - url: /
 paths:
@@ -106,7 +106,7 @@ paths:
     post:
       tags:
       - DID
-      description: Query for DID documents.
+      description: Query for DID documents. A limit above 1000 is reduced to 1000.
       operationId: queryDids
       parameters:
       - name: participantContextId
@@ -481,7 +481,8 @@ paths:
     get:
       tags:
       - Key Pairs
-      description: Finds all KeyPairResources for a particular ParticipantContext.
+      description: "Finds the KeyPairResources of a particular ParticipantContext,\
+        \ one page at a time, ordered by ID."
       operationId: queryKeyPairByParticipantContextId
       parameters:
       - name: participantContextId
@@ -491,6 +492,24 @@ paths:
         explode: false
         schema:
           type: string
+      - name: offset
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: limit
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: integer
+          format: int32
+          default: 50
       responses:
         "200":
           description: The KeyPairResource.
@@ -518,7 +537,7 @@ paths:
                 items:
                   $ref: "#/components/schemas/ApiErrorDetail"
         "404":
-          description: A KeyPairResource with the given ID does not exist.
+          description: The ParticipantContext does not exist.
           content:
             application/json:
               schema:
@@ -1244,7 +1263,8 @@ paths:
     get:
       tags:
       - Verifiable Credentials
-      description: Query VerifiableCredentials by type.
+      description: "Query VerifiableCredentials by type, one page at a time, ordered\
+        \ by ID."
       operationId: queryCredentialsByType
       parameters:
       - name: participantContextId
@@ -1261,6 +1281,24 @@ paths:
         explode: true
         schema:
           type: string
+      - name: offset
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: limit
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: integer
+          format: int32
+          default: 50
       responses:
         "200":
           description: The list of VerifiableCredentials.

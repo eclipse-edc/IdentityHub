@@ -5,7 +5,7 @@ info:
   license:
     name: "The Apache License, Version 2.0"
     url: http://www.apache.org/licenses/LICENSE-2.0.txt
-  version: 1.2.0
+  version: 1.3.0
 servers:
 - url: /
 paths:
@@ -69,7 +69,8 @@ paths:
     post:
       tags:
       - Issuer Service Attestation Admin API
-      description: Query attestation definitions
+      description: Query attestation definitions. A limit above 1000 is reduced to
+        1000.
       operationId: queryAttestations
       parameters:
       - name: participantContextId
@@ -297,7 +298,8 @@ paths:
     post:
       tags:
       - Issuer Service Credential Definition Admin API
-      description: Gets all credential definitions for a certain query.
+      description: Gets all credential definitions for a certain query. A limit above
+        1000 is reduced to 1000.
       operationId: queryCredentialDefinitions
       parameters:
       - name: participantContextId
@@ -497,7 +499,8 @@ paths:
     post:
       tags:
       - Issuer Service Credentials Admin API
-      description: "Query credentials, possibly across multiple participants."
+      description: Query the credentials of a participant context. A limit above 1000
+        is reduced to 1000.
       operationId: queryCredentials
       parameters:
       - name: participantContextId
@@ -859,7 +862,8 @@ paths:
     post:
       tags:
       - Issuer Service Holder Admin API
-      description: Gets all holders for a certain query.
+      description: Gets all holders for a certain query. A limit above 1000 is reduced
+        to 1000.
       operationId: queryHolders
       parameters:
       - name: participantContextId
@@ -1069,7 +1073,8 @@ paths:
     post:
       tags:
       - Issuer Service Issuance Process Admin API
-      description: Gets all issuance processes for a certain query.
+      description: Gets all issuance processes for a certain query. A limit above
+        1000 is reduced to 1000.
       operationId: queryIssuanceProcesses
       parameters:
       - name: participantContextId
