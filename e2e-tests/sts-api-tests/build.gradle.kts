@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems, Inc. - use the rest-assured bundle
  *
  */
 
@@ -23,7 +24,7 @@ dependencies {
     testImplementation(libs.edc.spi.dcp)
     testImplementation(libs.edc.oauth2.client)
 
-    testImplementation(libs.restAssured)
+    testImplementation(libs.bundles.restAssured)
     testImplementation(libs.awaitility)
     testImplementation(libs.junit.jupiter.api)
 

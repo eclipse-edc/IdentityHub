@@ -33,7 +33,7 @@ dependencies {
     testImplementation(libs.edc.jsonld)
     testImplementation(testFixtures(libs.edc.core.jersey))
     testImplementation(libs.nimbus.jwt)
-    testImplementation(libs.restAssured)
+    testImplementation(libs.bundles.restAssured)
     testImplementation(libs.tink)
 }
 

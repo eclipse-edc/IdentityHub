@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems, Inc. - use the rest-assured bundle
  *
  */
 
@@ -24,7 +25,7 @@ dependencies {
     testImplementation(project(":spi:issuerservice:issuerservice-credential-spi"))
     testImplementation(project(":spi:issuerservice:issuerservice-issuance-spi"))
     testImplementation(libs.edc.junit)
-    testImplementation(libs.restAssured)
+    testImplementation(libs.bundles.restAssured)
     testImplementation(libs.awaitility)
     testImplementation(libs.testcontainers.junit)
     testImplementation(libs.testcontainers.postgres)
