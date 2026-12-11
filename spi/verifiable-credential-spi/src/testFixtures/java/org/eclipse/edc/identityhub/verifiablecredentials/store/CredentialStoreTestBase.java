@@ -37,6 +37,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static java.util.stream.IntStream.range;
 import static org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VcStatus.INITIAL;
@@ -202,6 +203,25 @@ public abstract class CredentialStoreTestBase {
 
         assertThat(getStore().query(query)).isSucceeded()
                 .satisfies(str -> Assertions.assertThat(str).hasSize(1));
+    }
+
+    @Test
+    void query_afterParticipantId_sortedByParticipantId() {
+        Stream.of("participant3", "participant1", "participant2")
+                .map(participantContextId -> createCredentialBuilder().id("id").participantContextId(participantContextId).build())
+                .forEach(getStore()::create);
+
+        // the next participant context, as it is looked up when paging through the credentials of all participant contexts
+        var query = QuerySpec.Builder.newInstance()
+                .filter(new Criterion("participantContextId", ">", "participant1"))
+                .sortField("participantContextId")
+                .sortOrder(SortOrder.ASC)
+                .limit(1)
+                .build();
+
+        assertThat(getStore().query(query)).isSucceeded()
+                .satisfies(credentials -> Assertions.assertThat(credentials).extracting(VerifiableCredentialResource::getParticipantContextId)
+                        .containsExactly("participant2"));
     }
 
     @Test

@@ -105,6 +105,68 @@ class QueryPagesTest {
         assertThat(store.queries).hasSize(1);
     }
 
+    @Test
+    void forEachPageOfEachParticipantContext_shouldProcessAllEntitiesOfAllParticipantContexts() {
+        // IDs are unique per participant context only, so both participant contexts hold entities with the same IDs
+        var entities = new ArrayList<Entity>();
+        entities.addAll(entitiesOf("participant-b", PAGE_SIZE));
+        entities.addAll(entitiesOf("participant-a", 150));
+        var store = new PagedQueryAnswer<>(entities, Entity::participantContextId, Entity::id);
+        var processed = new ArrayList<Entity>();
+        var pages = new ArrayList<Collection<Entity>>();
+
+        QueryPages.forEachPageOfEachParticipantContext(query, PAGE_SIZE, store::apply, Entity::participantContextId, Entity::id, page -> {
+            pages.add(page);
+            processed.addAll(page);
+        });
+
+        assertThat(processed).hasSize(250).doesNotHaveDuplicates().containsExactlyInAnyOrderElementsOf(entities);
+        assertThat(pages).extracting(Collection::size).containsExactly(100, 50, 100);
+        assertThat(pages).allSatisfy(page -> assertThat(page).extracting(Entity::participantContextId).containsOnly(page.iterator().next().participantContextId()));
+    }
+
+    @Test
+    void forEachPageOfEachParticipantContext_shouldPageWithinOneParticipantContextAfterTheOther() {
+        var entities = new ArrayList<Entity>();
+        entities.addAll(entitiesOf("participant-a", 10));
+        entities.addAll(entitiesOf("participant-b", 10));
+        var store = new PagedQueryAnswer<>(entities, Entity::participantContextId, Entity::id);
+        var queries = new ArrayList<QuerySpec>();
+
+        QueryPages.forEachPageOfEachParticipantContext(query, PAGE_SIZE, pageQuery -> {
+            queries.add(pageQuery);
+            return store.apply(pageQuery);
+        }, Entity::participantContextId, Entity::id, page -> { });
+
+        assertThat(queries).hasSize(5).allSatisfy(pageQuery -> assertThat(pageQuery.getFilterExpression()).contains(criterion("state", "=", 100)));
+        assertThat(queries.get(0).getFilterExpression()).hasSize(1);
+        assertThat(queries.get(0).getSortField()).isEqualTo("participantContextId");
+        assertThat(queries.get(0).getLimit()).isEqualTo(1);
+        assertThat(queries.get(1).getFilterExpression()).contains(criterion("participantContextId", "=", "participant-a"));
+        assertThat(queries.get(1).getSortField()).isEqualTo("id");
+        assertThat(queries.get(1).getLimit()).isEqualTo(PAGE_SIZE);
+        assertThat(queries.get(2).getFilterExpression()).contains(criterion("participantContextId", ">", "participant-a"));
+        assertThat(queries.get(3).getFilterExpression()).contains(criterion("participantContextId", "=", "participant-b"));
+        assertThat(queries.get(4).getFilterExpression()).contains(criterion("participantContextId", ">", "participant-b"));
+    }
+
+    @Test
+    void forEachPageOfEachParticipantContext_whenNoEntities_shouldNotProcessAnything() {
+        var store = new PagedQueryAnswer<Entity>(List.of(), Entity::participantContextId, Entity::id);
+        var pages = new ArrayList<Integer>();
+
+        QueryPages.forEachPageOfEachParticipantContext(query, PAGE_SIZE, store::apply, Entity::participantContextId, Entity::id, page -> pages.add(page.size()));
+
+        assertThat(pages).isEmpty();
+    }
+
+    private static List<Entity> entitiesOf(String participantContextId, int count) {
+        return IntStream.range(0, count).mapToObj(i -> new Entity(participantContextId, FakeStore.idOf(i))).toList();
+    }
+
+    private record Entity(String participantContextId, String id) {
+    }
+
     /**
      * Holds entity IDs that match the query until they are told to stop, and applies a page query to them like a store does.
      */

@@ -10,6 +10,7 @@
  *  Contributors:
  *       Cofinity-X - initial API and implementation
  *       Metaform Systems Inc. - status list managers per status list type
+ *       Metaform Systems Inc. - page status list credentials per participant context
  *
  */
 
@@ -26,10 +27,12 @@ import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipant
 import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCredentialResource;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.store.CredentialStore;
+import org.eclipse.edc.identityhub.store.PagedQueryAnswer;
 import org.eclipse.edc.issuerservice.spi.credentials.statuslist.StatusListCredentialPublisher;
 import org.eclipse.edc.issuerservice.spi.issuance.generator.CredentialGeneratorRegistry;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.persistence.EdcPersistenceException;
+import org.eclipse.edc.spi.query.Criterion;
 import org.eclipse.edc.spi.query.QuerySpec;
 import org.eclipse.edc.spi.query.SortOrder;
 import org.eclipse.edc.spi.result.Result;
@@ -49,6 +52,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat.VC1_0_JWT;
@@ -769,7 +773,7 @@ class StatusListManagerImplTest {
     void renewExpiring_shouldRenewCredentialsThatExpireWithinThreshold() {
         var expiring = statusListResource(MIN_BITSTRING_SIZE, NOW.plus(Duration.ofDays(10))).metadata(BITSTRING_SIZE, MIN_BITSTRING_SIZE).build();
         var notExpiring = statusListResource(MIN_BITSTRING_SIZE, NOW.plus(Duration.ofDays(200))).metadata(BITSTRING_SIZE, MIN_BITSTRING_SIZE).build();
-        when(store.query(isStatusListQuery("BitstringStatusList"))).thenReturn(StoreResult.success(List.of(expiring, notExpiring)));
+        storeHoldsStatusLists("BitstringStatusList", expiring, notExpiring);
         when(store.queryForUpdate(isIdQuery(expiring.getId()))).thenReturn(StoreResult.success(List.of(expiring)));
         when(store.update(any())).thenReturn(StoreResult.success());
 
@@ -788,7 +792,7 @@ class StatusListManagerImplTest {
     @Test
     void renewExpiring_whenPublishingFails_shouldNotStoreIt() {
         var expiring = statusListResource(MIN_BITSTRING_SIZE, NOW.plus(Duration.ofDays(10))).metadata(BITSTRING_SIZE, MIN_BITSTRING_SIZE).build();
-        when(store.query(isStatusListQuery("BitstringStatusList"))).thenReturn(StoreResult.success(List.of(expiring)));
+        storeHoldsStatusLists("BitstringStatusList", expiring);
         when(store.queryForUpdate(isIdQuery(expiring.getId()))).thenReturn(StoreResult.success(List.of(expiring)));
         when(publisher.publish(any())).thenReturn(Result.failure("publication target unavailable"));
 
@@ -803,7 +807,7 @@ class StatusListManagerImplTest {
     void renewExpiring_whenRenewedByAnotherRuntimeMeanwhile_shouldSkipIt() {
         var expiring = statusListResource(MIN_BITSTRING_SIZE, NOW.plus(Duration.ofDays(10))).metadata(BITSTRING_SIZE, MIN_BITSTRING_SIZE).build();
         var renewedMeanwhile = statusListResource(MIN_BITSTRING_SIZE, NOW.plus(Duration.ofDays(365))).id(expiring.getId()).metadata(BITSTRING_SIZE, MIN_BITSTRING_SIZE).build();
-        when(store.query(isStatusListQuery("BitstringStatusList"))).thenReturn(StoreResult.success(List.of(expiring)));
+        storeHoldsStatusLists("BitstringStatusList", expiring);
         when(store.queryForUpdate(isIdQuery(expiring.getId()))).thenReturn(StoreResult.success(List.of(renewedMeanwhile)));
 
         manager.renewExpiring(Duration.ofDays(30));
@@ -816,7 +820,7 @@ class StatusListManagerImplTest {
     void renewExpiring_whenOneFails_shouldRenewTheOthers() {
         var failing = statusListResource(MIN_BITSTRING_SIZE, NOW.plus(Duration.ofDays(10))).metadata(BITSTRING_SIZE, MIN_BITSTRING_SIZE).build();
         var other = statusListResource(MIN_BITSTRING_SIZE, NOW.plus(Duration.ofDays(10))).metadata(BITSTRING_SIZE, MIN_BITSTRING_SIZE).build();
-        when(store.query(isStatusListQuery("BitstringStatusList"))).thenReturn(StoreResult.success(List.of(failing, other)));
+        storeHoldsStatusLists("BitstringStatusList", failing, other);
         when(store.queryForUpdate(isIdQuery(failing.getId()))).thenThrow(new EdcPersistenceException("database unavailable"));
         when(store.queryForUpdate(isIdQuery(other.getId()))).thenReturn(StoreResult.success(List.of(other)));
         when(store.update(any())).thenReturn(StoreResult.success());
@@ -828,11 +832,38 @@ class StatusListManagerImplTest {
     }
 
     @Test
+    void renewExpiring_whenParticipantContextsHoldStatusListsWithTheSameIds_shouldRenewAll() {
+        // credential IDs are unique per participant context only
+        var first = statusListResource(MIN_BITSTRING_SIZE, NOW.plus(Duration.ofDays(10))).id("status-list").metadata(BITSTRING_SIZE, MIN_BITSTRING_SIZE).build();
+        var second = statusListResource(MIN_BITSTRING_SIZE, NOW.plus(Duration.ofDays(10))).id("status-list").participantContextId("other-participant-context-id")
+                .metadata(BITSTRING_SIZE, MIN_BITSTRING_SIZE).build();
+        storeHoldsStatusLists("BitstringStatusList", first, second);
+        when(participantContextService.getParticipantContext(eq("other-participant-context-id")))
+                .thenReturn(success(IdentityHubParticipantContext.Builder.newInstance()
+                        .participantContextId("other-participant-context-id")
+                        .apiTokenAlias("api-token-alias")
+                        .did("did:web:other-participant-context-id")
+                        .build()));
+        when(store.queryForUpdate(any())).thenAnswer(i -> {
+            QuerySpec query = i.getArgument(0);
+            return StoreResult.success(Stream.of(first, second)
+                    .filter(statusList -> query.getFilterExpression().contains(new Criterion("participantContextId", "=", statusList.getParticipantContextId())))
+                    .toList());
+        });
+        when(store.update(any())).thenReturn(StoreResult.success());
+
+        manager.renewExpiring(Duration.ofDays(30));
+
+        verify(store).update(argThat(r -> r.getParticipantContextId().equals(PARTICIPANT_CONTEXT_ID)));
+        verify(store).update(argThat(r -> r.getParticipantContextId().equals("other-participant-context-id")));
+    }
+
+    @Test
     void renewExpiring_shouldOnlyRenewStatusListsOfItsType() {
         var statusList2021 = statusListResource(STATUS_LIST_2021, MIN_BITSTRING_SIZE, NOW.plus(Duration.ofDays(10))).metadata(BITSTRING_SIZE, MIN_BITSTRING_SIZE).build();
         var bitstringStatusList = statusListResource(BITSTRING_STATUS_LIST, MIN_BITSTRING_SIZE, NOW.plus(Duration.ofDays(10))).metadata(BITSTRING_SIZE, MIN_BITSTRING_SIZE).build();
-        when(store.query(isStatusListQuery("StatusList2021"))).thenReturn(StoreResult.success(List.of(statusList2021)));
-        when(store.query(isStatusListQuery("BitstringStatusList"))).thenReturn(StoreResult.success(List.of(bitstringStatusList)));
+        storeHoldsStatusLists("StatusList2021", statusList2021);
+        storeHoldsStatusLists("BitstringStatusList", bitstringStatusList);
         when(store.queryForUpdate(isIdQuery(statusList2021.getId()))).thenReturn(StoreResult.success(List.of(statusList2021)));
         when(store.queryForUpdate(isIdQuery(bitstringStatusList.getId()))).thenReturn(StoreResult.success(List.of(bitstringStatusList)));
         when(store.update(any())).thenReturn(StoreResult.success());
@@ -850,6 +881,14 @@ class StatusListManagerImplTest {
         return new StatusListManagerImpl(type, store, new NoopTransactionContext(), generator, participantContextService, publisher,
                 new BitstringStatusListConfiguration(MIN_BITSTRING_SIZE, VALIDITY.toSeconds(), DEFAULT_RENEWAL_PERIOD_SECONDS, DEFAULT_RENEWAL_THRESHOLD_SECONDS),
                 Clock.fixed(NOW, ZoneOffset.UTC), monitor);
+    }
+
+    /**
+     * Lets the store hold the given status list credentials, which it returns for the page queries of the given type.
+     */
+    private void storeHoldsStatusLists(String subjectType, VerifiableCredentialResource... statusLists) {
+        var answer = new PagedQueryAnswer<>(List.of(statusLists), VerifiableCredentialResource::getParticipantContextId, VerifiableCredentialResource::getId);
+        when(store.query(isStatusListQuery(subjectType))).thenAnswer(i -> StoreResult.success(answer.apply(i.getArgument(0))));
     }
 
     private QuerySpec isStatusListQuery(String subjectType) {

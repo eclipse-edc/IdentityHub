@@ -49,14 +49,14 @@ import static org.eclipse.edc.identityhub.spi.verifiablecredentials.model.Verifi
 import static org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCredentialResource.METADATA_RENEWAL_NOT_BEFORE;
 import static org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCredentialResource.METADATA_RENEWAL_REQUEST_ID;
 import static org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCredentialResource.METADATA_SUPERSEDED_BY;
-import static org.eclipse.edc.identityhub.store.QueryPages.forEachPage;
+import static org.eclipse.edc.identityhub.store.QueryPages.forEachPageOfEachParticipantContext;
 
 /**
  * This is a runnable task that is intended to be executed periodically to fetch all holder credentials whose status may still change from storage,
  * check for their status, and update their status. Each credential is checked and updated in a transaction of its own, so that a failure only affects that
  * credential. A failed execution does not keep later executions from running.
  * <p>
- * The credentials are fetched and checked page by page, so that all of them are checked, however many there are, without
+ * The credentials are fetched and checked one participant context after the other, and page by page within each, so that all of them are checked, however many there are, without
  * holding all of them in memory at once. The watchdog only considers credentials in states {@link VcStatus#EXPIRED}, {@link VcStatus#ISSUED},
  * {@link VcStatus#SUSPENDED}, {@link VcStatus#NOT_YET_VALID}, {@link VcStatus#REQUESTED} and {@link VcStatus#ERROR}, c.f. {@link CredentialWatchdog#ALLOWED_STATES}.
  * Expired credentials are included on purpose: a credential that expired by date may still be revoked afterwards, and that
@@ -105,10 +105,11 @@ public class CredentialWatchdog implements Runnable {
     public void run() {
         // the watchdog runs on a schedule, which stops for good once a run throws an exception, so none may escape
         try {
-            forEachPage(holderCredentialsInAllowedStates(), PAGE_SIZE, this::fetchCredentials, VerifiableCredentialResource::getId, credentials -> {
-                monitor.debug("checking %d credentials".formatted(credentials.size()));
-                credentials.forEach(this::check);
-            });
+            forEachPageOfEachParticipantContext(holderCredentialsInAllowedStates(), PAGE_SIZE, this::fetchCredentials,
+                    VerifiableCredentialResource::getParticipantContextId, VerifiableCredentialResource::getId, credentials -> {
+                        monitor.debug("checking %d credentials".formatted(credentials.size()));
+                        credentials.forEach(this::check);
+                    });
         } catch (Exception e) {
             monitor.severe("The credential watchdog failed, it runs again in its next period", e);
         }

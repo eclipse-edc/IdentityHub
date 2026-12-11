@@ -35,6 +35,7 @@ import java.util.function.Function;
 public final class QueryPages {
 
     private static final String ID = "id";
+    private static final String PARTICIPANT_CONTEXT_ID = "participantContextId";
 
     private QueryPages() {
     }
@@ -67,9 +68,64 @@ public final class QueryPages {
         }
     }
 
+    /**
+     * Processes all entities of all participant contexts that match the query, one participant context after the other,
+     * and within each one page by page, c.f. {@link #forEachPage}.
+     * <p>
+     * Entity IDs might be unique per participant context only, so paging across participant contexts by ID alone would skip
+     * entities whose ID another participant context also holds. It would also not be served by an index that starts with
+     * the participant context ID.
+     *
+     * @param query                  the query, whose filter applies to every page. Its sort order, offset and limit are ignored.
+     * @param pageSize               the number of entities per page
+     * @param fetch                  fetches the entities of one page
+     * @param participantContextIdOf the participant context ID of an entity
+     * @param idOf                   the ID of an entity
+     * @param process                processes the entities of one page
+     * @param <T>                    the type of the entities
+     */
+    public static <T> void forEachPageOfEachParticipantContext(QuerySpec query, int pageSize, Function<QuerySpec, Collection<T>> fetch,
+                                                               Function<T, String> participantContextIdOf, Function<T, String> idOf,
+                                                               Consumer<Collection<T>> process) {
+        String lastParticipantContextId = null;
+        while (true) {
+            var next = fetch.apply(nextParticipantContext(query, lastParticipantContextId));
+            if (next.isEmpty()) {
+                return;
+            }
+            var participantContextId = participantContextIdOf.apply(next.iterator().next());
+            forEachPage(withFilter(query, Criterion.criterion(PARTICIPANT_CONTEXT_ID, "=", participantContextId)), pageSize, fetch, idOf, process);
+            lastParticipantContextId = participantContextId;
+        }
+    }
+
+    private static QuerySpec nextParticipantContext(QuerySpec query, @Nullable String lastParticipantContextId) {
+        var filter = new ArrayList<>(query.getFilterExpression());
+        if (lastParticipantContextId != null) {
+            // the ">" on a string compares lexicographically, in the same order as the sort below, e.g. in the collation of
+            // the column in SQL, so this is the first participant context after the previous one
+            filter.add(Criterion.criterion(PARTICIPANT_CONTEXT_ID, ">", lastParticipantContextId));
+        }
+        return QuerySpec.Builder.newInstance()
+                .filter(filter)
+                .sortField(PARTICIPANT_CONTEXT_ID)
+                .sortOrder(SortOrder.ASC)
+                .limit(1)
+                .build();
+    }
+
+    private static QuerySpec withFilter(QuerySpec query, Criterion criterion) {
+        var filter = new ArrayList<>(query.getFilterExpression());
+        filter.add(criterion);
+        return QuerySpec.Builder.newInstance().filter(filter).build();
+    }
+
     private static QuerySpec pageAfter(QuerySpec query, @Nullable String lastId, int pageSize) {
         var filter = new ArrayList<>(query.getFilterExpression());
         if (lastId != null) {
+            // IDs are strings, which ">" compares lexicographically, in the same order as the sort below, e.g. in the
+            // collation of the column in SQL. Whether the IDs have a meaningful order does not matter: the pages only need
+            // a total order that ">" and the sort agree on
             filter.add(Criterion.criterion(ID, ">", lastId));
         }
         return QuerySpec.Builder.newInstance()
