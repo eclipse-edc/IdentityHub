@@ -239,6 +239,53 @@ public abstract class DidResourceStoreTestBase {
     }
 
     @Test
+    void query_byComplexProperty_severalMatchingElements_returnsEachDidOnce() {
+        var services = List.of(new Service("service-1", "foo-type", "https://foo.bar"), new Service("service-2", "foo-type", "https://bar.baz"));
+        var dids = range(0, 3)
+                .mapToObj(i -> createDidResource(DID + i)
+                        .document(DidDocument.Builder.newInstance().id(DID + i).service(services).build())
+                        .build())
+                .toList();
+        dids.forEach(getStore()::save);
+        getStore().save(createDidResource(DID + "other").build());
+
+        var q = QuerySpec.Builder.newInstance()
+                .filter(new Criterion("document.service.type", "=", "foo-type"))
+                .sortField("did")
+                .sortOrder(SortOrder.ASC)
+                .limit(2)
+                .offset(1)
+                .build();
+        Assertions.assertThat(getStore().query(q))
+                .extracting(DidResource::getDid)
+                .containsExactly(DID + "1", DID + "2");
+    }
+
+    @Test
+    void query_byServiceAndVerificationMethod() {
+        var service = new Service("test-service", "foo-type", "https://foo.bar");
+        var verificationMethod = VerificationMethod.Builder.newInstance().id("vm-1").type("test-type").publicKeyMultibase("asdfl;aksdflaskdfj").build();
+        var expected = createDidResource(DID + "1")
+                .document(DidDocument.Builder.newInstance().id(DID + "1").service(List.of(service)).verificationMethod(List.of(verificationMethod)).build())
+                .build();
+        getStore().save(expected);
+        getStore().save(createDidResource(DID + "2")
+                .document(DidDocument.Builder.newInstance().id(DID + "2").service(List.of(service)).build())
+                .build());
+        getStore().save(createDidResource(DID + "3")
+                .document(DidDocument.Builder.newInstance().id(DID + "3").verificationMethod(List.of(verificationMethod)).build())
+                .build());
+
+        var q = QuerySpec.Builder.newInstance()
+                .filter(new Criterion("document.service.type", "=", "foo-type"))
+                .filter(new Criterion("document.verificationMethod.type", "=", "test-type"))
+                .build();
+        Assertions.assertThat(getStore().query(q))
+                .usingRecursiveFieldByFieldElementComparator()
+                .containsExactly(expected);
+    }
+
+    @Test
     void query_byComplexProperty_id() {
         var dids = new ArrayList<>(range(0, 50)
                 .mapToObj(i -> createDidResource(DID + i).build())

@@ -9,7 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
- *       Metaform Systems Inc. - multiple DCP profiles per issuer
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer, filter JSON arrays with EXISTS sub queries
  *
  */
 
@@ -19,6 +19,7 @@ import org.eclipse.edc.issuerservice.spi.issuance.model.CredentialDefinition;
 import org.eclipse.edc.issuerservice.spi.issuance.model.MappingDefinition;
 import org.eclipse.edc.spi.query.Criterion;
 import org.eclipse.edc.spi.query.QuerySpec;
+import org.eclipse.edc.spi.query.SortOrder;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -366,6 +367,30 @@ public abstract class CredentialDefinitionStoreTestBase {
                     .hasSize(2)
                     .usingRecursiveFieldByFieldElementComparator()
                     .containsExactlyInAnyOrder(def1, def2);
+        }
+
+        @Test
+        void byMappings_severalMatchingElements_returnsEachDefinitionOnce() {
+            range(0, 3).mapToObj(i -> createCredentialDefinitionBuilder("id" + i, "Membership" + i)
+                            .mapping(new MappingDefinition("test-input", "test-output", true))
+                            .mapping(new MappingDefinition("test-input", "another-test-output", true))
+                            .build())
+                    .forEach(definition -> assertThat(getStore().create(definition)).isSucceeded());
+
+            var query = QuerySpec.Builder.newInstance()
+                    .filter(new Criterion("mappings.input", "=", "test-input"))
+                    .sortField("id")
+                    .sortOrder(SortOrder.ASC)
+                    .limit(2)
+                    .offset(1)
+                    .build();
+
+            var result = getStore().query(query);
+            assertThat(result).isSucceeded();
+
+            assertThat(result.getContent())
+                    .extracting(CredentialDefinition::getId)
+                    .containsExactly("id1", "id2");
         }
 
         @Test

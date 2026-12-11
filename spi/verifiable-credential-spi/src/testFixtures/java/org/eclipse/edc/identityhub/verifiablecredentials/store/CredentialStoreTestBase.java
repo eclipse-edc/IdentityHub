@@ -351,6 +351,33 @@ public abstract class CredentialStoreTestBase {
     }
 
     @Test
+    void query_byJsonProperty_severalMatchingSubjects_returnsEachCredentialOnce() {
+        var creds = createCredentials();
+        range(0, 3).mapToObj(i -> createCredentialBuilder()
+                        .id("phd-" + i)
+                        .credential(new VerifiableCredentialContainer(EXAMPLE_VC, CredentialFormat.VC1_0_LD, createVerifiableCredential()
+                                .credentialSubject(CredentialSubject.Builder.newInstance().id("subject-1").claim("degreeType", "PhdDegree").build())
+                                .credentialSubject(CredentialSubject.Builder.newInstance().id("subject-2").claim("degreeType", "PhdDegree").build())
+                                .build()))
+                        .build())
+                .forEach(creds::add);
+        creds.forEach(getStore()::create);
+
+        var query = QuerySpec.Builder.newInstance()
+                .filter(new Criterion("verifiableCredential.credential.credentialSubject.degreeType", "=", "PhdDegree"))
+                .sortField("id")
+                .sortOrder(SortOrder.ASC)
+                .limit(2)
+                .offset(1)
+                .build();
+
+        assertThat(getStore().query(query)).isSucceeded()
+                .satisfies(str -> Assertions.assertThat(str)
+                        .extracting(VerifiableCredentialResource::getId)
+                        .containsExactly("phd-1", "phd-2"));
+    }
+
+    @Test
     void query_byJsonProperty_credentialSubjectId() {
         var creds = createCredentials();
 

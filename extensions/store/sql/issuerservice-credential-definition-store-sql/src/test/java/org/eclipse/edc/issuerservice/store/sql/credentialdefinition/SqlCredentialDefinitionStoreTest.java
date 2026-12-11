@@ -9,7 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
- *       Metaform Systems, Inc. - apply the migration scripts with Flyway
+ *       Metaform Systems, Inc. - apply the migration scripts with Flyway, filter JSON arrays with EXISTS sub queries
  *
  */
 
@@ -19,6 +19,7 @@ import org.assertj.core.api.Assertions;
 import org.eclipse.edc.issuerservice.spi.issuance.credentialdefinition.store.CredentialDefinitionStore;
 import org.eclipse.edc.issuerservice.spi.issuance.credentialdefinition.store.CredentialDefinitionStoreTestBase;
 import org.eclipse.edc.issuerservice.spi.issuance.model.CredentialRuleDefinition;
+import org.eclipse.edc.issuerservice.spi.issuance.model.MappingDefinition;
 import org.eclipse.edc.issuerservice.store.sql.credentialdefinition.schema.postgres.PostgresDialectStatements;
 import org.eclipse.edc.json.JacksonTypeManager;
 import org.eclipse.edc.junit.annotations.PostgresqlIntegrationTest;
@@ -115,6 +116,33 @@ class SqlCredentialDefinitionStoreTest extends CredentialDefinitionStoreTestBase
                 .hasSize(2)
                 .usingRecursiveFieldByFieldElementComparator()
                 .containsExactlyInAnyOrder(def1, def2);
+    }
+
+    @Test
+    void byRuleConfigurationAndMappings() {
+        var expected = createCredentialDefinitionBuilder("id1", "Membership")
+                .rule(new CredentialRuleDefinition("rule-type-1", Map.of("ruleConfigKey", "ruleConfigValue")))
+                .mapping(new MappingDefinition("test-input", "test-output", true))
+                .build();
+        var onlyRule = createCredentialDefinitionBuilder("id2", "Iso9001Cert")
+                .rule(new CredentialRuleDefinition("rule-type-1", Map.of("ruleConfigKey", "ruleConfigValue")))
+                .build();
+        var onlyMapping = createCredentialDefinitionBuilder("id3", "DismantlerCredential")
+                .mapping(new MappingDefinition("test-input", "test-output", true))
+                .build();
+        var r = getStore().create(expected).compose(v -> getStore().create(onlyRule)).compose(v -> getStore().create(onlyMapping));
+        assertThat(r).isSucceeded();
+
+        var query = QuerySpec.Builder.newInstance()
+                .filter(new Criterion("rules.configuration.ruleConfigKey", "=", "ruleConfigValue"))
+                .filter(new Criterion("mappings.input", "=", "test-input"))
+                .build();
+
+        var result = getStore().query(query);
+        assertThat(result).isSucceeded();
+        Assertions.assertThat(result.getContent())
+                .usingRecursiveFieldByFieldElementComparator()
+                .containsExactly(expected);
     }
 
     @Override

@@ -9,19 +9,17 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
- *       Metaform Systems Inc. - multiple DCP profiles per issuer
+ *       Metaform Systems Inc. - multiple DCP profiles per issuer, filter JSON arrays with EXISTS sub queries
  *
  */
 
 package org.eclipse.edc.issuerservice.store.sql.credentialdefinition.schema.postgres;
 
 import org.eclipse.edc.issuerservice.store.sql.credentialdefinition.CredentialDefinitionStoreStatements;
+import org.eclipse.edc.sql.translation.JsonArrayFieldTranslator;
 import org.eclipse.edc.sql.translation.JsonArrayTranslator;
 import org.eclipse.edc.sql.translation.JsonFieldTranslator;
 import org.eclipse.edc.sql.translation.TranslationMapping;
-
-import static org.eclipse.edc.issuerservice.store.sql.credentialdefinition.schema.postgres.PostgresDialectStatements.MAPPING_ALIAS;
-import static org.eclipse.edc.issuerservice.store.sql.credentialdefinition.schema.postgres.PostgresDialectStatements.RULES_ALIAS;
 
 
 /**
@@ -40,8 +38,8 @@ public class CredentialDefinitionMapping extends TranslationMapping {
         add("validity", statements.getValidityColumn());
         add("profile", statements.getProfileColumn());
         add("attestations", new JsonArrayTranslator(statements.getAttestationsColumn()));
-        add("rules", new JsonFieldTranslator(RULES_ALIAS));
-        add("mappings", new JsonFieldTranslator(MAPPING_ALIAS));
+        add("rules", new JsonArrayFieldTranslator(statements.getRulesColumn()));
+        add("mappings", new JsonArrayFieldTranslator(statements.getMappingsColumn()));
         add("additionalContext", new JsonArrayTranslator(statements.getAdditionalContextColumn()));
         add("privateProperties", new JsonFieldTranslator(statements.getPrivatePropertiesColumn()));
     }

@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - filter JSON arrays with EXISTS sub queries
  *
  */
 
@@ -629,6 +630,31 @@ public abstract class HolderCredentialRequestStoreTestBase {
 
             var result = getStore().query(query);
             assertThat(result).hasSize(1).usingRecursiveFieldByFieldElementComparator().containsExactly(request);
+        }
+
+        @Test
+        void queryByCredentialType_severalMatchingElements_returnsEachRequestOnce() {
+            range(0, 10)
+                    .mapToObj(i -> createHolderRequest("id" + i))
+                    .forEach(getStore()::save);
+            range(0, 3)
+                    .mapToObj(i -> createHolderRequestBuilder().id("foobar-" + i)
+                            .requestedCredential("FooBarCredential-id1", "FooBarCredential", "VC1_0_JWT")
+                            .requestedCredential("FooBarCredential-id2", "FooBarCredential", "VC2_0_JOSE")
+                            .build())
+                    .forEach(getStore()::save);
+
+            var query = QuerySpec.Builder.newInstance()
+                    .filter(new Criterion("idsAndFormats.credentialType", "=", "FooBarCredential"))
+                    .sortField("id")
+                    .sortOrder(SortOrder.ASC)
+                    .limit(2)
+                    .offset(1)
+                    .build();
+
+            assertThat(getStore().query(query))
+                    .extracting(HolderCredentialRequest::getId)
+                    .containsExactly("foobar-1", "foobar-2");
         }
 
         @Test

@@ -97,6 +97,11 @@ public class DidResource extends AbstractParticipantResource {
             return this;
         }
 
+        @Override
+        public Builder self() {
+            return this;
+        }
+
         public Builder document(DidDocument document) {
             this.entity.document = document;
             return this;
@@ -108,18 +113,18 @@ public class DidResource extends AbstractParticipantResource {
         }
 
         @Override
-        public Builder self() {
-            return this;
-        }
-
-        @Override
         public DidResource build() {
             Objects.requireNonNull(entity.did, "Must have an identifier");
+            var now = entity.clock.millis();
             if (entity.stateTimestamp <= 0) {
-                entity.stateTimestamp = entity.clock.millis();
+                entity.stateTimestamp = now;
             }
             if (entity.createTimestamp <= 0) {
-                entity.createTimestamp = entity.clock.millis();
+                entity.createTimestamp = now;
+            }
+            // otherwise Entity reads the clock again, and the SQL store persists one creation timestamp for both fields
+            if (entity.getCreatedAt() == 0) {
+                createdAt(now);
             }
             return super.build();
         }
