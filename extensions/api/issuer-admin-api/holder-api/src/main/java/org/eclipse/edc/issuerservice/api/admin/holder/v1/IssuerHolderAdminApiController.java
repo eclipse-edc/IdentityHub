@@ -30,6 +30,7 @@ import org.eclipse.edc.api.auth.spi.AuthorizationService;
 import org.eclipse.edc.api.auth.spi.RequiredScope;
 import org.eclipse.edc.identityhub.api.Versions;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
+import org.eclipse.edc.identityhub.spi.query.QueryLimiter;
 import org.eclipse.edc.issuerservice.api.admin.holder.v1.model.HolderDto;
 import org.eclipse.edc.issuerservice.api.admin.holder.v1.model.HolderPatchDto;
 import org.eclipse.edc.issuerservice.spi.holder.HolderService;
@@ -56,6 +57,7 @@ public class IssuerHolderAdminApiController implements IssuerHolderAdminApi {
 
     private final AuthorizationService authorizationService;
     private final HolderService holderService;
+    private final QueryLimiter queryLimiter = new QueryLimiter();
 
     public IssuerHolderAdminApiController(AuthorizationService authorizationService, HolderService holderService) {
         this.authorizationService = authorizationService;
@@ -124,10 +126,9 @@ public class IssuerHolderAdminApiController implements IssuerHolderAdminApi {
     @Path("/query")
     @Override
     public Collection<Holder> queryHolders(@PathParam("participantContextId") String participantContextId, QuerySpec querySpec, @Context SecurityContext context) {
-        var spec = querySpec.toBuilder().filter(filterByParticipantContextId(participantContextId)).build();
-        return holderService.queryHolders(spec)
-                .map(collection -> collection.stream()
-                        .filter(holder -> authorizationService.authorize(context, participantContextId, holder.getHolderId(), Holder.class).succeeded()).toList())
-                .orElseThrow(exceptionMapper(Holder.class, null));
+        var spec = queryLimiter.apply(querySpec.toBuilder().filter(filterByParticipantContextId(participantContextId)).build());
+        return authorizationService.authorize(context, participantContextId, participantContextId, IdentityHubParticipantContext.class)
+                .compose(u -> holderService.queryHolders(spec))
+                .orElseThrow(exceptionMapper(Holder.class, participantContextId));
     }
 }

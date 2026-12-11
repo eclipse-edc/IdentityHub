@@ -10,6 +10,7 @@
  *  Contributors:
  *       Cofinity-X - initial API and implementation
  *       Metaform Systems Inc. - multiple DCP profiles per issuer
+ *       Metaform Systems Inc. - authorize list requests once per participant context
  *
  */
 
@@ -30,6 +31,7 @@ import org.eclipse.edc.api.auth.spi.AuthorizationService;
 import org.eclipse.edc.api.auth.spi.RequiredScope;
 import org.eclipse.edc.identityhub.api.Versions;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
+import org.eclipse.edc.identityhub.spi.query.QueryLimiter;
 import org.eclipse.edc.issuerservice.api.admin.credentialdefinition.v1.unstable.model.CredentialDefinitionDto;
 import org.eclipse.edc.issuerservice.spi.issuance.credentialdefinition.CredentialDefinitionService;
 import org.eclipse.edc.issuerservice.spi.issuance.model.CredentialDefinition;
@@ -55,6 +57,7 @@ import static org.eclipse.edc.web.spi.exception.ServiceResultHandler.exceptionMa
 public class IssuerCredentialDefinitionAdminApiController implements IssuerCredentialDefinitionAdminApi {
 
     private final AuthorizationService authorizationService;
+    private final QueryLimiter queryLimiter = new QueryLimiter();
     private final CredentialDefinitionService credentialDefinitionService;
 
 
@@ -98,13 +101,10 @@ public class IssuerCredentialDefinitionAdminApiController implements IssuerCrede
     @Path("/query")
     @Override
     public Collection<CredentialDefinition> queryCredentialDefinitions(@PathParam("participantContextId") String participantContextId, QuerySpec querySpec, @Context SecurityContext context) {
-        var spec = querySpec.toBuilder().filter(filterByParticipantContextId(participantContextId)).build();
-        var definitions = credentialDefinitionService.queryCredentialDefinitions(spec)
-                .orElseThrow(exceptionMapper(CredentialDefinition.class, null));
-
-        return definitions.stream()
-                .filter(definition -> authorizationService.authorize(context, participantContextId, definition.getId(), CredentialDefinition.class).succeeded())
-                .toList();
+        var spec = queryLimiter.apply(querySpec.toBuilder().filter(filterByParticipantContextId(participantContextId)).build());
+        return authorizationService.authorize(context, participantContextId, participantContextId, IdentityHubParticipantContext.class)
+                .compose(u -> credentialDefinitionService.queryCredentialDefinitions(spec))
+                .orElseThrow(exceptionMapper(CredentialDefinition.class, participantContextId));
     }
 
     @DELETE

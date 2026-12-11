@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - authorize list requests once per participant context
  *
  */
 
@@ -71,7 +72,7 @@ public interface IssuerAttestationAdminApi {
     )
     void deleteAttestationDefinition(String participantContextId, String attestationDefinitionId, SecurityContext securityContext);
 
-    @Operation(description = "Query attestation definitions",
+    @Operation(description = "Query attestation definitions. A limit above 1000 is reduced to 1000.",
             operationId = "queryAttestations",
             requestBody = @RequestBody(content = @Content(schema = @Schema(implementation = QuerySpec.class), mediaType = "application/json")),
             responses = {

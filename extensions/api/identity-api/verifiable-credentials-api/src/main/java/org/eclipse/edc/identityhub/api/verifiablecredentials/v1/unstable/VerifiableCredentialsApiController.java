@@ -17,6 +17,7 @@ package org.eclipse.edc.identityhub.api.verifiablecredentials.v1.unstable;
 
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
@@ -36,6 +37,7 @@ import org.eclipse.edc.identityhub.api.verifiablecredentials.v1.unstable.model.H
 import org.eclipse.edc.identityhub.spi.credential.request.model.HolderCredentialRequest;
 import org.eclipse.edc.identityhub.spi.credential.request.model.RequestedCredential;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
+import org.eclipse.edc.identityhub.spi.query.QueryLimiter;
 import org.eclipse.edc.identityhub.spi.transformation.DiscriminatorMappingRegistry;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.CredentialRequestManager;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCredentialManifest;
@@ -51,7 +53,6 @@ import org.eclipse.edc.web.spi.exception.ValidationFailureException;
 import org.jetbrains.annotations.Nullable;
 
 import java.net.URI;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Map;
 import java.util.UUID;
@@ -59,8 +60,8 @@ import java.util.UUID;
 import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
 import static java.util.Optional.ofNullable;
 import static org.eclipse.edc.identityhub.spi.authorization.AuthorizationResultHandler.exceptionMapper;
-import static org.eclipse.edc.identityhub.store.QueryPages.forEachPage;
 import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.queryByParticipantContextId;
+import static org.eclipse.edc.spi.query.QuerySpec.DEFAULT_PAGE_SIZE;
 import static org.eclipse.edc.spi.result.ServiceResult.badRequest;
 
 /**
@@ -73,14 +74,13 @@ import static org.eclipse.edc.spi.result.ServiceResult.badRequest;
 @Path(Versions.STABLE + "/participants/{participantContextId}/credentials")
 public class VerifiableCredentialsApiController implements VerifiableCredentialsApi {
 
-    private static final int PAGE_SIZE = 100;
-
     private final CredentialStore credentialStore;
     private final AuthorizationService authorizationService;
     private final VerifiableCredentialManifestValidator validator;
     private final TypeTransformerRegistry typeTransformerRegistry;
     private final CredentialRequestManager credentialRequestService;
     private final DiscriminatorMappingRegistry discriminatorMappingRegistry;
+    private final QueryLimiter queryLimiter = new QueryLimiter();
 
     public VerifiableCredentialsApiController(CredentialStore credentialStore,
                                               AuthorizationService authorizationService,
@@ -145,18 +145,23 @@ public class VerifiableCredentialsApiController implements VerifiableCredentials
     @GET
     @RequiredScope("identity-api:credentials:read")
     @Override
-    public Collection<VerifiableCredentialResource> queryCredentialsByType(@PathParam("participantContextId") String participantContextId, @Nullable @QueryParam("type") String type, @Context SecurityContext securityContext) {
-        var query = queryByParticipantContextId(participantContextId);
-
+    public Collection<VerifiableCredentialResource> queryCredentialsByType(@PathParam("participantContextId") String participantContextId,
+                                                                           @Nullable @QueryParam("type") String type,
+                                                                           @QueryParam("offset") @DefaultValue("0") int offset,
+                                                                           @QueryParam("limit") @DefaultValue("" + DEFAULT_PAGE_SIZE) int limit,
+                                                                           @Context SecurityContext securityContext) {
+        var queryBuilder = queryByParticipantContextId(participantContextId)
+                .sortField("id")
+                .offset(offset)
+                .limit(limit);
         if (!StringUtils.isNullOrEmpty(type)) {
-            query.filter(new Criterion("verifiableCredential.credential.type", "contains", type));
+            queryBuilder.filter(new Criterion("verifiableCredential.credential.type", "contains", type));
         }
+        var query = queryLimiter.apply(queryBuilder.build());
 
-        var credentials = new ArrayList<VerifiableCredentialResource>();
-        forEachPage(query.build(), PAGE_SIZE, q -> credentialStore.query(q).orElseThrow(InvalidRequestException::new), VerifiableCredentialResource::getId, credentials::addAll);
-        return credentials.stream()
-                .filter(vcr -> authorizationService.authorize(securityContext, participantContextId, vcr.getId(), VerifiableCredentialResource.class).succeeded())
-                .toList();
+        return authorizationService.authorize(securityContext, participantContextId, participantContextId, IdentityHubParticipantContext.class)
+                .compose(u -> ServiceResult.from(credentialStore.query(query)))
+                .orElseThrow(exceptionMapper(IdentityHubParticipantContext.class, participantContextId));
     }
 
     @DELETE

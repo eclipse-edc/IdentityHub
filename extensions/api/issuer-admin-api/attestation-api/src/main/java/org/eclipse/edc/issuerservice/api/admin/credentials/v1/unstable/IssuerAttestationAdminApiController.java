@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - authorize list requests once per participant context
  *
  */
 
@@ -28,6 +29,7 @@ import org.eclipse.edc.api.auth.spi.RequiredScope;
 import org.eclipse.edc.identityhub.api.Versions;
 import org.eclipse.edc.identityhub.spi.authorization.AuthorizationResultHandler;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
+import org.eclipse.edc.identityhub.spi.query.QueryLimiter;
 import org.eclipse.edc.issuerservice.api.admin.credentials.v1.unstable.model.AttestationDefinitionRequest;
 import org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationDefinitionService;
 import org.eclipse.edc.issuerservice.spi.issuance.model.AttestationDefinition;
@@ -53,6 +55,7 @@ public class IssuerAttestationAdminApiController implements IssuerAttestationAdm
 
     private final AuthorizationService authorizationService;
     private final AttestationDefinitionService attestationDefinitionService;
+    private final QueryLimiter queryLimiter = new QueryLimiter();
 
     public IssuerAttestationAdminApiController(AuthorizationService authorizationService, AttestationDefinitionService attestationDefinitionService) {
         this.authorizationService = authorizationService;
@@ -86,15 +89,11 @@ public class IssuerAttestationAdminApiController implements IssuerAttestationAdm
     @Path("/query")
     @Override
     public Collection<AttestationDefinition> queryAttestationDefinitions(@PathParam("participantContextId") String participantContextId, QuerySpec query, @Context SecurityContext context) {
-        var decodedParticipantContextId = participantContextId;
-        var spec = query.toBuilder().filter(filterByParticipantContextId(decodedParticipantContextId)).build();
+        var spec = queryLimiter.apply(query.toBuilder().filter(filterByParticipantContextId(participantContextId)).build());
 
-        var attestations = attestationDefinitionService.queryAttestations(spec)
-                .orElseThrow(exceptionMapper(AttestationDefinition.class, null));
-
-        return attestations.stream()
-                .filter(attestation -> authorizationService.authorize(context, decodedParticipantContextId, attestation.getId(), AttestationDefinition.class).succeeded())
-                .toList();
+        return authorizationService.authorize(context, participantContextId, participantContextId, IdentityHubParticipantContext.class)
+                .compose(u -> attestationDefinitionService.queryAttestations(spec))
+                .orElseThrow(exceptionMapper(AttestationDefinition.class, participantContextId));
     }
 
     private AttestationDefinition createAttestationDefinition(String participantContextId, AttestationDefinitionRequest attestationRequest) {

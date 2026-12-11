@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - authorize list requests once per participant context
  *
  */
 
@@ -17,6 +18,7 @@ package org.eclipse.edc.issuerservice.api.admin.holder.v1.stable;
 import io.restassured.specification.RequestSpecification;
 import org.eclipse.edc.api.auth.spi.AuthorizationService;
 import org.eclipse.edc.identityhub.api.Versions;
+import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
 import org.eclipse.edc.issuerservice.api.admin.holder.v1.IssuerHolderAdminApiController;
 import org.eclipse.edc.issuerservice.api.admin.holder.v1.model.HolderDto;
 import org.eclipse.edc.issuerservice.spi.holder.HolderService;
@@ -40,6 +42,7 @@ import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -250,6 +253,35 @@ class IssuerHolderAdminApiControllerTest extends RestControllerTestBase {
                 .extract().body().as(HolderDto[].class);
 
         assertThat(dto).isEmpty();
+    }
+
+    @Test
+    void queryHolders_notAuthorized_expect403() {
+        when(authorizationService.authorize(any(), anyString(), anyString(), any())).thenReturn(ServiceResult.unauthorized("test-message"));
+
+        baseRequest()
+                .body("{}")
+                .post("/query")
+                .then()
+                .log().ifValidationFails()
+                .statusCode(403);
+
+        verify(authorizationService).authorize(any(), eq(PARTICIPANT_ID_ENCODED), eq(PARTICIPANT_ID_ENCODED), eq(IdentityHubParticipantContext.class));
+        verifyNoInteractions(holderService);
+    }
+
+    @Test
+    void queryHolders_limitAboveMaximum_reducedToMaximum() {
+        when(holderService.queryHolders(any())).thenReturn(ServiceResult.success(List.of()));
+
+        baseRequest()
+                .body("{\"limit\": 1001}")
+                .post("/query")
+                .then()
+                .log().ifValidationFails()
+                .statusCode(200);
+
+        verify(holderService).queryHolders(argThat(query -> query.getLimit() == 1000));
     }
 
     @Test

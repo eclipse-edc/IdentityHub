@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - authorize list requests once per participant context
  *
  */
 
@@ -18,6 +19,7 @@ import io.restassured.specification.RequestSpecification;
 import org.eclipse.edc.api.auth.spi.AuthorizationService;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat;
 import org.eclipse.edc.identityhub.api.Versions;
+import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
 import org.eclipse.edc.issuerservice.api.admin.issuance.v1.unstable.model.IssuanceProcessDto;
 import org.eclipse.edc.issuerservice.spi.issuance.model.IssuanceProcess;
 import org.eclipse.edc.issuerservice.spi.issuance.model.IssuanceProcessStates;
@@ -36,7 +38,11 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ComponentTest
@@ -111,6 +117,35 @@ class IssuanceProcessAdminApiControllerTest extends RestControllerTestBase {
                 .extract().body().as(IssuanceProcessDto[].class);
 
         assertThat(dto).isEmpty();
+    }
+
+    @Test
+    void queryIssuanceProcesses_notAuthorized_expect403() {
+        when(authService.authorize(any(), anyString(), anyString(), any())).thenReturn(ServiceResult.unauthorized("test-message"));
+
+        baseRequest()
+                .body("{}")
+                .post("/query")
+                .then()
+                .log().ifValidationFails()
+                .statusCode(403);
+
+        verify(authService).authorize(any(), eq("test-issuer"), eq("test-issuer"), eq(IdentityHubParticipantContext.class));
+        verifyNoInteractions(issuanceProcessService);
+    }
+
+    @Test
+    void queryIssuanceProcesses_limitAboveMaximum_reducedToMaximum() {
+        when(issuanceProcessService.search(any())).thenReturn(ServiceResult.success(List.of()));
+
+        baseRequest()
+                .body("{\"limit\": 1001}")
+                .post("/query")
+                .then()
+                .log().ifValidationFails()
+                .statusCode(200);
+
+        verify(issuanceProcessService).search(argThat(query -> query.getLimit() == 1000));
     }
 
     @Override

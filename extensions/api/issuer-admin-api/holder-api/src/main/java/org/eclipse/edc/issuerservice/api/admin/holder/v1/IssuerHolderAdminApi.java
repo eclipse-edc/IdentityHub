@@ -116,7 +116,7 @@ public interface IssuerHolderAdminApi {
     )
     Holder getHolderById(String participantContextId, String holderId, SecurityContext context);
 
-    @Operation(description = "Gets all holders for a certain query.",
+    @Operation(description = "Gets all holders for a certain query. A limit above 1000 is reduced to 1000.",
             operationId = "queryHolders",
             requestBody = @RequestBody(content = @Content(schema = @Schema(implementation = QuerySpec.class), mediaType = "application/json")),
             responses = {

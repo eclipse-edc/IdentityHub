@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - authorize list requests once per participant context
  *
  */
 
@@ -25,6 +26,8 @@ import jakarta.ws.rs.core.SecurityContext;
 import org.eclipse.edc.api.auth.spi.AuthorizationService;
 import org.eclipse.edc.api.auth.spi.RequiredScope;
 import org.eclipse.edc.identityhub.api.Versions;
+import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
+import org.eclipse.edc.identityhub.spi.query.QueryLimiter;
 import org.eclipse.edc.issuerservice.api.admin.issuance.v1.unstable.model.IssuanceProcessDto;
 import org.eclipse.edc.issuerservice.spi.issuance.model.IssuanceProcess;
 import org.eclipse.edc.issuerservice.spi.issuance.process.IssuanceProcessService;
@@ -34,7 +37,6 @@ import org.eclipse.edc.web.spi.exception.ObjectNotFoundException;
 import java.util.Collection;
 
 import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
-import static java.util.stream.Collectors.toList;
 import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.filterByParticipantContextId;
 import static org.eclipse.edc.web.spi.exception.ServiceResultHandler.exceptionMapper;
 
@@ -50,6 +52,7 @@ public class IssuanceProcessAdminApiController implements IssuanceProcessAdminAp
 
     private final IssuanceProcessService issuanceProcessService;
     private final AuthorizationService authorizationService;
+    private final QueryLimiter queryLimiter = new QueryLimiter();
 
     public IssuanceProcessAdminApiController(IssuanceProcessService issuanceProcessService, AuthorizationService authorizationService) {
         this.issuanceProcessService = issuanceProcessService;
@@ -80,14 +83,11 @@ public class IssuanceProcessAdminApiController implements IssuanceProcessAdminAp
     @Path("/query")
     @Override
     public Collection<IssuanceProcessDto> queryIssuanceProcesses(@PathParam("participantContextId") String participantContextId, QuerySpec querySpec, @Context SecurityContext securityContext) {
-        var spec = querySpec.toBuilder().filter(filterByParticipantContextId(participantContextId)).build();
-        return issuanceProcessService.search(spec)
-                .orElseThrow(exceptionMapper(IssuanceProcess.class, null))
-                .stream()
-                .filter(issuanceProcess -> authorizationService.authorize(securityContext, participantContextId, issuanceProcess.getId(), IssuanceProcess.class).succeeded())
-                .map(IssuanceProcessDto::fromIssuanceProcess)
-                .collect(toList());
-
+        var spec = queryLimiter.apply(querySpec.toBuilder().filter(filterByParticipantContextId(participantContextId)).build());
+        return authorizationService.authorize(securityContext, participantContextId, participantContextId, IdentityHubParticipantContext.class)
+                .compose(u -> issuanceProcessService.search(spec))
+                .map(processes -> processes.stream().map(IssuanceProcessDto::fromIssuanceProcess).toList())
+                .orElseThrow(exceptionMapper(IssuanceProcess.class, participantContextId));
     }
 
 }

@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - authorize list requests once per participant context
  *
  */
 
@@ -17,6 +18,7 @@ package org.eclipse.edc.issuerservice.api.admin.credentials.v1.unstable;
 import io.restassured.specification.RequestSpecification;
 import org.eclipse.edc.api.auth.spi.AuthorizationService;
 import org.eclipse.edc.identityhub.api.Versions;
+import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
 import org.eclipse.edc.issuerservice.spi.issuance.attestation.AttestationDefinitionService;
 import org.eclipse.edc.issuerservice.spi.issuance.model.AttestationDefinition;
 import org.eclipse.edc.junit.annotations.ApiTest;
@@ -34,8 +36,12 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.refEq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ApiTest
@@ -146,6 +152,35 @@ class IssuerAttestationAdminApiControllerTest extends RestControllerTestBase {
                 .post("/query")
                 .then()
                 .statusCode(400);
+    }
+
+    @Test
+    void queryAttestationDefinitions_notAuthorized_expect403() {
+        when(authorizationService.authorize(any(), anyString(), anyString(), any())).thenReturn(ServiceResult.unauthorized("test-message"));
+
+        baseRequest()
+                .body("{}")
+                .post("/query")
+                .then()
+                .log().ifValidationFails()
+                .statusCode(403);
+
+        verify(authorizationService).authorize(any(), eq(PARTICIPANT_ID), eq(PARTICIPANT_ID), eq(IdentityHubParticipantContext.class));
+        verifyNoInteractions(attestationDefinitionService);
+    }
+
+    @Test
+    void queryAttestationDefinitions_limitAboveMaximum_reducedToMaximum() {
+        when(attestationDefinitionService.queryAttestations(any())).thenReturn(ServiceResult.success(List.of()));
+
+        baseRequest()
+                .body("{\"limit\": 1001}")
+                .post("/query")
+                .then()
+                .log().ifValidationFails()
+                .statusCode(200);
+
+        verify(attestationDefinitionService).queryAttestations(argThat(query -> query.getLimit() == 1000));
     }
 
     @Override

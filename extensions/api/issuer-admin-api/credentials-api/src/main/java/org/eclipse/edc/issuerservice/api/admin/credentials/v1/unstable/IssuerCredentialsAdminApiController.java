@@ -10,6 +10,7 @@
  *  Contributors:
  *       Cofinity-X - initial API and implementation
  *       Metaform Systems Inc. - deleting credentials
+ *       Metaform Systems Inc. - authorize list requests once per participant context
  *
  */
 
@@ -29,6 +30,8 @@ import org.eclipse.edc.api.auth.spi.AuthorizationService;
 import org.eclipse.edc.api.auth.spi.RequiredScope;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredential;
 import org.eclipse.edc.identityhub.api.Versions;
+import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
+import org.eclipse.edc.identityhub.spi.query.QueryLimiter;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCredentialResource;
 import org.eclipse.edc.issuerservice.api.admin.credentials.v1.unstable.model.CredentialOfferDto;
 import org.eclipse.edc.issuerservice.api.admin.credentials.v1.unstable.model.CredentialStatusResponse;
@@ -60,6 +63,7 @@ public class IssuerCredentialsAdminApiController implements IssuerCredentialsAdm
     private final AuthorizationService authorizationService;
     private final CredentialStatusService credentialStatusService;
     private final IssuerCredentialOfferService credentialOfferService;
+    private final QueryLimiter queryLimiter = new QueryLimiter();
 
     public IssuerCredentialsAdminApiController(AuthorizationService authorizationService, CredentialStatusService credentialStatusService, IssuerCredentialOfferService issuerCredentialOfferService) {
         this.authorizationService = authorizationService;
@@ -72,15 +76,11 @@ public class IssuerCredentialsAdminApiController implements IssuerCredentialsAdm
     @RequiredScope("issuer-admin-api:credentials:read")
     @Override
     public Collection<VerifiableCredentialResourceDto> queryCredentials(@PathParam("participantContextId") String participantContextId, QuerySpec query, @Context SecurityContext context) {
-        var spec = query.toBuilder().filter(filterByParticipantContextId(participantContextId)).build();
-        return credentialStatusService.queryCredentials(spec)
-                .map(resources -> resources.stream()
-                        .filter(resource -> authorizationService
-                                .authorize(context, participantContextId, resource.getId(), VerifiableCredentialResource.class)
-                                .succeeded())
-                        .map(this::toDto)
-                        .toList())
-                .orElseThrow(exceptionMapper(VerifiableCredential.class, null));
+        var spec = queryLimiter.apply(query.toBuilder().filter(filterByParticipantContextId(participantContextId)).build());
+        return authorizationService.authorize(context, participantContextId, participantContextId, IdentityHubParticipantContext.class)
+                .compose(u -> credentialStatusService.queryCredentials(spec))
+                .map(resources -> resources.stream().map(this::toDto).toList())
+                .orElseThrow(exceptionMapper(VerifiableCredential.class, participantContextId));
     }
 
     @POST

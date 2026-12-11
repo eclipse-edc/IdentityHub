@@ -54,7 +54,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.IntStream;
 
 import static io.restassured.RestAssured.given;
 import static io.restassured.http.ContentType.JSON;
@@ -69,10 +68,10 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -358,22 +357,16 @@ class VerifiableCredentialsApiControllerTest extends RestControllerTestBase {
 
         @Test
         void notAuthorized_returns403() {
-            var credential1 = createCredentialResource("test-type").build();
-            var credential2 = createCredentialResource("test-type").build();
-            when(credentialStore.query(any())).thenReturn(StoreResult.success(List.of(credential1, credential2)));
-            when(authorizationService.authorize(any(), anyString(), eq(credential1.getId()), eq(VerifiableCredentialResource.class))).thenReturn(unauthorized("test-message"));
-            when(authorizationService.authorize(any(), anyString(), eq(credential2.getId()), eq(VerifiableCredentialResource.class))).thenReturn(ServiceResult.success());
+            when(authorizationService.authorize(any(), anyString(), anyString(), any())).thenReturn(unauthorized("test-message"));
 
-            var result = baseRequest()
+            baseRequest()
                     .get("?type=test-type")
                     .then()
                     .log().ifValidationFails()
-                    .statusCode(200)
-                    .extract().body().as(VerifiableCredentialResource[].class);
+                    .statusCode(403);
 
-            assertThat(result).usingRecursiveFieldByFieldElementComparatorIgnoringFields("clock").containsExactlyInAnyOrder(credential2);
-            verify(credentialStore).query(any());
-            verifyNoMoreInteractions(credentialStore);
+            verify(authorizationService).authorize(any(), eq(PARTICIPANT_ID), eq(PARTICIPANT_ID), eq(IdentityHubParticipantContext.class));
+            verifyNoInteractions(credentialStore);
         }
 
         @Test
@@ -428,24 +421,42 @@ class VerifiableCredentialsApiControllerTest extends RestControllerTestBase {
         }
 
         @Test
-        void moreThanOnePage_returnsAllCredentials() {
-            var firstPage = IntStream.range(0, 100).mapToObj(i -> createCredentialResource("test-type").id("id-%03d".formatted(i)).build()).toList();
-            var lastCredential = createCredentialResource("test-type").id("id-100").build();
-            when(credentialStore.query(any()))
-                    .thenReturn(StoreResult.success(firstPage))
-                    .thenReturn(StoreResult.success(List.of(lastCredential)));
+        void defaultPage() {
+            when(credentialStore.query(any())).thenReturn(StoreResult.success(List.of()));
 
-            var result = baseRequest()
+            baseRequest()
                     .get("?type=test-type")
                     .then()
                     .log().ifValidationFails()
-                    .statusCode(200)
-                    .extract().body().as(VerifiableCredentialResource[].class);
+                    .statusCode(200);
 
-            assertThat(result).hasSize(101);
-            var captor = ArgumentCaptor.forClass(QuerySpec.class);
-            verify(credentialStore, times(2)).query(captor.capture());
-            assertThat(captor.getAllValues().get(1).getFilterExpression()).contains(new Criterion("id", ">", "id-099"));
+            verify(credentialStore).query(argThat(q -> q.getOffset() == 0 && q.getLimit() == QuerySpec.DEFAULT_PAGE_SIZE && "id".equals(q.getSortField())));
+        }
+
+        @Test
+        void withOffsetAndLimit() {
+            when(credentialStore.query(any())).thenReturn(StoreResult.success(List.of()));
+
+            baseRequest()
+                    .get("?type=test-type&offset=100&limit=10")
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(200);
+
+            verify(credentialStore).query(argThat(q -> q.getOffset() == 100 && q.getLimit() == 10));
+        }
+
+        @Test
+        void limitAboveMaximum_reducedToMaximum() {
+            when(credentialStore.query(any())).thenReturn(StoreResult.success(List.of()));
+
+            baseRequest()
+                    .get("?limit=1001")
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(200);
+
+            verify(credentialStore).query(argThat(q -> q.getLimit() == 1000));
         }
 
         @Test

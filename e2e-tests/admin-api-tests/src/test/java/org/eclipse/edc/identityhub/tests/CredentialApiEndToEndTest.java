@@ -11,6 +11,7 @@
  *       Cofinity-X - initial API and implementation
  *       Metaform Systems Inc. - multiple DCP profiles per issuer
  *       Metaform Systems Inc. - unique participant context IDs per test
+ *       Metaform Systems Inc. - authorize list requests once per participant context
  *
  */
 
@@ -367,8 +368,7 @@ public class CredentialApiEndToEndTest {
                     .post("/v1/participants/%s/credentials/query".formatted(user))
                     .then()
                     .log().ifValidationFails()
-                    .statusCode(200)
-                    .body("size()", equalTo(0));
+                    .statusCode(403);
 
         }
 

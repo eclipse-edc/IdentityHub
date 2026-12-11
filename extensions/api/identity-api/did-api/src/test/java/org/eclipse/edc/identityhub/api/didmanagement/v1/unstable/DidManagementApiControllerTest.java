@@ -21,6 +21,7 @@ import org.eclipse.edc.iam.did.spi.document.Service;
 import org.eclipse.edc.identityhub.api.Versions;
 import org.eclipse.edc.identityhub.spi.did.DidDocumentService;
 import org.eclipse.edc.identityhub.spi.did.model.DidResource;
+import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
 import org.eclipse.edc.jsonld.util.JacksonJsonLd;
 import org.eclipse.edc.junit.annotations.ApiTest;
 import org.eclipse.edc.spi.query.Criterion;
@@ -385,24 +386,33 @@ class DidManagementApiControllerTest extends RestControllerTestBase {
 
         @Test
         void query_unauthorized403() {
-            var resultList = List.of(createDidDocument().build());
-            when(didDocumentServiceMock.queryDocuments(any())).thenReturn(ServiceResult.success(resultList));
             when(authService.authorize(any(), anyString(), anyString(), any())).thenReturn(ServiceResult.unauthorized("test-message"));
             var q = QuerySpec.Builder.newInstance().build();
 
-            var result = baseRequest()
+            baseRequest()
                     .body(q)
                     .post("/query")
                     .then()
                     .log().ifValidationFails()
-                    .statusCode(200)
-                    .extract().body().as(DidDocument[].class);
+                    .statusCode(403);
 
-            assertThat(result).isEmpty();
+            verify(authService).authorize(any(), eq("test-participant"), eq("test-participant"), eq(IdentityHubParticipantContext.class));
+            verifyNoInteractions(didDocumentServiceMock);
+        }
 
-            verify(authService).authorize(any(), anyString(), anyString(), eq(DidResource.class));
-            verify(didDocumentServiceMock).queryDocuments(argThat(spec -> spec.getFilterExpression().contains(new Criterion("participantContextId", "=", "test-participant"))));
-            verifyNoMoreInteractions(didDocumentServiceMock, authService);
+        @Test
+        void query_limitAboveMaximum_reducedToMaximum() {
+            when(didDocumentServiceMock.queryDocuments(any())).thenReturn(ServiceResult.success(List.of()));
+            var q = QuerySpec.Builder.newInstance().limit(1001).build();
+
+            baseRequest()
+                    .body(q)
+                    .post("/query")
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(200);
+
+            verify(didDocumentServiceMock).queryDocuments(argThat(spec -> spec.getLimit() == 1000));
         }
     }
 

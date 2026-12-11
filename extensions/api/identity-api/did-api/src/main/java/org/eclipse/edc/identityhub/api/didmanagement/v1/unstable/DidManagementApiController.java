@@ -32,6 +32,8 @@ import org.eclipse.edc.identityhub.api.Versions;
 import org.eclipse.edc.identityhub.spi.did.DidDocumentService;
 import org.eclipse.edc.identityhub.spi.did.model.DidResource;
 import org.eclipse.edc.identityhub.spi.did.model.DidState;
+import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
+import org.eclipse.edc.identityhub.spi.query.QueryLimiter;
 import org.eclipse.edc.spi.query.QuerySpec;
 import org.eclipse.edc.spi.result.ServiceResult;
 import org.eclipse.edc.util.string.StringUtils;
@@ -57,6 +59,7 @@ public class DidManagementApiController implements DidManagementApi {
 
     private final DidDocumentService documentService;
     private final AuthorizationService authorizationService;
+    private final QueryLimiter queryLimiter = new QueryLimiter();
 
     public DidManagementApiController(DidDocumentService documentService, AuthorizationService authorizationService) {
         this.documentService = documentService;
@@ -91,11 +94,10 @@ public class DidManagementApiController implements DidManagementApi {
     @RequiredScope("identity-api:dids:read")
     @Override
     public Collection<DidDocument> queryDids(@PathParam("participantContextId") String participantContextId, QuerySpec querySpec, @Context SecurityContext securityContext) {
-        var spec = querySpec.toBuilder().filter(filterByParticipantContextId(participantContextId)).build();
-        return documentService.queryDocuments(spec)
-                .orElseThrow(exceptionMapper(DidDocument.class, null))
-                .stream().filter(dd -> authorizationService.authorize(securityContext, participantContextId, dd.getId(), DidResource.class).succeeded())
-                .toList();
+        var spec = queryLimiter.apply(querySpec.toBuilder().filter(filterByParticipantContextId(participantContextId)).build());
+        return authorizationService.authorize(securityContext, participantContextId, participantContextId, IdentityHubParticipantContext.class)
+                .compose(u -> documentService.queryDocuments(spec))
+                .orElseThrow(exceptionMapper(DidDocument.class, participantContextId));
     }
 
     @Override

@@ -10,6 +10,7 @@
  *  Contributors:
  *       Cofinity-X - initial API and implementation
  *       Metaform Systems Inc. - deleting credentials
+ *       Metaform Systems Inc. - authorize list requests once per participant context
  *
  */
 
@@ -23,6 +24,7 @@ import org.eclipse.edc.iam.verifiablecredentials.spi.model.Issuer;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredential;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredentialContainer;
 import org.eclipse.edc.identityhub.api.Versions;
+import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VcStatus;
 import org.eclipse.edc.identityhub.spi.verifiablecredentials.model.VerifiableCredentialResource;
 import org.eclipse.edc.issuerservice.api.admin.credentials.v1.unstable.model.CredentialOfferDto;
@@ -50,6 +52,7 @@ import static org.hamcrest.Matchers.notNullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -101,6 +104,35 @@ class IssuerCredentialsAdminApiControllerTest extends RestControllerTestBase {
                 .extract().body().as(VerifiableCredentialResourceDto[].class);
 
         assertThat(credentials).isEmpty();
+    }
+
+    @Test
+    void queryCredentials_notAuthorized_expect403() {
+        when(authorizationService.authorize(any(), anyString(), anyString(), any())).thenReturn(ServiceResult.unauthorized("test-message"));
+
+        baseRequest()
+                .body("{}")
+                .post("/query")
+                .then()
+                .log().ifValidationFails()
+                .statusCode(403);
+
+        verify(authorizationService).authorize(any(), eq(PARTICIPANT_ID_ENCODED), eq(PARTICIPANT_ID_ENCODED), eq(IdentityHubParticipantContext.class));
+        verifyNoInteractions(credentialStatusService);
+    }
+
+    @Test
+    void queryCredentials_limitAboveMaximum_reducedToMaximum() {
+        when(credentialStatusService.queryCredentials(any())).thenReturn(ServiceResult.success(List.of()));
+
+        baseRequest()
+                .body("{\"limit\": 1001}")
+                .post("/query")
+                .then()
+                .log().ifValidationFails()
+                .statusCode(200);
+
+        verify(credentialStatusService).queryCredentials(argThat(query -> query.getLimit() == 1000));
     }
 
     @Test
