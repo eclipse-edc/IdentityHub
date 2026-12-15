@@ -87,7 +87,7 @@ public class Oauth2JwtAuthenticationExtension implements ServiceExtension {
 
         var resolver = JwksPublicKeyResolver.create(keyParserRegistry, oauthConfiguration.jwksUrl(), monitor, oauthConfiguration.cacheValidityInMillis());
         var rules = Oauth2TokenRules.create(clock, oauthConfiguration.validityLeewaySec(), oauthConfiguration.expectedIssuer(), oauthConfiguration.expectedAudience(), monitor);
-        webService.registerResource(alias, new JwtValidatorFilter(tokenValidationService, resolver, rules));
+        webService.registerResource(alias, new JwtValidatorFilter(tokenValidationService, resolver, rules, monitor));
     }
 
     private void validateConfig(OauthConfiguration oauthConfiguration) {
