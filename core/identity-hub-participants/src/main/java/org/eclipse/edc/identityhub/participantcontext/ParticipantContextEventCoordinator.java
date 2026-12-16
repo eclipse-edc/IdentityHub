@@ -80,8 +80,8 @@ class ParticipantContextEventCoordinator implements EventSubscriber {
                         .build();
 
                 if (manifest.isActive() && manifest.getKeys().stream().noneMatch(KeyDescriptor::isActive)) {
-                    monitor.warning("The ParticipantContext is 'active', but its (only) KeyPair is 'inActive'. " +
-                            "This will result in a DID Document without Verification Methods, and thus, an unusable ParticipantContext.");
+                    monitor.warning(("The ParticipantContext '%s' is 'active', but has no active KeyPair. This will result in a DID Document " +
+                            "without Verification Methods, which stays unusable until a KeyPair is added and activated.").formatted(manifest.getParticipantContextId()));
                 }
 
                 var addedKeys = new ArrayList<KeyDescriptor>();
