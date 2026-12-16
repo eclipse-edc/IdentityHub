@@ -88,7 +88,6 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
@@ -473,27 +472,33 @@ public class IdentityHubParticipantContextApiEndToEndTest {
             var mockedPublisher = mock(DidDocumentPublisher.class);
             when(mockedPublisher.publish(anyString())).thenReturn(Result.success());
             when(mockedPublisher.unpublish(anyString())).thenReturn(Result.success());
+            // the runtime is shared with the other tests, so the original publisher must be restored
+            var originalPublisher = publisherRegistry.getPublisher(DidConstants.DID_WEB_METHOD);
             publisherRegistry.addPublisher(DidConstants.DID_WEB_METHOD, mockedPublisher);
-            var manifest = createNewParticipant()
-                    .active(false)
-                    .build();
+            try {
+                var manifest = createNewParticipant()
+                        .active(false)
+                        .build();
 
-            identityHub.getIdentityEndpoint().baseRequest()
-                    .header(authorizeUser(SUPER_USER, identityHub))
-                    .contentType(ContentType.JSON)
-                    .body(manifest)
-                    .post("/v1/participants/")
-                    .then()
-                    .log().ifError()
-                    .statusCode(anyOf(equalTo(200), equalTo(204)))
-                    .body(notNullValue());
+                identityHub.getIdentityEndpoint().baseRequest()
+                        .header(authorizeUser(SUPER_USER, identityHub))
+                        .contentType(ContentType.JSON)
+                        .body(manifest)
+                        .post("/v1/participants/")
+                        .then()
+                        .log().ifError()
+                        .statusCode(anyOf(equalTo(200), equalTo(204)))
+                        .body(notNullValue());
 
-            assertThat(identityHub.getKeyPairsForParticipant(manifest.getParticipantContextId())).hasSize(1).allMatch(KeyPairResource::isDefaultPair);
-            assertThat(identityHub.getDidForParticipant(manifest.getParticipantContextId())).hasSize(1)
-                    .allSatisfy(dd -> assertThat(dd.getVerificationMethod()).hasSize(1));
-            var storedDidResource = didResourceStore.findById(manifest.getDid());
-            assertThat(storedDidResource.getState()).withFailMessage("Expected DID resource state %s, got %s", DidState.GENERATED, storedDidResource.getStateAsEnum()).isEqualTo(DidState.GENERATED.code());
-            verify(mockedPublisher, never()).publish(manifest.getDid());
+                assertThat(identityHub.getKeyPairsForParticipant(manifest.getParticipantContextId())).hasSize(1).allMatch(KeyPairResource::isDefaultPair);
+                assertThat(identityHub.getDidForParticipant(manifest.getParticipantContextId())).hasSize(1)
+                        .allSatisfy(dd -> assertThat(dd.getVerificationMethod()).hasSize(1));
+                var storedDidResource = didResourceStore.findById(manifest.getDid());
+                assertThat(storedDidResource.getState()).withFailMessage("Expected DID resource state %s, got %s", DidState.GENERATED, storedDidResource.getStateAsEnum()).isEqualTo(DidState.GENERATED.code());
+                verify(mockedPublisher, never()).publish(manifest.getDid());
+            } finally {
+                publisherRegistry.addPublisher(DidConstants.DID_WEB_METHOD, originalPublisher);
+            }
         }
 
         @Test
@@ -1056,7 +1061,8 @@ public class IdentityHubParticipantContextApiEndToEndTest {
             assertThat(vault.resolveSecret(participantId, "alias2")).isNull();
             assertThat(vault.resolveSecret(participantId, participantId + "-apikey")).isNull();
             assertThat(vault.resolveSecret(participantId, manifest.clientSecretAlias())).isNull();
-            verify(subscriber, never()).on(any());
+            // other DID documents, e.g. that of the super user, may have been published
+            verify(subscriber, never()).on(argThat(env -> env.getPayload() instanceof DidDocumentPublished published && published.getDid().equals(did)));
 
             // a private key that remained in the vault would block adding a key pair with its alias again
             var retry = createNewParticipant(did)
