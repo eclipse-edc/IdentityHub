@@ -184,7 +184,7 @@ class TransitKeyPairServiceTest {
     }
 
     private KeyPairResource.Builder createKeyPairResource() {
-        return KeyPairResource.Builder.newTokenSigning()
+        return KeyPairResource.Builder.newPresentationSigning()
                 .id(UUID.randomUUID().toString())
                 .keyId("did:example:123#test-key-1")
                 .privateKeyAlias("private-key-alias")
@@ -304,7 +304,7 @@ class TransitKeyPairServiceTest {
             var newest = createKeyPairResource().state(KeyPairState.ACTIVATED).timestamp(3000).build();
             storeContains(newest, newDefault, oldDefault);
 
-            assertThat(keyPairService.getActiveKeyPairForUsage(PARTICIPANT_ID, TOKEN_SIGNING)).isSucceeded()
+            assertThat(keyPairService.getActiveKeyPairForUsage(PARTICIPANT_ID, PRESENTATION_SIGNING)).isSucceeded()
                     .satisfies(kp -> assertThat(kp.getId()).isEqualTo(newDefault.getId()));
         }
 
@@ -318,7 +318,7 @@ class TransitKeyPairServiceTest {
             assertThat(keyPairService.deactivate(keyPair.getId())).isSucceeded();
             assertThat(keyPairService.activate(keyPair.getId())).isSucceeded();
 
-            assertThat(keyPairService.getActiveKeyPairForUsage(PARTICIPANT_ID, TOKEN_SIGNING)).isSucceeded()
+            assertThat(keyPairService.getActiveKeyPairForUsage(PARTICIPANT_ID, PRESENTATION_SIGNING)).isSucceeded()
                     .satisfies(kp -> assertThat(kp.getId()).isEqualTo(otherKeyPair.getId()));
         }
 
@@ -968,6 +968,19 @@ class TransitKeyPairServiceTest {
         }
 
         @Test
+        void replaceKeyPair_whenSuccessorHasOtherUsages_shouldFailWithoutTouchingTransitKey() {
+            var oldKey = createKeyPairResource().usage(PRESENTATION_SIGNING, TOKEN_SIGNING).state(KeyPairState.ACTIVATED).build();
+            storeContains(oldKey);
+
+            assertThat(keyPairService.rotateKeyPair(oldKey.getId(), createKey().build(), 0)).isFailed()
+                    .detail().contains("must have the same usages");
+            assertThat(keyPairService.revokeKey(oldKey.getId(), createKey().build())).isFailed()
+                    .detail().contains("must have the same usages");
+            verifyNoInteractions(transitEngine, observableMock);
+            verify(keyPairResourceStore, never()).update(any());
+        }
+
+        @Test
         void revokeKey_whenRotatedBefore_shouldNotTouchTransitKeyOfSuccessor() {
             var oldKey = createKeyPairResource().state(KeyPairState.ROTATED).build();
             storeContains(oldKey);
@@ -1055,7 +1068,7 @@ class TransitKeyPairServiceTest {
             var keyPair = createKeyPairResource().state(KeyPairState.ACTIVATED).build();
             storeContains(keyPair);
 
-            assertThat(keyPairService.deactivate(keyPair.getId())).isFailed().detail().contains("sign_token");
+            assertThat(keyPairService.deactivate(keyPair.getId())).isFailed().detail().contains("sign_presentation");
             verify(keyPairResourceStore, never()).update(any());
             verifyNoInteractions(observableMock);
         }

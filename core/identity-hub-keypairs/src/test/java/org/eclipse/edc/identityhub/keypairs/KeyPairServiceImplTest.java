@@ -23,6 +23,7 @@ import org.eclipse.edc.identityhub.spi.keypair.model.KeyPairResource;
 import org.eclipse.edc.identityhub.spi.keypair.model.KeyPairState;
 import org.eclipse.edc.identityhub.spi.keypair.store.KeyPairResourceStore;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyDescriptor;
+import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyPairUsage;
 import org.eclipse.edc.identityhub.transaction.TrackingTransactionContext;
 import org.eclipse.edc.participantcontext.spi.store.ParticipantContextStore;
 import org.eclipse.edc.participantcontext.spi.types.ParticipantContext;
@@ -933,7 +934,7 @@ class KeyPairServiceImplTest {
         var newest = createKeyPairResource().state(KeyPairState.ACTIVATED).timestamp(3000).build();
         storeContains(newest, newDefault, oldDefault);
 
-        assertThat(keyPairService.getActiveKeyPairForUsage(PARTICIPANT_ID, TOKEN_SIGNING)).isSucceeded()
+        assertThat(keyPairService.getActiveKeyPairForUsage(PARTICIPANT_ID, PRESENTATION_SIGNING)).isSucceeded()
                 .satisfies(kp -> assertThat(kp.getId()).isEqualTo(newDefault.getId()));
     }
 
@@ -947,7 +948,7 @@ class KeyPairServiceImplTest {
         assertThat(keyPairService.deactivate(keyPair.getId())).isSucceeded();
         assertThat(keyPairService.activate(keyPair.getId())).isSucceeded();
 
-        assertThat(keyPairService.getActiveKeyPairForUsage(PARTICIPANT_ID, TOKEN_SIGNING)).isSucceeded()
+        assertThat(keyPairService.getActiveKeyPairForUsage(PARTICIPANT_ID, PRESENTATION_SIGNING)).isSucceeded()
                 .satisfies(kp -> assertThat(kp.getId()).isEqualTo(otherKeyPair.getId()));
     }
 
@@ -1078,14 +1079,23 @@ class KeyPairServiceImplTest {
         verifyNoInteractions(vault, observableMock);
     }
 
-    @Test
-    void rotateKeyPair_whenSuccessorLacksUsageOfActiveKey_shouldFail() {
+    @ParameterizedTest(name = "rotate: {0}")
+    @ValueSource(booleans = {true, false})
+    void replaceKeyPair_whenSuccessorHasOtherUsages_shouldFailWithoutChanges(boolean rotate) {
         var oldKey = createKeyPairResource().usage(PRESENTATION_SIGNING, TOKEN_SIGNING).state(KeyPairState.ACTIVATED).build();
-        storeContains(oldKey);
+        // the usages must be the same, even if another active key pair covers the rest
+        storeContains(oldKey, createKeyPairResource().usage(KeyPairUsage.values()).state(KeyPairState.ACTIVATED).build());
 
-        assertThat(keyPairService.rotateKeyPair(oldKey.getId(), createKey().build(), 0)).isFailed()
-                .detail().contains("sign_token").doesNotContain("sign_presentation");
+        assertThat(List.of(Set.of(PRESENTATION_SIGNING), Set.of(KeyPairUsage.values()), Set.of(PRESENTATION_SIGNING, CREDENTIAL_SIGNING))).allSatisfy(usages -> {
+            var newKey = createKey().usage(usages).build();
+            assertThat(rotate ? keyPairService.rotateKeyPair(oldKey.getId(), newKey, 0) : keyPairService.revokeKey(oldKey.getId(), newKey)).isFailed().satisfies(f -> {
+                assertThat(f.getReason()).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+                assertThat(f.getFailureDetail()).contains("must have the same usages: sign_presentation, sign_token");
+            });
+        });
         verify(keyPairResourceStore, never()).update(any());
+        verify(keyPairResourceStore, never()).create(any());
+        verifyNoInteractions(vault, observableMock);
     }
 
     @ParameterizedTest
@@ -1214,7 +1224,7 @@ class KeyPairServiceImplTest {
     }
 
     private KeyPairResource.Builder createKeyPairResource() {
-        return KeyPairResource.Builder.newTokenSigning()
+        return KeyPairResource.Builder.newPresentationSigning()
                 .id(UUID.randomUUID().toString())
                 .keyId("did:example:123#test-key-1")
                 .privateKeyAlias("private-key-alias")

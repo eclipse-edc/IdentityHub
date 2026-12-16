@@ -319,6 +319,28 @@ public class KeyPairResourceApiEndToEndTest {
             assertThat(identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID)).noneMatch(kp -> kp.getKeyId().equals("successor-key"));
         }
 
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"rotate", "revoke"})
+        void replaceKeyPair_whenSuccessorHasOtherUsages_expect400(String operation, IdentityHub identityHub) {
+            var auth = authorizeUser(PARTICIPANT_CONTEXT_ID, identityHub);
+            // the initial key pair has all usages
+            var keyPairId = identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID).iterator().next().getId();
+
+            var successor = identityHub.createKeyDescriptor(PARTICIPANT_CONTEXT_ID).usage(Set.of(KeyPairUsage.PRESENTATION_SIGNING)).active(true).build();
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .contentType(JSON)
+                    .header(auth)
+                    .body(successor)
+                    .post("/v1/participants/%s/keypairs/%s/%s".formatted(PARTICIPANT_CONTEXT_ID, keyPairId, operation))
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(400)
+                    .body(containsString("must have the same usages"));
+
+            assertThat(identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID)).hasSize(1)
+                    .allMatch(kpr -> kpr.getState() == KeyPairState.ACTIVATED.code());
+        }
+
         @Test
         void addKeyPair_participantNotFound(IdentityHub identityHub, EventRouter router) {
             var superUserAuth = authorizeUser(SUPER_USER, identityHub);
@@ -1255,6 +1277,7 @@ public class KeyPairResourceApiEndToEndTest {
             var newKeyId = PARTICIPANT_DID + "#new-keyId";
             var keyDesc = identityHub.createKeyDescriptor(PARTICIPANT_CONTEXT_ID)
                     .active(true)
+                    .usage(Set.of(KeyPairUsage.values()))
                     .privateKeyAlias(newPrivateKeyAlias)
                     .keyId(newKeyId)
                     .build();

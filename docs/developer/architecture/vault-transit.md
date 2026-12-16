@@ -100,7 +100,7 @@ Revoking a key pair performs a two-step operation against Vault:
 This effectively invalidates all signatures produced by any previous version of the key, which is the desired behaviour when a key is considered compromised.
 
 In both cases, a new, active `KeyPairResource` for the latest key version replaces the old one, with the usages of the old
-one. The Identity API gives it a new key ID unless the request specifies one. It is the default key pair if the old one was. It is announced as activated, so
+one: a request that specifies other usages is rejected with a `400 Bad Request` error. The Identity API gives it a new key ID unless the request specifies one. It is the default key pair if the old one was. It is announced as activated, so
 that it replaces the old key in the DID document. Vault cannot undo a rotation, so the rotation happens before the
 `KeyPairResource`s are written. If writing them fails, an error is logged: the `KeyPairResource`s then lag behind Vault,
 and signatures fail verification until they are reconciled manually.

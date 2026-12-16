@@ -229,9 +229,10 @@ public class TransitKeyPairService implements KeyPairService, EventSubscriber {
                     // a rotated key stays in the DID document, so its successor cannot have the same key ID. This is checked
                     // before anything is changed, so that a rejected successor does not leave the old key rotated. Without a
                     // successor descriptor, the successor deliberately keeps the old key ID, c.f. DidDocumentService
-                    var keyIdResult = checkKeyIdAvailable(participantContextId, newKeyDesc.getKeyId(), null);
-                    if (keyIdResult.failed()) {
-                        return keyIdResult;
+                    var result = checkKeyIdAvailable(participantContextId, newKeyDesc.getKeyId(), null)
+                            .compose(v -> keyPairConstraints.checkSameUsages(oldKey, newKeyDesc));
+                    if (result.failed()) {
+                        return result;
                     }
                 }
 
@@ -277,9 +278,10 @@ public class TransitKeyPairService implements KeyPairService, EventSubscriber {
                 if (newKeyDesc != null) {
                     // a revoked key is removed from the DID document, so its successor may reuse its key ID. This is checked
                     // before anything is changed, so that a rejected successor does not leave the old key revoked
-                    var keyIdResult = checkKeyIdAvailable(participantContextId, newKeyDesc.getKeyId(), oldKey.getId());
-                    if (keyIdResult.failed()) {
-                        return keyIdResult;
+                    var result = checkKeyIdAvailable(participantContextId, newKeyDesc.getKeyId(), oldKey.getId())
+                            .compose(v -> keyPairConstraints.checkSameUsages(oldKey, newKeyDesc));
+                    if (result.failed()) {
+                        return result;
                     }
                 }
 

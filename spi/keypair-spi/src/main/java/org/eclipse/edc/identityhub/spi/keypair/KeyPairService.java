@@ -64,7 +64,7 @@ public interface KeyPairService {
      * <ul>
      * <li>Add the new key to the DID document.</li>
      * <li>If the old key pair was the default pair, and the new key pair is active, it will become the default as well.</li>
-     * <li>If a new key is specified, each of its usages, and of those the old key pair was active for, must have an active key pair afterwards.</li>
+     * <li>If a new key is specified, it must have the same usages as the old key pair, and must be active unless other active key pairs cover them.</li>
      * </ul>
      *
      * @param oldId      the (database) ID of the key that is supposed to be rotated out.
@@ -80,7 +80,7 @@ public interface KeyPairService {
      * <ul>
      * <li>If a new key is specified, it'll get added to the DID document.</li>
      * <li>If the old key pair was the default pair, and the new key pair is active, it will become the default as well.</li>
-     * <li>If a new key is specified, each of its usages, and of those the old key pair was active for, must have an active key pair afterwards.</li>
+     * <li>If a new key is specified, it must have the same usages as the old key pair, and must be active unless other active key pairs cover them.</li>
      * <li>If no new key pair is specified, there may not be a default key pair after the rotation.</li>
      * <li>If the revoked key is the last active one, and no new key pair is specified, no error is returned, but the participant may be without active keys.</li>
      * <li>If the key pair is revoked already, nothing happens, and no successor is created.</li>

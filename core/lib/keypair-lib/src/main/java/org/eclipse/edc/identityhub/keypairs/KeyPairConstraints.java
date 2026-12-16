@@ -59,27 +59,31 @@ public class KeyPairConstraints {
      * Checks that a new key pair is active, or that other active key pairs cover its usages.
      */
     public ServiceResult<Void> checkCanAdd(String participantContextId, KeyDescriptor newKey) {
-        return newKey.isActive() ? success() : checkCovered(participantContextId, newKey.getUsage(), Set.of(), null);
+        return newKey.isActive() ? success() : checkCovered(participantContextId, newKey.getUsage(), null);
     }
 
     /**
-     * Checks that the usages of the successor, and those the old key pair is active for, are covered by the successor or by
-     * other active key pairs once the old key pair is out of use.
+     * Checks that the successor has the same usages as the old key pair, and that it is active, or that other active key pairs
+     * cover its usages once the old key pair is out of use.
      */
     public ServiceResult<Void> checkCanReplace(KeyPairResource oldKey, KeyDescriptor successor) {
-        var required = EnumSet.noneOf(KeyPairUsage.class);
-        required.addAll(successor.getUsage());
-        if (oldKey.getState() == ACTIVATED.code()) {
-            required.addAll(oldKey.getUsage());
-        }
-        return checkCovered(oldKey.getParticipantContextId(), required, successor.isActive() ? successor.getUsage() : Set.of(), oldKey.getId());
+        return checkSameUsages(oldKey, successor)
+                .compose(v -> successor.isActive() ? success() : checkCovered(oldKey.getParticipantContextId(), successor.getUsage(), oldKey.getId()));
+    }
+
+    /**
+     * Checks that the successor has the same usages as the old key pair.
+     */
+    public ServiceResult<Void> checkSameUsages(KeyPairResource oldKey, KeyDescriptor successor) {
+        return oldKey.getUsage().equals(successor.getUsage()) ? success() : ServiceResult.badRequest("The successor of key pair '%s' must have the same usages: %s, but has: %s."
+                .formatted(oldKey.getId(), toString(oldKey.getUsage()), toString(successor.getUsage())));
     }
 
     /**
      * Checks that other active key pairs cover the usages of a key pair that is about to be deactivated.
      */
     public ServiceResult<Void> checkCanDeactivate(KeyPairResource keyPair) {
-        return checkCovered(keyPair.getParticipantContextId(), keyPair.getUsage(), Set.of(), keyPair.getId());
+        return checkCovered(keyPair.getParticipantContextId(), keyPair.getUsage(), keyPair.getId());
     }
 
     /**
@@ -103,13 +107,9 @@ public class KeyPairConstraints {
         return success();
     }
 
-    private ServiceResult<Void> checkCovered(String participantContextId, Set<KeyPairUsage> requiredUsages, Set<KeyPairUsage> coveredUsages, @Nullable String exceptKeyPairId) {
+    private ServiceResult<Void> checkCovered(String participantContextId, Set<KeyPairUsage> usages, @Nullable String exceptKeyPairId) {
         var missing = EnumSet.noneOf(KeyPairUsage.class);
-        missing.addAll(requiredUsages);
-        missing.removeAll(coveredUsages);
-        if (missing.isEmpty()) {
-            return success();
-        }
+        missing.addAll(usages);
 
         return findKeyPairs(participantContextId, ACTIVATED)
                 .compose(activeKeyPairs -> {
@@ -117,8 +117,12 @@ public class KeyPairConstraints {
                             .filter(keyPair -> !keyPair.getId().equals(exceptKeyPairId))
                             .forEach(keyPair -> missing.removeAll(keyPair.getUsage()));
                     return missing.isEmpty() ? success() : ServiceResult.badRequest("Participant context '%s' must have an active key pair for every usage, but would have none for: %s."
-                            .formatted(participantContextId, missing.stream().map(KeyPairUsage::toString).collect(Collectors.joining(", "))));
+                            .formatted(participantContextId, toString(missing)));
                 });
+    }
+
+    private String toString(Set<KeyPairUsage> usages) {
+        return usages.stream().sorted().map(KeyPairUsage::toString).collect(Collectors.joining(", "));
     }
 
     private ServiceResult<Collection<KeyPairResource>> findKeyPairs(String participantContextId, @Nullable KeyPairState state) {
