@@ -41,7 +41,7 @@ import static org.eclipse.edc.spi.result.ServiceResult.success;
  * <ul>
  *     <li>Create DID Document</li>
  *     <li>Optional: publish DID document</li>
- *     <li>Add a KeyPair</li>
+ *     <li>Add the KeyPairs, if any</li>
  * </ul>
  * To that end, the {@link ParticipantContextEventCoordinator} directly collaborates with the {@link KeyPairService} and the {@link DidDocumentService}.
  * <p>
@@ -79,9 +79,9 @@ class ParticipantContextEventCoordinator implements EventSubscriber {
                         // updating and adding a verification method happens as a result of the KeyPairAddedEvent
                         .build();
 
-                if (manifest.isActive() && manifest.getKeys().stream().noneMatch(KeyDescriptor::isActive)) {
-                    monitor.warning("The ParticipantContext is 'active', but its (only) KeyPair is 'inActive'. " +
-                            "This will result in a DID Document without Verification Methods, and thus, an unusable ParticipantContext.");
+                if (manifest.isActive() && manifest.getKeys().isEmpty()) {
+                    monitor.warning(("The ParticipantContext '%s' is 'active', but has no KeyPair. Its DID Document has no Verification Methods, " +
+                            "so it is not operational until an active KeyPair is added.").formatted(manifest.getParticipantContextId()));
                 }
 
                 var addedKeys = new ArrayList<KeyDescriptor>();

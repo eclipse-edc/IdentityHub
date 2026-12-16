@@ -30,6 +30,8 @@ import org.eclipse.edc.spi.telemetry.Telemetry;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Instant;
 import java.util.LinkedHashSet;
@@ -41,10 +43,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -77,6 +82,23 @@ class IdentityHubParticipantContextEventCoordinatorTest {
         verify(didDocumentService).store(any(), eq(participantId));
         verify(keyPairService).addKeyPair(eq(participantId), any(), eq(true));
         verifyNoMoreInteractions(keyPairService, didDocumentService, monitor);
+    }
+
+    @ParameterizedTest(name = "active: {0}")
+    @ValueSource(booleans = {true, false})
+    void onParticipantCreated_withoutKeys_shouldOnlyWarnIfActive(boolean isActive) {
+        var participantId = "test-id";
+        when(didDocumentService.store(any(), eq(participantId))).thenReturn(ServiceResult.success());
+
+        coordinator.on(envelope(ParticipantContextCreated.Builder.newInstance()
+                .participantContextId(participantId)
+                .manifest(createManifest().keys(null).active(isActive).build())
+                .build()));
+
+        verify(didDocumentService).store(argThat(doc -> doc.getVerificationMethod().isEmpty()), eq(participantId));
+        verify(participantContextService, times(isActive ? 1 : 0)).updateParticipant(eq(participantId), any());
+        verify(monitor, times(isActive ? 1 : 0)).warning(contains("has no KeyPair"));
+        verifyNoMoreInteractions(keyPairService, monitor);
     }
 
     @Test

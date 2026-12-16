@@ -21,6 +21,7 @@ import org.eclipse.edc.api.authentication.OauthServerEndToEndExtension;
 import org.eclipse.edc.iam.decentralizedclaims.sts.spi.store.StsAccountStore;
 import org.eclipse.edc.iam.did.spi.document.DidDocument;
 import org.eclipse.edc.iam.did.spi.document.Service;
+import org.eclipse.edc.iam.did.spi.document.VerificationMethod;
 import org.eclipse.edc.identityhub.spi.credential.request.model.HolderCredentialRequest;
 import org.eclipse.edc.identityhub.spi.credential.request.model.HolderRequestState;
 import org.eclipse.edc.identityhub.spi.credential.request.store.HolderCredentialRequestStore;
@@ -392,6 +393,45 @@ public class IdentityHubParticipantContextApiEndToEndTest {
                     .hasSize(1)
                     .allSatisfy(dd -> assertThat(dd.getVerificationMethod()).isEmpty());
 
+        }
+
+        @Test
+        void createNewUser_withoutKeys_shouldAcceptFirstKeyLater(IdentityHub identityHub, DidResourceStore didResourceStore) {
+            var participantId = UUID.randomUUID().toString();
+            var manifest = createNewParticipant("did:web:" + participantId)
+                    .participantContextId(participantId)
+                    .active(true)
+                    .keys(null)
+                    .build();
+
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .header(authorizeUser(SUPER_USER, identityHub))
+                    .contentType(ContentType.JSON)
+                    .body(manifest)
+                    .post("/v1/participants/")
+                    .then()
+                    .log().ifError()
+                    .statusCode(anyOf(equalTo(200), equalTo(204)));
+
+            assertThat(identityHub.getKeyPairsForParticipant(participantId)).isEmpty();
+            assertThat(identityHub.getDidForParticipant(participantId)).hasSize(1)
+                    .allSatisfy(dd -> assertThat(dd.getVerificationMethod()).isEmpty());
+
+            var activeKey = identityHub.createKeyDescriptor(participantId).active(true).build();
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .header(authorizeUser(SUPER_USER, identityHub))
+                    .contentType(ContentType.JSON)
+                    .body(activeKey)
+                    .put("/v1/participants/%s/keypairs?makeDefault=true".formatted(participantId))
+                    .then()
+                    .log().ifError()
+                    .statusCode(204);
+
+            assertThat(identityHub.getKeyPairsForParticipant(participantId)).hasSize(1)
+                    .allMatch(kpr -> kpr.getState() == KeyPairState.ACTIVATED.code() && kpr.isDefaultPair());
+            assertThat(identityHub.getDidForParticipant(participantId)).hasSize(1)
+                    .allSatisfy(dd -> assertThat(dd.getVerificationMethod()).extracting(VerificationMethod::getId).containsExactly(activeKey.getKeyId()));
+            assertThat(didResourceStore.findById(manifest.getDid()).getState()).isEqualTo(DidState.PUBLISHED.code());
         }
 
         @Test

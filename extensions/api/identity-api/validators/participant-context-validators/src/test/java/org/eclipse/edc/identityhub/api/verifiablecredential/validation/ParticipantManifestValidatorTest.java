@@ -67,12 +67,15 @@ class ParticipantManifestValidatorTest {
     }
 
     @Test
-    void validate_keyDescriptorNull() {
-        assertThat(validator.validate(createManifest().keys(null).build())).isFailed()
-                .detail().isEqualTo("key descriptor cannot be null.");
+    void validate_withoutKeyDescriptors_shouldSucceed() {
+        assertThat(validator.validate(createManifest().keys(null).build())).isSucceeded();
+        assertThat(validator.validate(createManifest().keys(Set.of()).build())).isSucceeded();
+    }
 
-        assertThat(validator.validate(createManifest().keys(Set.of()).build())).isFailed()
-                .detail().isEqualTo("key descriptor cannot be empty.");
+    @Test
+    void validate_withoutKeyDescriptors_shouldStillValidateDid() {
+        assertThat(validator.validate(createManifest().keys(null).did("foo").build())).isFailed()
+                .detail().isEqualTo("DID 'foo' is not a valid DID.");
     }
 
     @Test

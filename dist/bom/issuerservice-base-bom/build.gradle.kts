@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - add the key pair API
  *
  */
 
@@ -32,6 +33,7 @@ dependencies {
     implementation(project(":protocols:dcp:dcp-issuer:dcp-issuer-core"))
     implementation(project(":protocols:dcp:dcp-issuer:dcp-issuer-api"))
     implementation(project(":extensions:api:identity-api:participant-context-api"))
+    implementation(project(":extensions:api:identity-api:keypair-api"))
 
     implementation(project(":extensions:issuance:issuerservice-issuance-rules"))
     implementation(project(":extensions:issuance:issuerservice-holder-attestations"))
