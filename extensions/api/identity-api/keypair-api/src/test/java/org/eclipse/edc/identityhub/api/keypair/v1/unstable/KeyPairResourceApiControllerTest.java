@@ -21,7 +21,6 @@ import org.eclipse.edc.identityhub.api.Versions;
 import org.eclipse.edc.identityhub.api.keypair.validation.KeyDescriptorValidator;
 import org.eclipse.edc.identityhub.spi.keypair.KeyPairService;
 import org.eclipse.edc.identityhub.spi.keypair.model.KeyPairResource;
-import org.eclipse.edc.identityhub.spi.keypair.model.KeyPairState;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyDescriptor;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyPairUsage;
@@ -34,7 +33,6 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
@@ -52,7 +50,6 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -78,7 +75,6 @@ class KeyPairResourceApiControllerTest extends RestControllerTestBase {
     @BeforeEach
     void setUp() {
         when(authService.authorize(any(), anyString(), anyString(), any())).thenReturn(ServiceResult.success());
-        when(keyPairService.query(any())).thenReturn(ServiceResult.success(List.of(createKeyPair().build())));
     }
 
     @Test
@@ -280,7 +276,6 @@ class KeyPairResourceApiControllerTest extends RestControllerTestBase {
                 .statusCode(204);
 
         verify(keyPairService).rotateKeyPair(eq("old-id"), argThat(d -> d.getKeyId().equals(descriptor.getKeyId())), eq(duration));
-        verify(keyPairService).query(any());
         verifyNoMoreInteractions(keyPairService);
     }
 
@@ -299,7 +294,6 @@ class KeyPairResourceApiControllerTest extends RestControllerTestBase {
                 .log().ifError()
                 .statusCode(400);
 
-        verify(keyPairService).query(any());
         verifyNoMoreInteractions(keyPairService);
     }
 
@@ -318,12 +312,11 @@ class KeyPairResourceApiControllerTest extends RestControllerTestBase {
                 .statusCode(404);
 
         verify(keyPairService).rotateKeyPair(eq("old-id"), argThat(d -> d.getKeyId().equals(descriptor.getKeyId())), eq(duration));
-        verify(keyPairService).query(any());
         verifyNoMoreInteractions(keyPairService);
     }
 
     @Test
-    void rotate_withoutSuccessor_shouldCreateDefault() {
+    void rotate_withoutNewKey() {
         var duration = Duration.ofDays(100).toMillis();
         when(keyPairService.rotateKeyPair(eq("old-id"), any(), eq(duration))).thenReturn(ServiceResult.success());
 
@@ -334,8 +327,7 @@ class KeyPairResourceApiControllerTest extends RestControllerTestBase {
                 .log().ifError()
                 .statusCode(204);
 
-        verify(keyPairService).rotateKeyPair(eq("old-id"), argThat(this::isDefaultSuccessor), eq(duration));
-        verify(keyPairService).query(any());
+        verify(keyPairService).rotateKeyPair(eq("old-id"), isNull(), eq(duration));
         verifyNoMoreInteractions(keyPairService);
     }
 
@@ -353,7 +345,6 @@ class KeyPairResourceApiControllerTest extends RestControllerTestBase {
                 .statusCode(204);
 
         verify(keyPairService).revokeKey(eq("old-id"), argThat(d -> d.getKeyId().equals(descriptor.getKeyId())));
-        verify(keyPairService).query(any());
         verifyNoMoreInteractions(keyPairService);
     }
 
@@ -371,7 +362,6 @@ class KeyPairResourceApiControllerTest extends RestControllerTestBase {
                 .log().ifError()
                 .statusCode(400);
 
-        verify(keyPairService).query(any());
         verifyNoMoreInteractions(keyPairService);
     }
 
@@ -389,23 +379,22 @@ class KeyPairResourceApiControllerTest extends RestControllerTestBase {
                 .statusCode(404);
 
         verify(keyPairService).revokeKey(eq("old-id"), argThat(d -> d.getKeyId().equals(descriptor.getKeyId())));
-        verify(keyPairService).query(any());
         verifyNoMoreInteractions(keyPairService);
     }
 
     @Test
-    void rotate_withPartialSuccessor_shouldCompleteIt() {
+    void rotate_withPartialNewKey() {
         when(keyPairService.rotateKeyPair(any(), any(), anyLong())).thenReturn(ServiceResult.success());
 
         baseRequest()
-                .body("{\"keyId\": \"did:web:test#custom\"}")
+                .body("{\"keyGeneratorParams\": {\"algorithm\": \"EC\"}}")
                 .post("/old-id/rotate")
                 .then()
                 .log().ifError()
                 .statusCode(204);
 
-        verify(keyPairService).rotateKeyPair(eq("old-id"), argThat(d -> d.getKeyId().equals("did:web:test#custom") &&
-                d.getPrivateKeyAlias() != null && d.getKeyGeneratorParams() != null && d.getUsage().equals(Set.of(KeyPairUsage.TOKEN_SIGNING))), eq(0L));
+        verify(keyPairService).rotateKeyPair(eq("old-id"), argThat(d -> d.getKeyId() == null && d.getPrivateKeyAlias() == null &&
+                d.getKeyGeneratorParams().equals(Map.of("algorithm", "EC")) && !d.isUsageSpecified()), eq(0L));
     }
 
     @Test
@@ -421,34 +410,7 @@ class KeyPairResourceApiControllerTest extends RestControllerTestBase {
     }
 
     @Test
-    void rotate_whenKeyPairDoesNotExist_expect404() {
-        when(keyPairService.query(any())).thenReturn(ServiceResult.success(List.of()));
-
-        baseRequest()
-                .post("/old-id/rotate")
-                .then()
-                .log().ifValidationFails()
-                .statusCode(404);
-        verify(keyPairService, never()).rotateKeyPair(any(), any(), anyLong());
-    }
-
-    @Test
-    void revoke_withoutSuccessor_shouldCreateDefault() {
-        when(keyPairService.revokeKey(any(), any())).thenReturn(ServiceResult.success());
-
-        baseRequest()
-                .post("/old-id/revoke")
-                .then()
-                .log().ifError()
-                .statusCode(204);
-
-        verify(keyPairService).revokeKey(eq("old-id"), argThat(this::isDefaultSuccessor));
-    }
-
-    @ParameterizedTest
-    @EnumSource(value = KeyPairState.class, names = {"ROTATED", "REVOKED"})
-    void revoke_withoutSuccessor_whenOutOfUse_shouldNotCreateSuccessor(KeyPairState state) {
-        when(keyPairService.query(any())).thenReturn(ServiceResult.success(List.of(createKeyPair().state(state).build())));
+    void revoke_withoutNewKey() {
         when(keyPairService.revokeKey(any(), any())).thenReturn(ServiceResult.success());
 
         baseRequest()
@@ -532,16 +494,9 @@ class KeyPairResourceApiControllerTest extends RestControllerTestBase {
         return new KeyPairResourceApiController(authService, keyPairService, new KeyDescriptorValidator(mock()));
     }
 
-    private boolean isDefaultSuccessor(KeyDescriptor descriptor) {
-        return descriptor.getKeyId().startsWith("did:web:test#") && !descriptor.getKeyId().equals("did:web:test#old-key") &&
-                descriptor.getPrivateKeyAlias() != null && descriptor.getKeyGeneratorParams() != null && descriptor.isActive() &&
-                descriptor.getUsage().equals(Set.of(KeyPairUsage.TOKEN_SIGNING));
-    }
-
     private KeyPairResource.Builder createKeyPair() {
         return KeyPairResource.Builder.newTokenSigning()
                 .id("test-keypair")
-                .keyId("did:web:test#old-key")
                 .participantContextId(PARTICIPANT_ID)
                 .isDefaultPair(true)
                 .privateKeyAlias("test-alias")

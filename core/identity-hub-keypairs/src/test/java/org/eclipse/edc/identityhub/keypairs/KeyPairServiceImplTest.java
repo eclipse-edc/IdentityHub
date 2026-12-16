@@ -713,7 +713,7 @@ class KeyPairServiceImplTest {
         inOrder.verify(vault).storeSecret(anyString(), eq(newKey.getPrivateKeyAlias()), anyString());
         inOrder.verify(keyPairResourceStore).update(argThat(kpr -> kpr.getId().equals(oldId)));
         inOrder.verify(keyPairResourceStore).create(argThat(kpr -> kpr.getKeyId().equals(NEW_KEY_ID)));
-        inOrder.verify(listener).revoked(argThat(kpr -> kpr.getId().equals(oldId)), eq(newKey));
+        inOrder.verify(listener).revoked(argThat(kpr -> kpr.getId().equals(oldId)), argThat(d -> d.getResourceId().equals(newKey.getResourceId())));
         inOrder.verify(listener).added(argThat(kpr -> kpr.getKeyId().equals(NEW_KEY_ID)), any());
         inOrder.verify(listener).activated(argThat(kpr -> kpr.getKeyId().equals(NEW_KEY_ID)), any());
         inOrder.verify(vault).deleteSecret(PARTICIPANT_ID, oldKey.getPrivateKeyAlias());
@@ -1090,7 +1090,7 @@ class KeyPairServiceImplTest {
             var newKey = createKey().usage(usages).build();
             assertThat(rotate ? keyPairService.rotateKeyPair(oldKey.getId(), newKey, 0) : keyPairService.revokeKey(oldKey.getId(), newKey)).isFailed().satisfies(f -> {
                 assertThat(f.getReason()).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
-                assertThat(f.getFailureDetail()).contains("must have the same usages: sign_presentation, sign_token");
+                assertThat(f.getFailureDetail()).contains("must have the same usages", "sign_presentation, sign_token, but has");
             });
         });
         verify(keyPairResourceStore, never()).update(any());
@@ -1104,7 +1104,7 @@ class KeyPairServiceImplTest {
         var oldKey = createKeyPairResource().state(state).build();
         storeContains(oldKey);
 
-        // e.g. a client retrying the request, which must not add another successor
+        // e.g. a client retrying the request, which must not add another key pair
         assertThat(keyPairService.rotateKeyPair(oldKey.getId(), createKey().build(), 0)).isFailed()
                 .extracting(ServiceFailure::getReason).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
         verify(keyPairResourceStore, never()).update(any());
@@ -1139,6 +1139,70 @@ class KeyPairServiceImplTest {
         inOrder.verify(keyPairResourceStore).query(any());
         // the private key was deleted by the concurrent rotation
         verifyNoInteractions(vault);
+    }
+
+    @ParameterizedTest(name = "rotate: {0}")
+    @ValueSource(booleans = {true, false})
+    void replaceKeyPair_withGeneratorParams_shouldCompleteNewKey(boolean rotate) {
+        var oldKey = createKeyPairResource().usage(PRESENTATION_SIGNING, TOKEN_SIGNING).state(KeyPairState.ACTIVATED).isDefaultPair(true).build();
+        storeContains(oldKey);
+        var listener = mock(KeyPairEventListener.class);
+        doAnswer(i -> {
+            i.<Consumer<KeyPairEventListener>>getArgument(0).accept(listener);
+            return null;
+        }).when(observableMock).invokeForEach(any());
+        var newKey = KeyDescriptor.Builder.newInstance().keyGeneratorParams(Map.of("algorithm", "EC")).build();
+
+        assertThat(rotate ? keyPairService.rotateKeyPair(oldKey.getId(), newKey, 0) : keyPairService.revokeKey(oldKey.getId(), newKey)).isSucceeded();
+
+        verify(keyPairResourceStore).create(argThat(kpr -> kpr.getKeyId().startsWith("did:example:123#") && !kpr.getKeyId().equals(oldKey.getKeyId()) &&
+                kpr.getUsage().equals(oldKey.getUsage()) && kpr.isDefaultPair() && kpr.getState() == KeyPairState.ACTIVATED.code()));
+        // the event carries the completed descriptor
+        if (rotate) {
+            verify(listener).rotated(eq(oldKey), argThat(d -> d.getKeyId() != null));
+        } else {
+            verify(listener).revoked(eq(oldKey), argThat(d -> d.getKeyId() != null));
+        }
+    }
+
+    @ParameterizedTest(name = "rotate: {0}")
+    @ValueSource(booleans = {true, false})
+    void replaceKeyPair_withoutKeyMaterial_shouldNotAddKeyPair(boolean rotate) {
+        var oldKey = createKeyPairResource().state(KeyPairState.ACTIVATED).build();
+        storeContains(oldKey);
+        var newKey = KeyDescriptor.Builder.newInstance().keyId(NEW_KEY_ID).build();
+
+        // the last active key pair can be rotated or revoked
+        assertThat(rotate ? keyPairService.rotateKeyPair(oldKey.getId(), newKey, 0) : keyPairService.revokeKey(oldKey.getId(), newKey)).isSucceeded();
+
+        verify(keyPairResourceStore).update(argThat(kpr -> kpr.getState() == (rotate ? KeyPairState.ROTATED : KeyPairState.REVOKED).code()));
+        verify(keyPairResourceStore, never()).create(any());
+        verify(vault, never()).storeSecret(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void replaceKeyPair_withPublicKeyButWithoutAlias_shouldFail() {
+        var oldKey = createKeyPairResource().state(KeyPairState.ACTIVATED).build();
+        storeContains(oldKey);
+
+        assertThat(keyPairService.revokeKey(oldKey.getId(), KeyDescriptor.Builder.newInstance().publicKeyJwk(createJwk()).build())).isFailed()
+                .detail().contains("privateKeyAlias");
+        verify(keyPairResourceStore, never()).update(any());
+    }
+
+    @Test
+    void revokeKey_withNewKey_whenRotatedBefore_shouldRevokeAndAdd() {
+        var oldKey = createKeyPairResource().state(KeyPairState.ROTATED).build();
+        var activeKey = createKeyPairResource().state(KeyPairState.ACTIVATED).isDefaultPair(true).build();
+        storeContains(oldKey, activeKey);
+        var newKey = KeyDescriptor.Builder.newInstance().keyGeneratorParams(Map.of("algorithm", "EC")).build();
+
+        // the same as revoking the key pair, and then adding a new one
+        assertThat(keyPairService.revokeKey(oldKey.getId(), newKey)).isSucceeded();
+
+        verify(keyPairResourceStore).update(argThat(kpr -> kpr.getId().equals(oldKey.getId()) && kpr.getState() == KeyPairState.REVOKED.code()));
+        verify(keyPairResourceStore).create(argThat(kpr -> kpr.getState() == KeyPairState.ACTIVATED.code() && !kpr.isDefaultPair()));
+        verify(vault, never()).deleteSecret(anyString(), anyString());
     }
 
     @Test

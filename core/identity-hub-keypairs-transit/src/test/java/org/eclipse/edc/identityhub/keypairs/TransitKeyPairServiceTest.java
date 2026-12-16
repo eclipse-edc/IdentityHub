@@ -453,12 +453,12 @@ class TransitKeyPairServiceTest {
             verify(transitEngine).setMinDecryptionKeyVersion(eq(PARTICIPANT_ID), anyString(), anyInt());
             verify(observableMock).invokeForEach(any());
             verifyNoMoreInteractions(observableMock, transitEngine);
-            // the successor replaces the revoked key in the DID document, so it must be announced as activated as well. It
-            // has the old key ID, so it must be announced after the old key was revoked
+            // Transit always creates a new version of the key, so there is a successor even if none is requested. It replaces
+            // the revoked key in the DID document, so it must be announced as activated as well
             var inOrder = inOrder(listener);
-            inOrder.verify(listener).revoked(eq(oldKey), isNull());
-            inOrder.verify(listener).added(argThat(kpr -> kpr.getKeyId().equals(oldKey.getKeyId()) && kpr.getState() == KeyPairState.ACTIVATED.code()), any());
-            inOrder.verify(listener).activated(argThat(kpr -> kpr.getKeyId().equals(oldKey.getKeyId())), any());
+            inOrder.verify(listener).revoked(eq(oldKey), argThat(d -> !d.getKeyId().equals(oldKey.getKeyId())));
+            inOrder.verify(listener).added(argThat(kpr -> kpr.getKeyId().startsWith("did:example:123#") && !kpr.getKeyId().equals(oldKey.getKeyId()) && kpr.getState() == KeyPairState.ACTIVATED.code()), any());
+            inOrder.verify(listener).activated(argThat(kpr -> !kpr.getKeyId().equals(oldKey.getKeyId())), any());
         }
 
         @Test
@@ -1015,7 +1015,7 @@ class TransitKeyPairServiceTest {
 
         @ParameterizedTest
         @EnumSource(value = KeyPairState.class, names = { "ROTATED", "REVOKED" })
-        void rotateKeyPair_whenOutOfUse_shouldNotAddAnotherSuccessor(KeyPairState state) {
+        void rotateKeyPair_whenOutOfUse_shouldFail(KeyPairState state) {
             var oldKey = createKeyPairResource().state(state).build();
             storeContains(oldKey);
 
@@ -1024,14 +1024,52 @@ class TransitKeyPairServiceTest {
             verifyNoInteractions(transitEngine, observableMock);
         }
 
+        @ParameterizedTest(name = "rotate: {0}")
+        @ValueSource(booleans = { true, false })
+        void replaceKeyPair_shouldCompleteNewKey(boolean rotate) {
+            var oldKey = createKeyPairResource().usage(PRESENTATION_SIGNING, TOKEN_SIGNING).state(KeyPairState.ACTIVATED).build();
+            storeContains(oldKey);
+            transitRotates();
+            var newKey = KeyDescriptor.Builder.newInstance().keyGeneratorParams(Map.of()).build();
+
+            assertThat(rotate ? keyPairService.rotateKeyPair(oldKey.getId(), newKey, 0) : keyPairService.revokeKey(oldKey.getId(), newKey)).isSucceeded();
+            verify(keyPairResourceStore).create(argThat(kpr -> kpr.getKeyId().startsWith("did:example:123#") && !kpr.getKeyId().equals(oldKey.getKeyId()) &&
+                    kpr.getUsage().equals(oldKey.getUsage()) && kpr.getId().equals(newKey.getResourceId())));
+            verify(transitEngine, never()).deleteKey(anyString(), anyString());
+        }
+
         @Test
-        void revokeKey_withSuccessor_whenRotatedBefore_shouldFail() {
+        void revokeKey_withNewKey_whenRotatedBefore_shouldAddKeyPairWithOwnTransitKey() {
             var oldKey = createKeyPairResource().state(KeyPairState.ROTATED).build();
             storeContains(oldKey);
+            when(transitEngine.generateKey(eq(PARTICIPANT_ID), anyString(), eq("ecdsa-p256"))).thenReturn(Result.success(transitKeyDescriptor()));
+            var listener = mock(KeyPairEventListener.class);
+            notifyListener(listener);
+            var newKey = KeyDescriptor.Builder.newInstance().keyGeneratorParams(Map.of("type", "ecdsa-p256")).build();
 
-            assertThat(keyPairService.revokeKey(oldKey.getId(), createKey().build())).isFailed()
-                    .extracting(ServiceFailure::getReason).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
-            verifyNoInteractions(transitEngine, observableMock);
+            assertThat(keyPairService.revokeKey(oldKey.getId(), newKey)).isSucceeded();
+
+            verify(keyPairResourceStore).update(argThat(kpr -> kpr.getId().equals(oldKey.getId()) && kpr.getState() == KeyPairState.REVOKED.code()));
+            verify(keyPairResourceStore).create(argThat(kpr -> kpr.getState() == KeyPairState.ACTIVATED.code() && !kpr.getPrivateKeyAlias().equals(oldKey.getPrivateKeyAlias())));
+            // the Transit key of the old key pair belongs to another key pair already
+            verify(transitEngine, never()).rotateKey(anyString(), anyString());
+            var inOrder = inOrder(listener);
+            inOrder.verify(listener).revoked(eq(oldKey), any());
+            inOrder.verify(listener).added(any(), any());
+            inOrder.verify(listener).activated(any(), any());
+        }
+
+        @Test
+        void revokeKey_withNewKey_whenRotatedBeforeAndAddingFails_shouldRollBack() {
+            var oldKey = createKeyPairResource().state(KeyPairState.ROTATED).build();
+            storeContains(oldKey);
+            var newKey = KeyDescriptor.Builder.newInstance().keyGeneratorParams(Map.of("type", "hmac")).build();
+
+            assertThat(keyPairService.revokeKey(oldKey.getId(), newKey)).isFailed().detail().contains("Unsupported key type");
+
+            assertThat(transactionContext.isRolledBack(1)).isTrue();
+            verifyNoInteractions(observableMock);
+            verify(transitEngine, never()).generateKey(anyString(), anyString(), anyString());
         }
 
         @ParameterizedTest(name = "with successor: {0}")

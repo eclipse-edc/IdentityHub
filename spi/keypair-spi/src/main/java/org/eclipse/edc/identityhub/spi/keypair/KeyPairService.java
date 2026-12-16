@@ -59,16 +59,20 @@ public interface KeyPairService {
     }
 
     /**
-     * Phases out an old key and creates a new one. The old key pair's private key gets deleted from the vault, so it cannot be used
+     * Phases out an old key, and creates a new one if one is specified. The old key pair's private key gets deleted from the vault, so it cannot be used
      * to sign/encrypt anymore, but the public key stays in the DID document.
      * <ul>
-     * <li>Add the new key to the DID document.</li>
+     * <li>If a new key is specified, it'll get added to the DID document.</li>
      * <li>If the old key pair was the default pair, and the new key pair is active, it will become the default as well.</li>
      * <li>If a new key is specified, it must have the same usages as the old key pair, and must be active unless other active key pairs cover them.</li>
+     * <li>If no new key is specified, no error is returned, but the participant may be without active keys.</li>
+     * <li>A key pair that was rotated or revoked before cannot be rotated.</li>
      * </ul>
      *
      * @param oldId      the (database) ID of the key that is supposed to be rotated out.
-     * @param newKeySpec the new key (or instructions how to generate it).
+     * @param newKeySpec the new key, or instructions how to generate it. No new key is created if it is null, or if neither a public key nor
+     *                   {@link KeyDescriptor#getKeyGeneratorParams()} are specified, unless the implementation cannot do without. What else is missing
+     *                   is taken from the old key pair, or generated.
      * @param duration   Specifies the time (in millis) how long the old key should stay in rotation before getting expunged.
      * @return success if rotated, a failure indicated the problem otherwise.
      */
@@ -83,10 +87,13 @@ public interface KeyPairService {
      * <li>If a new key is specified, it must have the same usages as the old key pair, and must be active unless other active key pairs cover them.</li>
      * <li>If no new key pair is specified, there may not be a default key pair after the rotation.</li>
      * <li>If the revoked key is the last active one, and no new key pair is specified, no error is returned, but the participant may be without active keys.</li>
-     * <li>If the key pair is revoked already, nothing happens, and no successor is created.</li>
+     * <li>If the key pair is revoked already, nothing happens, and no new key is added.</li>
      * </ul>
      *
-     * @param id The database ID of the key to be revoked.
+     * @param id         The database ID of the key to be revoked.
+     * @param newKeySpec the new key, or instructions how to generate it. No new key is created if it is null, or if neither a public key nor
+     *                   {@link KeyDescriptor#getKeyGeneratorParams()} are specified, unless the implementation cannot do without. What else is missing
+     *                   is taken from the old key pair, or generated.
      * @return success if rotated, a failure indicated the problem otherwise.
      */
     ServiceResult<Void> revokeKey(String id, @Nullable KeyDescriptor newKeySpec);

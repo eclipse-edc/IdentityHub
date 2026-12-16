@@ -30,6 +30,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.eclipse.edc.identityhub.spi.keypair.model.KeyPairState.ACTIVATED;
+import static org.eclipse.edc.identityhub.spi.keypair.model.KeyPairState.REVOKED;
+import static org.eclipse.edc.identityhub.spi.keypair.model.KeyPairState.ROTATED;
 import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.queryByParticipantContextId;
 import static org.eclipse.edc.spi.result.ServiceResult.success;
 
@@ -63,20 +65,28 @@ public class KeyPairConstraints {
     }
 
     /**
-     * Checks that the successor has the same usages as the old key pair, and that it is active, or that other active key pairs
-     * cover its usages once the old key pair is out of use.
+     * Checks that the key pair was not rotated or revoked before.
      */
-    public ServiceResult<Void> checkCanReplace(KeyPairResource oldKey, KeyDescriptor successor) {
-        return checkSameUsages(oldKey, successor)
-                .compose(v -> successor.isActive() ? success() : checkCovered(oldKey.getParticipantContextId(), successor.getUsage(), oldKey.getId()));
+    public ServiceResult<Void> checkCanRotate(KeyPairResource keyPair) {
+        var isOutOfUse = keyPair.getState() == ROTATED.code() || keyPair.getState() == REVOKED.code();
+        return isOutOfUse ? ServiceResult.badRequest("Key pair '%s' was rotated or revoked before, and cannot be rotated again.".formatted(keyPair.getId())) : success();
     }
 
     /**
-     * Checks that the successor has the same usages as the old key pair.
+     * Checks that the new key pair has the same usages as the old key pair, and that it is active, or that other active key pairs
+     * cover its usages once the old key pair is out of use.
      */
-    public ServiceResult<Void> checkSameUsages(KeyPairResource oldKey, KeyDescriptor successor) {
-        return oldKey.getUsage().equals(successor.getUsage()) ? success() : ServiceResult.badRequest("The successor of key pair '%s' must have the same usages: %s, but has: %s."
-                .formatted(oldKey.getId(), toString(oldKey.getUsage()), toString(successor.getUsage())));
+    public ServiceResult<Void> checkCanReplace(KeyPairResource oldKey, KeyDescriptor newKey) {
+        return checkSameUsages(oldKey, newKey)
+                .compose(v -> newKey.isActive() ? success() : checkCovered(oldKey.getParticipantContextId(), newKey.getUsage(), oldKey.getId()));
+    }
+
+    /**
+     * Checks that the new key pair has the same usages as the old key pair.
+     */
+    public ServiceResult<Void> checkSameUsages(KeyPairResource oldKey, KeyDescriptor newKey) {
+        return oldKey.getUsage().equals(newKey.getUsage()) ? success() : ServiceResult.badRequest("The new key pair must have the same usages as key pair '%s': %s, but has: %s."
+                .formatted(oldKey.getId(), toString(oldKey.getUsage()), toString(newKey.getUsage())));
     }
 
     /**

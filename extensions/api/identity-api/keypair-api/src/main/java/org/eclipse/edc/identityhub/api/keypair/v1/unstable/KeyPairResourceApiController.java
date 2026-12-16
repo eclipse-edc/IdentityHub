@@ -28,11 +28,10 @@ import jakarta.ws.rs.core.SecurityContext;
 import org.eclipse.edc.api.auth.spi.AuthorizationService;
 import org.eclipse.edc.api.auth.spi.RequiredScope;
 import org.eclipse.edc.identityhub.api.Versions;
-import org.eclipse.edc.identityhub.api.keypair.SuccessorKeyDescriptorFactory;
 import org.eclipse.edc.identityhub.api.keypair.validation.KeyDescriptorValidator;
+import org.eclipse.edc.identityhub.api.keypair.validation.ReplacementKeyDescriptorValidator;
 import org.eclipse.edc.identityhub.spi.keypair.KeyPairService;
 import org.eclipse.edc.identityhub.spi.keypair.model.KeyPairResource;
-import org.eclipse.edc.identityhub.spi.keypair.model.KeyPairState;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyDescriptor;
 import org.eclipse.edc.identityhub.spi.query.QueryLimiter;
@@ -61,7 +60,7 @@ public class KeyPairResourceApiController implements KeyPairResourceApi {
     private final AuthorizationService authorizationService;
     private final KeyPairService keyPairService;
     private final KeyDescriptorValidator keyDescriptorValidator;
-    private final SuccessorKeyDescriptorFactory successorFactory = new SuccessorKeyDescriptorFactory();
+    private final ReplacementKeyDescriptorValidator newKeyValidator = new ReplacementKeyDescriptorValidator();
     private final QueryLimiter queryLimiter = new QueryLimiter();
 
     public KeyPairResourceApiController(AuthorizationService authorizationService, KeyPairService keyPairService, KeyDescriptorValidator keyDescriptorValidator) {
@@ -131,8 +130,8 @@ public class KeyPairResourceApiController implements KeyPairResourceApi {
     @RequiredScope("identity-api:keypairs:write")
     @Override
     public void rotateKeyPair(@PathParam("participantContextId") String participantContextId, @PathParam("keyPairId") String keyPairId, @Nullable KeyDescriptor newKey, @QueryParam("duration") long duration, @Context SecurityContext securityContext) {
-        var oldKey = findAuthorized(securityContext, participantContextId, keyPairId);
-        keyPairService.rotateKeyPair(keyPairId, createSuccessor(oldKey, newKey), duration)
+        authorizationService.authorize(securityContext, participantContextId, keyPairId, KeyPairResource.class)
+                .compose(u -> keyPairService.rotateKeyPair(keyPairId, validateNewKey(newKey), duration))
                 .orElseThrow(exceptionMapper(KeyPairResource.class, keyPairId));
     }
 
@@ -141,18 +140,16 @@ public class KeyPairResourceApiController implements KeyPairResourceApi {
     @RequiredScope("identity-api:keypairs:write")
     @Override
     public void revokeKeyPair(@PathParam("participantContextId") String participantContextId, @PathParam("keyPairId") String id, @Nullable KeyDescriptor newKey, @Context SecurityContext securityContext) {
-        var oldKey = findAuthorized(securityContext, participantContextId, id);
-        // a rotated key pair already got its successor when it was rotated, and revoking a revoked one has no effect
-        var needsSuccessor = newKey != null || (oldKey.getState() != KeyPairState.ROTATED.code() && oldKey.getState() != KeyPairState.REVOKED.code());
-        var newKeySpec = needsSuccessor ? createSuccessor(oldKey, newKey) : null;
-        keyPairService.revokeKey(id, newKeySpec)
+        authorizationService.authorize(securityContext, participantContextId, id, KeyPairResource.class)
+                .compose(u -> keyPairService.revokeKey(id, validateNewKey(newKey)))
                 .orElseThrow(exceptionMapper(KeyPairResource.class, id));
     }
 
-    private KeyDescriptor createSuccessor(KeyPairResource oldKey, @Nullable KeyDescriptor requested) {
-        var successor = successorFactory.create(oldKey, requested);
-        keyDescriptorValidator.validate(successor).orElseThrow(ValidationFailureException::new);
-        return successor;
+    private @Nullable KeyDescriptor validateNewKey(@Nullable KeyDescriptor newKey) {
+        if (newKey != null) {
+            newKeyValidator.validate(newKey).orElseThrow(ValidationFailureException::new);
+        }
+        return newKey;
     }
 
     /**

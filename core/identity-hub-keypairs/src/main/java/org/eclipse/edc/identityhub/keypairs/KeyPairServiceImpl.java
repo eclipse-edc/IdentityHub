@@ -45,11 +45,11 @@ import org.eclipse.edc.transaction.spi.TransactionContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.security.KeyPair;
 import java.time.Clock;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -72,6 +72,7 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
     private final Clock clock;
     private final KeyPairConstraints keyPairConstraints;
     private final ActiveKeyPairSelector activeKeyPairSelector;
+    private final ReplacementKeyDescriptorFactory replacementFactory = new ReplacementKeyDescriptorFactory();
 
     public KeyPairServiceImpl(KeyPairResourceStore keyPairResourceStore, Vault vault, Monitor monitor, KeyPairObservable observable, TransactionContext transactionContext,
                               ParticipantContextStore participantContextService, Clock clock) {
@@ -92,7 +93,7 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
         if (makeDefault && !keyDescriptor.isActive()) {
             return ServiceResult.badRequest("The default key pair must be active.");
         }
-        var keyMaterial = createKeyMaterial(keyDescriptor);
+        var keyMaterial = generateKeyPair(keyDescriptor).compose(keyPair -> createKeyMaterial(keyDescriptor, keyPair));
         if (keyMaterial.failed()) {
             return keyMaterial.mapFailure();
         }
@@ -130,20 +131,14 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
 
     @Override
     public ServiceResult<Void> rotateKeyPair(String oldId, @Nullable KeyDescriptor newKeyDesc, long duration) {
-        if (newKeyDesc == null) {
-            monitor.warning("Rotating keys without a successor key may leave the participant without an active keypair.");
-        }
         // a rotated key stays in the DID document, so its successor cannot have the same key ID
-        return replaceKeyPair(oldId, newKeyDesc, false, false, oldKey -> oldKey.rotate(duration), (listener, oldKey) -> listener.rotated(oldKey, newKeyDesc));
+        return replaceKeyPair(oldId, newKeyDesc, false, false, oldKey -> oldKey.rotate(duration), KeyPairEventListener::rotated);
     }
 
     @Override
     public ServiceResult<Void> revokeKey(String id, @Nullable KeyDescriptor newKeyDesc) {
-        if (newKeyDesc == null) {
-            monitor.warning("Revoking keys without a successor key may leave the participant without an active keypair.");
-        }
         // a revoked key is removed from the DID document, so its successor may have the same key ID
-        return replaceKeyPair(id, newKeyDesc, true, true, KeyPairResource::revoke, (listener, oldKey) -> listener.revoked(oldKey, newKeyDesc));
+        return replaceKeyPair(id, newKeyDesc, true, true, KeyPairResource::revoke, KeyPairEventListener::revoked);
     }
 
     @Override
@@ -327,13 +322,17 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
      * @param successorMayReuseKeyId whether the successor may have the key ID of the old key pair
      * @param allowOutOfUse          whether the old key pair may have been rotated or revoked before
      * @param takeOutOfUse           rotates or revokes the old key pair
-     * @param announce               emits the event about the old key pair
+     * @param announcement           emits the event about the old key pair
      */
-    private ServiceResult<Void> replaceKeyPair(String oldId, @Nullable KeyDescriptor successorDescriptor, boolean successorMayReuseKeyId, boolean allowOutOfUse,
-                                               Consumer<KeyPairResource> takeOutOfUse, BiConsumer<KeyPairEventListener, KeyPairResource> announce) {
-        var successorKeyMaterial = successorDescriptor == null ? null : createKeyMaterial(successorDescriptor);
-        if (successorKeyMaterial != null && successorKeyMaterial.failed()) {
-            return successorKeyMaterial.mapFailure();
+    private ServiceResult<Void> replaceKeyPair(String oldId, @Nullable KeyDescriptor requestedKey, boolean successorMayReuseKeyId, boolean allowOutOfUse,
+                                               Consumer<KeyPairResource> takeOutOfUse, Announcement announcement) {
+        var addNewKey = replacementFactory.isNewKeyRequested(requestedKey);
+        if (!addNewKey) {
+            monitor.warning("Rotating or revoking key pair '%s' without adding a new one may leave the participant without an active key pair.".formatted(oldId));
+        }
+        ServiceResult<KeyPair> generatedKeyPair = addNewKey ? generateKeyPair(requestedKey) : success();
+        if (generatedKeyPair.failed()) {
+            return generatedKeyPair.mapFailure();
         }
 
         ServiceResult<Replacement> result;
@@ -344,44 +343,52 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
                     return lockedKey.mapFailure();
                 }
                 var oldKey = lockedKey.getContent();
-                if (!allowOutOfUse && wasTakenOutOfUse(oldKey)) {
-                    return ServiceResult.badRequest("Key pair '%s' was rotated or revoked before, and cannot be rotated again.".formatted(oldId));
-                }
-                if (oldKey.getState() == KeyPairState.REVOKED.code()) {
-                    // e.g. a client retrying the request: there is nothing left to revoke, and no successor is created
+                if (allowOutOfUse && oldKey.getState() == KeyPairState.REVOKED.code()) {
+                    // e.g. a client retrying the request: there is nothing left to revoke, and nothing is added
                     return success(new Replacement(oldKey, false));
+                }
+                if (!allowOutOfUse) {
+                    var canRotate = keyPairConstraints.checkCanRotate(oldKey);
+                    if (canRotate.failed()) {
+                        return canRotate.mapFailure();
+                    }
                 }
                 // the private key of a key pair that was rotated or revoked before is deleted already, and that of an imported
                 // key pair is not owned by IdentityHub: its alias may refer to any secret in the vault
                 var replacement = new Replacement(oldKey, oldKey.isPrivateKeyManaged() && !wasTakenOutOfUse(oldKey));
 
-                if (successorDescriptor == null) {
+                if (!addNewKey) {
                     takeOutOfUse.accept(oldKey);
                     return ServiceResult.from(keyPairResourceStore.update(oldKey))
-                            .onSuccess(v -> observable.invokeForEach(l -> announce.accept(l, oldKey)))
+                            .onSuccess(v -> observable.invokeForEach(l -> announcement.announce(l, oldKey, null)))
                             .map(v -> replacement);
                 }
 
+                var newKeyDescriptor = replacementFactory.create(oldKey, requestedKey);
                 // the successor is checked before anything is written, so that a rejected successor does not leave the old
                 // key pair out of use
                 var participantContextId = oldKey.getParticipantContextId();
                 var check = checkParticipantState(participantContextId, ACTIVATED, CREATED)
-                        .compose(v -> checkKeyIdAvailable(participantContextId, successorDescriptor.getKeyId(), successorMayReuseKeyId ? oldKey.getId() : null))
-                        .compose(v -> keyPairConstraints.checkCanReplace(oldKey, successorDescriptor));
+                        .compose(v -> checkKeyIdAvailable(participantContextId, newKeyDescriptor.getKeyId(), successorMayReuseKeyId ? oldKey.getId() : null))
+                        .compose(v -> keyPairConstraints.checkCanReplace(oldKey, newKeyDescriptor));
                 if (check.failed()) {
                     return check.mapFailure();
                 }
+                var newKeyMaterial = createKeyMaterial(newKeyDescriptor, generatedKeyPair.getContent());
+                if (newKeyMaterial.failed()) {
+                    return newKeyMaterial.mapFailure();
+                }
 
                 // an active successor takes over the default flag, which is reset when the old key pair is taken out of use
-                var makeDefault = oldKey.isDefaultPair() && successorDescriptor.isActive();
+                var makeDefault = oldKey.isDefaultPair() && newKeyDescriptor.isActive();
                 takeOutOfUse.accept(oldKey);
 
-                return storePrivateKey(participantContextId, successorDescriptor, successorKeyMaterial.getContent())
+                return storePrivateKey(participantContextId, newKeyDescriptor, newKeyMaterial.getContent())
                         .compose(newKey -> writeReplacement(oldKey, newKey, makeDefault))
                         .onSuccess(successor -> {
                             // the outgoing old key pair is announced first: a revoked key pair is removed from the DID document, and
                             // its successor may have the same key ID
-                            observable.invokeForEach(l -> announce.accept(l, oldKey));
+                            observable.invokeForEach(l -> announcement.announce(l, oldKey, newKeyDescriptor));
                             announceAdded(successor);
                         })
                         .map(v -> replacement);
@@ -425,28 +432,42 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
     }
 
     /**
-     * Generates the key pair, or takes the supplied public key, of a key pair that is about to be added. Generating a key
-     * takes a while, so this happens before the transaction is opened.
+     * Generates the key pair that is about to be added, unless its public key is supplied. Generating a key takes a while, so
+     * this happens before the transaction is opened.
+     *
+     * @return the key pair, or an empty result if the public key is supplied
      */
-    private ServiceResult<KeyMaterial> createKeyMaterial(KeyDescriptor keyDescriptor) {
+    private ServiceResult<KeyPair> generateKeyPair(KeyDescriptor keyDescriptor) {
         if (keyDescriptor.getKeyGeneratorParams() == null) {
-            // either take the public key from the JWK structure or the PEM field. Only the public key is published, a JWK
-            // that contains private key material is rejected rather than stripped, because that key must be considered leaked.
-            if (keyDescriptor.getPublicKeyJwk() != null) {
-                var publicJwk = PublicKeyJwk.parse(keyDescriptor.getPublicKeyJwk());
-                return publicJwk.succeeded()
-                        ? success(new KeyMaterial(publicJwk.getContent().toJSONString(), null))
-                        : ServiceResult.badRequest(publicJwk.getFailureDetail());
-            }
-            return success(new KeyMaterial(keyDescriptor.getPublicKeyPem().replace("\\n", "\n"), null));
+            return success();
         }
-
         var keyPair = KeyPairGenerator.generateKeyPair(keyDescriptor.getKeyGeneratorParams());
-        if (keyPair.failed()) {
-            return ServiceResult.badRequest(keyPair.getFailureDetail());
+        return keyPair.succeeded() ? success(keyPair.getContent()) : ServiceResult.badRequest(keyPair.getFailureDetail());
+    }
+
+    /**
+     * Creates the key material from the generated key pair, or from the public key that is supplied.
+     */
+    private ServiceResult<KeyMaterial> createKeyMaterial(KeyDescriptor keyDescriptor, @Nullable KeyPair generatedKeyPair) {
+        if (generatedKeyPair != null) {
+            var privateJwk = CryptoConverter.createJwk(generatedKeyPair, keyDescriptor.getKeyId());
+            return success(new KeyMaterial(privateJwk.toPublicJWK().toJSONString(), privateJwk));
         }
-        var privateJwk = CryptoConverter.createJwk(keyPair.getContent(), keyDescriptor.getKeyId());
-        return success(new KeyMaterial(privateJwk.toPublicJWK().toJSONString(), privateJwk));
+        if (keyDescriptor.getPrivateKeyAlias() == null) {
+            return ServiceResult.badRequest("The privateKeyAlias must be specified if a public key is given.");
+        }
+        // either take the public key from the JWK structure or the PEM field. Only the public key is published, a JWK
+        // that contains private key material is rejected rather than stripped, because that key must be considered leaked.
+        if (keyDescriptor.getPublicKeyJwk() != null) {
+            var publicJwk = PublicKeyJwk.parse(keyDescriptor.getPublicKeyJwk());
+            return publicJwk.succeeded()
+                    ? success(new KeyMaterial(publicJwk.getContent().toJSONString(), null))
+                    : ServiceResult.badRequest(publicJwk.getFailureDetail());
+        }
+        if (keyDescriptor.getPublicKeyPem() == null) {
+            return ServiceResult.badRequest("Either the public key must be specified (PEM or JWK), or the parameters to generate a key pair.");
+        }
+        return success(new KeyMaterial(keyDescriptor.getPublicKeyPem().replace("\\n", "\n"), null));
     }
 
     /**
@@ -555,6 +576,14 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
         vault.deleteSecret(keyPair.getParticipantContextId(), keyPair.getPrivateKeyAlias())
                 .onFailure(f -> monitor.warning("Failed to delete the private key '%s' of key pair '%s', it must be deleted manually: %s"
                         .formatted(keyPair.getPrivateKeyAlias(), keyPair.getId(), f.getFailureDetail())));
+    }
+
+    /**
+     * Emits the event that a key pair was rotated or revoked, along with the descriptor of the new key pair that is added, if any.
+     */
+    @FunctionalInterface
+    private interface Announcement {
+        void announce(KeyPairEventListener listener, KeyPairResource oldKey, @Nullable KeyDescriptor newKeyDescriptor);
     }
 
     /**

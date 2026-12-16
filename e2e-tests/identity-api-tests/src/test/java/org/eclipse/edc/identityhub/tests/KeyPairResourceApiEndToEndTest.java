@@ -70,6 +70,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static io.restassured.http.ContentType.JSON;
 import static java.util.stream.IntStream.range;
@@ -94,6 +97,7 @@ public class KeyPairResourceApiEndToEndTest {
 
     private static final String PARTICIPANT_CONTEXT_ID = "user1";
     private static final String PARTICIPANT_DID = "did:web:" + PARTICIPANT_CONTEXT_ID;
+    private static final String GENERATE_NEW_KEY = "{\"keyGeneratorParams\": {\"algorithm\": \"EC\"}}";
 
     abstract static class Tests {
 
@@ -541,12 +545,7 @@ public class KeyPairResourceApiEndToEndTest {
                 return false;
             }));
 
-            // a default successor is created, with the usage of the old key pair
-            assertThat(identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID))
-                    .filteredOn(kpr -> !kpr.getId().equals(keyPairId) && !kpr.getKeyId().equals(PARTICIPANT_DID + "#" + PARTICIPANT_CONTEXT_ID + "-key"))
-                    .hasSize(1)
-                    .allMatch(kpr -> kpr.getKeyId().startsWith(PARTICIPANT_DID + "#") && kpr.getState() == KeyPairState.ACTIVATED.code() && kpr.getUsage().equals(Set.of(KeyPairUsage.PRESENTATION_SIGNING)));
-            verify(subscriber).on(argThat(env -> env.getPayload() instanceof KeyPairAdded));
+            assertNothingAddedWithoutRequest(identityHub, keyPairId, KeyPairState.ROTATED);
         }
 
         @Test
@@ -740,8 +739,7 @@ public class KeyPairResourceApiEndToEndTest {
                 }
                 return false;
             }));
-            // a default successor is created
-            verify(subscriber).on(argThat(env -> env.getPayload() instanceof KeyPairAdded evt && evt.getKeyPairResource().getState() == KeyPairState.ACTIVATED.code()));
+            assertNothingAddedWithoutRequest(identityHub, keyPairId, KeyPairState.REVOKED);
 
         }
 
@@ -1034,22 +1032,64 @@ public class KeyPairResourceApiEndToEndTest {
                     .body(notNullValue());
         }
 
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"rotate", "revoke"})
+        void replaceKeyPair_withGeneratorParams_shouldCompleteNewKey(String operation, IdentityHub identityHub) {
+            var auth = authorizeUser(PARTICIPANT_CONTEXT_ID, identityHub);
+            var keyPair = identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID).iterator().next();
+
+            changeKeyPair(identityHub, auth, keyPair.getId(), operation, GENERATE_NEW_KEY).statusCode(204);
+
+            assertThat(identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID))
+                    .filteredOn(kpr -> !kpr.getId().equals(keyPair.getId()))
+                    .hasSize(1)
+                    .allMatch(kpr -> kpr.getKeyId().startsWith(PARTICIPANT_DID + "#") && !kpr.getKeyId().equals(keyPair.getKeyId()) &&
+                            kpr.getState() == KeyPairState.ACTIVATED.code() && kpr.isDefaultPair() && kpr.getUsage().equals(keyPair.getUsage()));
+        }
+
         @Test
-        void revoke_withoutNewKey_whenRotatedBefore_shouldNotCreateSuccessor(IdentityHub identityHub) {
+        void rotateAndRevoke_withNewKey_shouldAddOneEach(IdentityHub identityHub) {
             var auth = authorizeUser(PARTICIPANT_CONTEXT_ID, identityHub);
             var keyPairId = identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID).iterator().next().getId();
 
-            changeKeyPair(identityHub, auth, keyPairId, "rotate").statusCode(204);
-            var afterRotation = identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID);
-            assertThat(afterRotation).hasSize(2);
-            changeKeyPair(identityHub, auth, keyPairId, "rotate").statusCode(400);
-
-            changeKeyPair(identityHub, auth, keyPairId, "revoke").statusCode(204);
+            changeKeyPair(identityHub, auth, keyPairId, "rotate", GENERATE_NEW_KEY).statusCode(204);
+            // a rotated key pair cannot be rotated again
+            changeKeyPair(identityHub, auth, keyPairId, "rotate", GENERATE_NEW_KEY).statusCode(400);
+            changeKeyPair(identityHub, auth, keyPairId, "revoke", GENERATE_NEW_KEY).statusCode(204);
             // revoking it again has no effect
-            changeKeyPair(identityHub, auth, keyPairId, "revoke").statusCode(204);
-            assertThat(identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID)).hasSize(2)
-                    .anyMatch(kpr -> kpr.getId().equals(keyPairId) && kpr.getState() == KeyPairState.REVOKED.code())
-                    .anyMatch(kpr -> !kpr.getId().equals(keyPairId) && kpr.getState() == KeyPairState.ACTIVATED.code() && kpr.isDefaultPair());
+            changeKeyPair(identityHub, auth, keyPairId, "revoke", GENERATE_NEW_KEY).statusCode(204);
+
+            assertConsistent(identityHub, keyPairId, 2);
+        }
+
+        @Test
+        void revoke_withNewKey_shouldEqualSeparateRequests(IdentityHub identityHub) {
+            var auth = authorizeUser(PARTICIPANT_CONTEXT_ID, identityHub);
+            var oldKey1 = identityHub.createKeyPair(PARTICIPANT_CONTEXT_ID).getResourceId();
+            var oldKey2 = identityHub.createKeyPair(PARTICIPANT_CONTEXT_ID).getResourceId();
+            changeKeyPair(identityHub, auth, oldKey1, "rotate").statusCode(204);
+            changeKeyPair(identityHub, auth, oldKey2, "rotate").statusCode(204);
+            var newKey1 = identityHub.createKeyDescriptor(PARTICIPANT_CONTEXT_ID).active(true).build();
+            var newKey2 = identityHub.createKeyDescriptor(PARTICIPANT_CONTEXT_ID).active(true).build();
+
+            // one request
+            identityHub.getIdentityEndpoint().baseRequest().contentType(JSON).header(auth).body(newKey1)
+                    .post("/v1/participants/%s/keypairs/%s/revoke".formatted(PARTICIPANT_CONTEXT_ID, oldKey1))
+                    .then().log().ifValidationFails().statusCode(204);
+            // two requests
+            changeKeyPair(identityHub, auth, oldKey2, "revoke").statusCode(204);
+            identityHub.getIdentityEndpoint().baseRequest().contentType(JSON).header(auth).body(newKey2)
+                    .put("/v1/participants/%s/keypairs".formatted(PARTICIPANT_CONTEXT_ID))
+                    .then().log().ifValidationFails().statusCode(204);
+
+            var keyPairs = identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID).stream().collect(Collectors.toMap(KeyPairResource::getId, Function.identity()));
+            assertThat(keyPairs.get(oldKey1).getState()).isEqualTo(keyPairs.get(oldKey2).getState()).isEqualTo(KeyPairState.REVOKED.code());
+            assertThat(keyPairs.get(newKey1.getResourceId())).usingRecursiveComparison()
+                    .comparingOnlyFields("state", "usage", "defaultPair", "keyContext", "privateKeyManaged")
+                    .isEqualTo(keyPairs.get(newKey2.getResourceId()));
+            assertThat(identityHub.getDidForParticipant(PARTICIPANT_CONTEXT_ID)).hasSize(1)
+                    .allSatisfy(dd -> assertThat(dd.getVerificationMethod()).extracting(VerificationMethod::getId)
+                            .contains(newKey1.getKeyId(), newKey2.getKeyId()).doesNotHaveDuplicates());
         }
 
         @Test
@@ -1140,12 +1180,38 @@ public class KeyPairResourceApiEndToEndTest {
         protected abstract Header authorizeUser(String participantContextId, IdentityHub identityHub);
 
         protected ValidatableResponse changeKeyPair(IdentityHub identityHub, Header auth, String keyPairId, String operation) {
+            return changeKeyPair(identityHub, auth, keyPairId, operation, "");
+        }
+
+        protected ValidatableResponse changeKeyPair(IdentityHub identityHub, Header auth, String keyPairId, String operation, String body) {
             return identityHub.getIdentityEndpoint().baseRequest()
                     .contentType(JSON)
                     .header(auth)
+                    .body(body)
                     .post("/v1/participants/%s/keypairs/%s/%s".formatted(PARTICIPANT_CONTEXT_ID, keyPairId, operation))
                     .then()
                     .log().ifValidationFails();
+        }
+
+        /**
+         * Asserts that the old key pair is revoked, and that the given number of active key pairs is in the store and in the DID document.
+         */
+        protected void assertConsistent(IdentityHub identityHub, String revokedId, int expectedActive) {
+            var keyPairs = identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID);
+            assertThat(keyPairs).hasSize(expectedActive + 1).anyMatch(kpr -> kpr.getId().equals(revokedId) && kpr.getState() == KeyPairState.REVOKED.code());
+            var activeKeyIds = keyPairs.stream().filter(kpr -> kpr.getState() == KeyPairState.ACTIVATED.code()).map(KeyPairResource::getKeyId).toList();
+            assertThat(activeKeyIds).hasSize(expectedActive).doesNotHaveDuplicates();
+            assertThat(keyPairs).filteredOn(KeyPairResource::isDefaultPair).hasSize(1);
+            assertThat(identityHub.getDidForParticipant(PARTICIPANT_CONTEXT_ID)).hasSize(1)
+                    .allSatisfy(dd -> assertThat(dd.getVerificationMethod()).extracting(VerificationMethod::getId).containsExactlyInAnyOrderElementsOf(activeKeyIds));
+        }
+
+        /**
+         * Asserts that no key pair was added, because none was requested. The initial key pair of the participant is not affected.
+         */
+        protected void assertNothingAddedWithoutRequest(IdentityHub identityHub, String keyPairId, KeyPairState expectedState) {
+            assertThat(identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID)).hasSize(2)
+                    .anyMatch(kpr -> kpr.getId().equals(keyPairId) && kpr.getState() == expectedState.code());
         }
 
 
@@ -1193,6 +1259,22 @@ public class KeyPairResourceApiEndToEndTest {
                 .configurationProvider(() -> POSTGRESQL_EXTENSION.configFor(DB_NAME))
                 .paramProvider(IdentityHub.class, IdentityHub::forContext)
                 .build();
+
+        @RepeatedTest(20)
+        void rotateAndRevoke_concurrently_shouldBeConsistent(IdentityHub identityHub) {
+            var auth = authorizeUser(PARTICIPANT_CONTEXT_ID, identityHub);
+            var keyPairId = identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID).iterator().next().getId();
+
+            var statusCodes = Stream.of("rotate", "revoke")
+                    .map(operation -> CompletableFuture.supplyAsync(() -> changeKeyPair(identityHub, auth, keyPairId, operation, GENERATE_NEW_KEY).extract().statusCode()))
+                    .toList().stream()
+                    .map(CompletableFuture::join)
+                    .toList();
+
+            // revoking always succeeds, but a revoked key pair cannot be rotated anymore. Each successful request adds its key pair
+            assertThat(statusCodes.get(1)).isEqualTo(204);
+            assertConsistent(identityHub, keyPairId, statusCodes.get(0) == 204 ? 2 : 1);
+        }
 
         @RepeatedTest(10)
         void deactivate_concurrently_shouldLeaveOneActive(IdentityHub identityHub) {
@@ -1252,6 +1334,13 @@ public class KeyPairResourceApiEndToEndTest {
         @BeforeAll
         static void prepare() throws IOException, InterruptedException {
             VAULT.execInContainer("vault", "secrets", "enable", "transit");
+        }
+
+        // Transit creates a new version of the key, so a key pair is always added
+        @Override
+        protected void assertNothingAddedWithoutRequest(IdentityHub identityHub, String keyPairId, KeyPairState expectedState) {
+            assertThat(identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID)).hasSize(3)
+                    .anyMatch(kpr -> kpr.getId().equals(keyPairId) && kpr.getState() == expectedState.code());
         }
 
         @Test
