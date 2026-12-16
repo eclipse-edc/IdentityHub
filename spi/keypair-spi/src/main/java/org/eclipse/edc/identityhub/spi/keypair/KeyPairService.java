@@ -105,6 +105,15 @@ public interface KeyPairService {
     ServiceResult<Void> activate(String keyPairResourceId);
 
     /**
+     * Moves an active key pair back to the {@link KeyPairState#CREATED} state and clears its default flag. Its private key is
+     * kept, so that it can be activated again. Does nothing if the key pair is in the {@link KeyPairState#CREATED} state.
+     *
+     * @param keyPairResourceId The ID of the {@link KeyPairResource}
+     * @return a failure if the key pair was rotated or revoked, or if it is the participant's last active key pair for one of its usages
+     */
+    ServiceResult<Void> deactivate(String keyPairResourceId);
+
+    /**
      * Returns the {@link KeyPairResource} that fulfills the following properties:
      * <ul>
      *     <li>usage is equal to specified {@link KeyPairUsage}</li>

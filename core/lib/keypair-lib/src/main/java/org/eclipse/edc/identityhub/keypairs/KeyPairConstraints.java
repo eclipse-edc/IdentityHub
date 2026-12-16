@@ -76,6 +76,13 @@ public class KeyPairConstraints {
     }
 
     /**
+     * Checks that other active key pairs cover the usages of a key pair that is about to be deactivated.
+     */
+    public ServiceResult<Void> checkCanDeactivate(KeyPairResource keyPair) {
+        return checkCovered(keyPair.getParticipantContextId(), keyPair.getUsage(), Set.of(), keyPair.getId());
+    }
+
+    /**
      * Clears the default flag of all other key pairs that share a usage with the new default key pair. If this fails, some
      * of them may be updated already, so the transaction must be rolled back.
      */

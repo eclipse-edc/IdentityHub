@@ -29,6 +29,7 @@ import org.eclipse.edc.identityhub.spi.keypair.KeyPairFeature;
 import org.eclipse.edc.identityhub.spi.keypair.KeyPairService;
 import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairActivated;
 import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairAdded;
+import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairDeactivated;
 import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairRevoked;
 import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairRotated;
 import org.eclipse.edc.identityhub.spi.keypair.model.KeyPairResource;
@@ -53,6 +54,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -66,6 +68,7 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static io.restassured.http.ContentType.JSON;
@@ -76,6 +79,7 @@ import static org.eclipse.edc.identityhub.tests.fixtures.TestFunctions.authorize
 import static org.eclipse.edc.identityhub.tests.fixtures.TestFunctions.authorizeTokenBased;
 import static org.eclipse.edc.identityhub.tests.fixtures.common.AbstractIdentityHub.SUPER_USER;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.atLeast;
@@ -1060,6 +1064,57 @@ public class KeyPairResourceApiEndToEndTest {
             assertThat(identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID)).hasSize(1);
         }
 
+        @Test
+        void deactivateAndReactivate(IdentityHub identityHub, EventRouter router) {
+            var subscriber = mock(EventSubscriber.class);
+            router.registerSync(KeyPairDeactivated.class, subscriber);
+            var auth = authorizeUser(PARTICIPANT_CONTEXT_ID, identityHub);
+            var keyDesc = identityHub.createKeyDescriptor(PARTICIPANT_CONTEXT_ID).active(true).build();
+            identityHub.createKeyPair(PARTICIPANT_CONTEXT_ID, keyDesc);
+
+            changeKeyPair(identityHub, auth, keyDesc.getResourceId(), "deactivate").statusCode(204);
+
+            assertThat(identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID))
+                    .anyMatch(kpr -> kpr.getId().equals(keyDesc.getResourceId()) && kpr.getState() == KeyPairState.CREATED.code() && !kpr.isDefaultPair());
+            assertThat(identityHub.getDidForParticipant(PARTICIPANT_CONTEXT_ID)).hasSize(1).allSatisfy(dd -> {
+                assertThat(dd.getVerificationMethod()).hasSize(1).noneMatch(vm -> vm.getId().equals(keyDesc.getKeyId()));
+                assertThat(dd.getAuthentication()).doesNotContain(keyDesc.getKeyId());
+            });
+            assertThat(identityHub.getDidResourceForParticipant(PARTICIPANT_DID).getState()).isEqualTo(DidState.PUBLISHED.code());
+            verify(subscriber).on(argThat(env -> env.getPayload() instanceof KeyPairDeactivated evt && evt.getKeyId().equals(keyDesc.getKeyId())));
+
+            changeKeyPair(identityHub, auth, keyDesc.getResourceId(), "activate").statusCode(204);
+
+            assertThat(identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID)).allMatch(kpr -> kpr.getState() == KeyPairState.ACTIVATED.code());
+            assertThat(identityHub.getDidForParticipant(PARTICIPANT_CONTEXT_ID)).hasSize(1)
+                    .allSatisfy(dd -> assertThat(dd.getVerificationMethod()).hasSize(2).anyMatch(vm -> vm.getId().equals(keyDesc.getKeyId())));
+        }
+
+        @Test
+        void deactivate_whenLastActiveForUsage_expect400(IdentityHub identityHub) {
+            var auth = authorizeUser(PARTICIPANT_CONTEXT_ID, identityHub);
+            var keyPair = identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID).iterator().next();
+            // covers only one of the usages
+            identityHub.createKeyPair(PARTICIPANT_CONTEXT_ID, identityHub.createKeyDescriptor(PARTICIPANT_CONTEXT_ID).active(true).build());
+
+            changeKeyPair(identityHub, auth, keyPair.getId(), "deactivate").statusCode(400)
+                    .body(containsString("sign_credentials"))
+                    .body(containsString("sign_token"))
+                    .body(not(containsString("sign_presentation")));
+
+            assertThat(identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID)).allMatch(kpr -> kpr.getState() == KeyPairState.ACTIVATED.code());
+            assertThat(identityHub.getDidForParticipant(PARTICIPANT_CONTEXT_ID)).hasSize(1)
+                    .allSatisfy(dd -> assertThat(dd.getVerificationMethod()).hasSize(2));
+        }
+
+        @Test
+        void deactivate_notAuthorized(IdentityHub identityHub) {
+            identityHub.createParticipant(PARTICIPANT_CONTEXT_ID);
+            var keyPairId = identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID).iterator().next().getId();
+
+            changeKeyPair(identityHub, authorizeUser("attacker", identityHub), keyPairId, "deactivate").statusCode(403);
+        }
+
         protected abstract Header authorizeUser(String participantContextId, IdentityHub identityHub);
 
         protected ValidatableResponse changeKeyPair(IdentityHub identityHub, Header auth, String keyPairId, String operation) {
@@ -1116,6 +1171,23 @@ public class KeyPairResourceApiEndToEndTest {
                 .configurationProvider(() -> POSTGRESQL_EXTENSION.configFor(DB_NAME))
                 .paramProvider(IdentityHub.class, IdentityHub::forContext)
                 .build();
+
+        @RepeatedTest(10)
+        void deactivate_concurrently_shouldLeaveOneActive(IdentityHub identityHub) {
+            var auth = authorizeUser(PARTICIPANT_CONTEXT_ID, identityHub);
+            identityHub.createKeyPair(PARTICIPANT_CONTEXT_ID, identityHub.createKeyDescriptor(PARTICIPANT_CONTEXT_ID).usage(Set.of(KeyPairUsage.values())).active(true).build());
+
+            // without the lock, each request sees the key pair that the other one deactivates as still active
+            var statusCodes = identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID).stream()
+                    .map(keyPair -> CompletableFuture.supplyAsync(() -> changeKeyPair(identityHub, auth, keyPair.getId(), "deactivate").extract().statusCode()))
+                    .toList().stream()
+                    .map(CompletableFuture::join)
+                    .toList();
+
+            assertThat(statusCodes).containsExactlyInAnyOrder(204, 400);
+            assertThat(identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID)).hasSize(2)
+                    .filteredOn(kpr -> kpr.getState() == KeyPairState.ACTIVATED.code()).hasSize(1);
+        }
 
         @Override
         protected Header authorizeUser(String participantContextId, IdentityHub identityHub) {

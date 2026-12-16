@@ -1104,6 +1104,66 @@ class KeyPairServiceImplTest {
         verifyNoInteractions(vault);
     }
 
+    @Test
+    void deactivate() {
+        var keyPair = createKeyPairResource().isDefaultPair(true).state(KeyPairState.ACTIVATED).build();
+        storeContains(keyPair, createKeyPairResource().state(KeyPairState.ACTIVATED).build());
+        var listener = mock(KeyPairEventListener.class);
+        doAnswer(i -> {
+            i.<Consumer<KeyPairEventListener>>getArgument(0).accept(listener);
+            return null;
+        }).when(observableMock).invokeForEach(any());
+
+        assertThat(keyPairService.deactivate(keyPair.getId())).isSucceeded();
+
+        var inOrder = inOrder(participantContextServiceMock, keyPairResourceStore, listener);
+        inOrder.verify(participantContextServiceMock).findByIdForUpdate(PARTICIPANT_ID);
+        inOrder.verify(keyPairResourceStore).update(argThat(kpr -> kpr.getId().equals(keyPair.getId()) && kpr.getState() == KeyPairState.CREATED.code() && !kpr.isDefaultPair()));
+        inOrder.verify(listener).deactivated(keyPair);
+        // the key pair can be activated again
+        verifyNoInteractions(vault);
+    }
+
+    @Test
+    void deactivate_whenLastActiveForUsage_shouldFail() {
+        var keyPair = createKeyPairResource().usage(TOKEN_SIGNING, CREDENTIAL_SIGNING).state(KeyPairState.ACTIVATED).build();
+        storeContains(keyPair, createKeyPairResource().usage(TOKEN_SIGNING).state(KeyPairState.ACTIVATED).build());
+
+        assertThat(keyPairService.deactivate(keyPair.getId())).isFailed().satisfies(f -> {
+            assertThat(f.getReason()).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+            assertThat(f.getFailureDetail()).contains("sign_credentials").doesNotContain("sign_token");
+        });
+        verify(keyPairResourceStore, never()).update(any());
+        verifyNoInteractions(observableMock);
+    }
+
+    @Test
+    void deactivate_whenNotActive_shouldDoNothing() {
+        var keyPair = createKeyPairResource().state(KeyPairState.CREATED).build();
+        storeContains(keyPair);
+
+        assertThat(keyPairService.deactivate(keyPair.getId())).isSucceeded();
+        verify(keyPairResourceStore, never()).update(any());
+        verifyNoInteractions(observableMock);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = KeyPairState.class, names = {"ROTATED", "REVOKED"})
+    void deactivate_whenOutOfUse_shouldFail(KeyPairState state) {
+        var keyPair = createKeyPairResource().state(state).build();
+        storeContains(keyPair);
+
+        assertThat(keyPairService.deactivate(keyPair.getId())).isFailed()
+                .extracting(ServiceFailure::getReason).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+        verify(keyPairResourceStore, never()).update(any());
+    }
+
+    @Test
+    void deactivate_notExists() {
+        assertThat(keyPairService.deactivate("notexists")).isFailed()
+                .extracting(ServiceFailure::getReason).isEqualTo(ServiceFailure.Reason.NOT_FOUND);
+    }
+
     /**
      * Lets the store evaluate the filters of a query on the given key pairs.
      */

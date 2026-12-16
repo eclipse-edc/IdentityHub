@@ -162,6 +162,24 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
     }
 
     @Override
+    public ServiceResult<Void> deactivate(String keyPairResourceId) {
+        return transactionContext.execute(() -> findByIdAndLock(keyPairResourceId).compose(keyPair -> {
+            if (keyPair.getState() == KeyPairState.CREATED.code()) {
+                return success();
+            }
+            if (keyPair.getState() != KeyPairState.ACTIVATED.code()) {
+                return ServiceResult.badRequest("Only an active key pair can be deactivated, but the state of key pair '%s' is %s.".formatted(keyPairResourceId, KeyPairState.from(keyPair.getState())));
+            }
+            return keyPairConstraints.checkCanDeactivate(keyPair)
+                    .compose(v -> {
+                        keyPair.deactivate();
+                        return ServiceResult.from(keyPairResourceStore.update(keyPair));
+                    })
+                    .onSuccess(v -> observable.invokeForEach(l -> l.deactivated(keyPair)));
+        }));
+    }
+
+    @Override
     public ServiceResult<KeyPairResource> getActiveKeyPairForUsage(String participantContextId, KeyPairUsage usage) {
         return transactionContext.execute(() -> {
             var query = queryByParticipantContextId(participantContextId)

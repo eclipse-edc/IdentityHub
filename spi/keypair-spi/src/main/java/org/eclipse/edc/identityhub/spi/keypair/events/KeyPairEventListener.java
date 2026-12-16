@@ -68,4 +68,11 @@ public interface KeyPairEventListener {
     default void activated(KeyPairResource activatedKeyPair, String type) {
 
     }
+
+    /**
+     * An active {@link KeyPairResource} was deactivated. It cannot be used for signing until it is activated again.
+     */
+    default void deactivated(KeyPairResource deactivatedKeyPair) {
+
+    }
 }

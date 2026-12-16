@@ -168,6 +168,14 @@ public class KeyPairResource extends AbstractParticipantResource {
     }
 
     /**
+     * Sets the state back to {@link KeyPairState#CREATED} and clears the default flag.
+     */
+    public void deactivate() {
+        state = KeyPairState.CREATED.code();
+        defaultPair = false;
+    }
+
+    /**
      * Clears the default flag.
      */
     public void clearDefaultPair() {

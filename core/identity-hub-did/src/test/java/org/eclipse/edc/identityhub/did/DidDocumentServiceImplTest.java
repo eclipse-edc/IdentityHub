@@ -29,6 +29,7 @@ import org.eclipse.edc.identityhub.spi.did.model.DidResource;
 import org.eclipse.edc.identityhub.spi.did.model.DidState;
 import org.eclipse.edc.identityhub.spi.did.store.DidResourceStore;
 import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairActivated;
+import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairDeactivated;
 import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairRevoked;
 import org.eclipse.edc.identityhub.spi.keypair.model.KeyPairResource;
 import org.eclipse.edc.identityhub.spi.participantcontext.events.ParticipantContextUpdated;
@@ -55,6 +56,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatcher;
 import tools.jackson.databind.ObjectMapper;
@@ -81,6 +84,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -992,6 +996,39 @@ class DidDocumentServiceImplTest {
         assertThat(doc.getCapabilityInvocation()).doesNotContain(keyId);
         // nor as an assertionMethod
         assertThat(doc.getAssertionMethod()).doesNotContain(keyId);
+    }
+
+    @SuppressWarnings("unchecked")
+    @ParameterizedTest
+    @EnumSource(value = DidState.class, names = {"GENERATED", "PUBLISHED"})
+    void onKeyPairDeactivated_shouldRemoveKeyAndRepublishIfPublished(DidState state) {
+        var keyId = TEST_DID + "#key-1";
+        var doc = createDidDocument()
+                .authentication(List.of(keyId))
+                .capabilityInvocation(List.of(keyId))
+                .assertionMethod(List.of(keyId))
+                .build();
+        var didResource = DidResource.Builder.newInstance().did(TEST_DID).participantContextId(TEST_PARTICIPANT_ID).state(state).document(doc).build();
+        when(didResourceStoreMock.queryForUpdate(any())).thenReturn(List.of(didResource));
+        when(didResourceStoreMock.update(any())).thenReturn(StoreResult.success());
+        when(publisherMock.publish(TEST_DID)).thenReturn(Result.success());
+
+        service.on(EventEnvelope.Builder.newInstance()
+                .at(System.currentTimeMillis())
+                .id(UUID.randomUUID().toString())
+                .payload(KeyPairDeactivated.Builder.newInstance()
+                        .keyId(keyId)
+                        .keyPairResource(KeyPairResource.Builder.newPresentationSigning().id(UUID.randomUUID().toString()).build())
+                        .participantContextId(TEST_PARTICIPANT_ID)
+                        .build())
+                .build());
+
+        verify(didResourceStoreMock).update(didResource);
+        assertThat(doc.getVerificationMethod()).isEmpty();
+        assertThat(doc.getAuthentication()).isEmpty();
+        assertThat(doc.getCapabilityInvocation()).isEmpty();
+        assertThat(doc.getAssertionMethod()).isEmpty();
+        verify(publisherMock, times(state == DidState.PUBLISHED ? 1 : 0)).publish(TEST_DID);
     }
 
     @SuppressWarnings("unchecked")

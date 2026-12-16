@@ -1005,6 +1005,53 @@ class TransitKeyPairServiceTest {
             verify(keyPairResourceStore, never()).create(any());
             verifyNoInteractions(transitEngine, observableMock);
         }
+
+        @Test
+        void deactivate() {
+            var keyPair = createKeyPairResource().isDefaultPair(true).state(KeyPairState.ACTIVATED).build();
+            storeContains(keyPair, createKeyPairResource().state(KeyPairState.ACTIVATED).build());
+            var listener = mock(KeyPairEventListener.class);
+            notifyListener(listener);
+
+            assertThat(keyPairService.deactivate(keyPair.getId())).isSucceeded();
+
+            var inOrder = inOrder(participantContextServiceMock, keyPairResourceStore, listener);
+            inOrder.verify(participantContextServiceMock).findByIdForUpdate(PARTICIPANT_ID);
+            inOrder.verify(keyPairResourceStore).update(argThat(kpr -> kpr.getState() == KeyPairState.CREATED.code() && !kpr.isDefaultPair()));
+            inOrder.verify(listener).deactivated(keyPair);
+            verify(monitor).warning(contains("does not support deactivation"));
+            verifyNoInteractions(transitEngine);
+        }
+
+        @Test
+        void deactivate_whenLastActiveForUsage_shouldFail() {
+            var keyPair = createKeyPairResource().state(KeyPairState.ACTIVATED).build();
+            storeContains(keyPair);
+
+            assertThat(keyPairService.deactivate(keyPair.getId())).isFailed().detail().contains("sign_token");
+            verify(keyPairResourceStore, never()).update(any());
+            verifyNoInteractions(observableMock);
+        }
+
+        @Test
+        void deactivate_whenNotActive_shouldDoNothing() {
+            var keyPair = createKeyPairResource().state(KeyPairState.CREATED).build();
+            storeContains(keyPair);
+
+            assertThat(keyPairService.deactivate(keyPair.getId())).isSucceeded();
+            verify(keyPairResourceStore, never()).update(any());
+            verifyNoInteractions(observableMock);
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = KeyPairState.class, names = { "ROTATED", "REVOKED" })
+        void deactivate_whenOutOfUse_shouldFail(KeyPairState state) {
+            var keyPair = createKeyPairResource().state(state).build();
+            storeContains(keyPair);
+
+            assertThat(keyPairService.deactivate(keyPair.getId())).isFailed()
+                    .extracting(ServiceFailure::getReason).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+        }
     }
 
     @Nested

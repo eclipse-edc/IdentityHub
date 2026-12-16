@@ -118,6 +118,15 @@ public class KeyPairResourceApiController implements KeyPairResourceApi {
     }
 
     @POST
+    @Path("/{keyPairId}/deactivate")
+    @RequiredScope("identity-api:keypairs:write")
+    @Override
+    public void deactivateKeyPair(@PathParam("participantContextId") String participantContextId, @PathParam("keyPairId") String keyPairResourceId, @Context SecurityContext context) {
+        authorizationService.authorize(context, participantContextId, keyPairResourceId, KeyPairResource.class)
+                .compose(u -> keyPairService.deactivate(keyPairResourceId)).orElseThrow(exceptionMapper(KeyPairResource.class, keyPairResourceId));
+    }
+
+    @POST
     @Path("/{keyPairId}/rotate")
     @RequiredScope("identity-api:keypairs:write")
     @Override

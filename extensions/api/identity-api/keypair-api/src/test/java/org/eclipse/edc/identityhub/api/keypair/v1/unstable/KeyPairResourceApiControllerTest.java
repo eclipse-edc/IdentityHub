@@ -461,6 +461,43 @@ class KeyPairResourceApiControllerTest extends RestControllerTestBase {
     }
 
     @Test
+    void deactivate() {
+        when(keyPairService.deactivate("keypair-id")).thenReturn(ServiceResult.success());
+
+        baseRequest()
+                .post("/keypair-id/deactivate")
+                .then()
+                .log().ifError()
+                .statusCode(204);
+
+        verify(authService).authorize(any(), eq(PARTICIPANT_ID), eq("keypair-id"), eq(KeyPairResource.class));
+        verify(keyPairService).deactivate("keypair-id");
+    }
+
+    @Test
+    void deactivate_whenNotAllowed() {
+        when(keyPairService.deactivate("keypair-id")).thenReturn(ServiceResult.badRequest("foo-bar"));
+
+        baseRequest()
+                .post("/keypair-id/deactivate")
+                .then()
+                .log().ifValidationFails()
+                .statusCode(400);
+    }
+
+    @Test
+    void deactivate_notAuthorized() {
+        when(authService.authorize(any(), anyString(), anyString(), any())).thenReturn(ServiceResult.unauthorized("test-message"));
+
+        baseRequest()
+                .post("/keypair-id/deactivate")
+                .then()
+                .log().ifValidationFails()
+                .statusCode(403);
+        verifyNoInteractions(keyPairService);
+    }
+
+    @Test
     void activate() {
         var id = "keypair-id";
         when(keyPairService.activate(eq(id))).thenReturn(ServiceResult.success());

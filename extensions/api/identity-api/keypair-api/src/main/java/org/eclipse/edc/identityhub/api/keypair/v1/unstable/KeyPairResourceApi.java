@@ -33,8 +33,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Collection;
 
 /**
- * Identity API of IdentityHub for reading, adding, activating, rotating and revoking the key pairs of a participant
- * context.
+ * Identity API of IdentityHub for reading, adding, activating, deactivating, rotating and revoking the key pairs of a
+ * participant context.
  */
 @OpenAPIDefinition(info = @Info(description = "This is the Identity API for manipulating KeyPairResources", title = "KeyPairResources Identity API", version = "1"))
 @Tag(name = "Key Pairs")
@@ -105,6 +105,21 @@ public interface KeyPairResourceApi {
             }
     )
     void activateKeyPair(String participantContextId, String keyPairResourceId, SecurityContext securityContext);
+
+    @Operation(description = "Moves an active KeyPairResource back to the CREATED state, and removes it from the DID document. It stops being the default key pair, and can be activated again. " +
+            "Does nothing if the KeyPairResource is in the CREATED state.",
+            operationId = "deactivateKeyPair",
+            responses = {
+                    @ApiResponse(responseCode = "204", description = "The KeyPairResource was successfully deactivated."),
+                    @ApiResponse(responseCode = "400", description = "The KeyPairResource was rotated or revoked, or it is the last active key pair of the participant for one of its usages.",
+                            content = @Content(array = @ArraySchema(schema = @Schema(implementation = ApiErrorDetail.class)), mediaType = "application/json")),
+                    @ApiResponse(responseCode = "401", description = "The request could not be completed, because either the authentication was missing or was not valid.",
+                            content = @Content(array = @ArraySchema(schema = @Schema(implementation = ApiErrorDetail.class)), mediaType = "application/json")),
+                    @ApiResponse(responseCode = "404", description = "A KeyPairResource with the given ID does not exist.",
+                            content = @Content(array = @ArraySchema(schema = @Schema(implementation = ApiErrorDetail.class)), mediaType = "application/json"))
+            }
+    )
+    void deactivateKeyPair(String participantContextId, String keyPairResourceId, SecurityContext securityContext);
 
     @Operation(description = "Rotates (=retires) a particular key pair, identified by their ID, and creates a successor key pair. Fails if the key pair was rotated or revoked before. " +
             "Every usage of the successor, and of the old key pair if it was active, must have an active key pair afterwards.",
