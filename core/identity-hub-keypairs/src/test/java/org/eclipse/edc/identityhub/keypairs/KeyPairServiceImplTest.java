@@ -39,6 +39,7 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentMatcher;
 
@@ -1058,6 +1059,33 @@ class KeyPairServiceImplTest {
         assertThat(keyPairService.rotateKeyPair(oldKey.getId(), createKey().build(), 0)).isFailed()
                 .detail().contains("sign_token").doesNotContain("sign_presentation");
         verify(keyPairResourceStore, never()).update(any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = KeyPairState.class, names = {"ROTATED", "REVOKED"})
+    void rotateKeyPair_whenOutOfUse_shouldFail(KeyPairState state) {
+        var oldKey = createKeyPairResource().state(state).build();
+        storeContains(oldKey);
+
+        // e.g. a client retrying the request, which must not add another successor
+        assertThat(keyPairService.rotateKeyPair(oldKey.getId(), createKey().build(), 0)).isFailed()
+                .extracting(ServiceFailure::getReason).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+        verify(keyPairResourceStore, never()).update(any());
+        verify(keyPairResourceStore, never()).create(any());
+        verifyNoInteractions(vault, observableMock);
+    }
+
+    @ParameterizedTest(name = "with successor: {0}")
+    @ValueSource(booleans = {true, false})
+    void revokeKey_whenRevokedBefore_shouldDoNothing(boolean withSuccessor) {
+        var oldKey = createKeyPairResource().state(KeyPairState.REVOKED).build();
+        storeContains(oldKey);
+        var newKey = createKey().publicKeyJwk(null).keyGeneratorParams(Map.of("algorithm", "EdDSA")).build();
+
+        assertThat(keyPairService.revokeKey(oldKey.getId(), withSuccessor ? newKey : null)).isSucceeded();
+        verify(keyPairResourceStore, never()).update(any());
+        verify(keyPairResourceStore, never()).create(any());
+        verifyNoInteractions(vault, observableMock);
     }
 
     @Test

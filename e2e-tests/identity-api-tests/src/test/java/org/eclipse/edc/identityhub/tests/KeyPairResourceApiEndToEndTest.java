@@ -18,6 +18,7 @@ import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import io.restassured.http.Header;
+import io.restassured.response.ValidatableResponse;
 import org.eclipse.edc.api.authentication.OauthServerEndToEndExtension;
 import org.eclipse.edc.iam.decentralizedclaims.sts.spi.store.StsAccountStore;
 import org.eclipse.edc.iam.did.spi.document.VerificationMethod;
@@ -514,9 +515,12 @@ public class KeyPairResourceApiEndToEndTest {
                 return false;
             }));
 
-            // some implementations _always_ add a keypair when rotating. For example, the Transit Engine implementation
-            // can't rotate without adding a new keypair
-            verify(subscriber, atLeast(0)).on(argThat(env -> env.getPayload() instanceof KeyPairAdded));
+            // a default successor is created, with the usage of the old key pair
+            assertThat(identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID))
+                    .filteredOn(kpr -> !kpr.getId().equals(keyPairId) && !kpr.getKeyId().equals(PARTICIPANT_DID + "#" + PARTICIPANT_CONTEXT_ID + "-key"))
+                    .hasSize(1)
+                    .allMatch(kpr -> kpr.getKeyId().startsWith(PARTICIPANT_DID + "#") && kpr.getState() == KeyPairState.ACTIVATED.code() && kpr.getUsage().equals(Set.of(KeyPairUsage.PRESENTATION_SIGNING)));
+            verify(subscriber).on(argThat(env -> env.getPayload() instanceof KeyPairAdded));
         }
 
         @Test
@@ -691,6 +695,7 @@ public class KeyPairResourceApiEndToEndTest {
             var userAuth = authorizeUser(PARTICIPANT_CONTEXT_ID, identityHub);
 
             var keyPairId = identityHub.createKeyPair(PARTICIPANT_CONTEXT_ID).getResourceId();
+            router.registerSync(KeyPairAdded.class, subscriber);
 
             // attempt to publish user1's DID document, which should fail
             identityHub.getIdentityEndpoint().baseRequest()
@@ -709,8 +714,8 @@ public class KeyPairResourceApiEndToEndTest {
                 }
                 return false;
             }));
-            // verify that the correct "added" event fired
-            verify(subscriber, never()).on(argThat(env -> env.getPayload() instanceof KeyPairAdded));
+            // a default successor is created
+            verify(subscriber).on(argThat(env -> env.getPayload() instanceof KeyPairAdded evt && evt.getKeyPairResource().getState() == KeyPairState.ACTIVATED.code()));
 
         }
 
@@ -1004,6 +1009,24 @@ public class KeyPairResourceApiEndToEndTest {
         }
 
         @Test
+        void revoke_withoutNewKey_whenRotatedBefore_shouldNotCreateSuccessor(IdentityHub identityHub) {
+            var auth = authorizeUser(PARTICIPANT_CONTEXT_ID, identityHub);
+            var keyPairId = identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID).iterator().next().getId();
+
+            changeKeyPair(identityHub, auth, keyPairId, "rotate").statusCode(204);
+            var afterRotation = identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID);
+            assertThat(afterRotation).hasSize(2);
+            changeKeyPair(identityHub, auth, keyPairId, "rotate").statusCode(400);
+
+            changeKeyPair(identityHub, auth, keyPairId, "revoke").statusCode(204);
+            // revoking it again has no effect
+            changeKeyPair(identityHub, auth, keyPairId, "revoke").statusCode(204);
+            assertThat(identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID)).hasSize(2)
+                    .anyMatch(kpr -> kpr.getId().equals(keyPairId) && kpr.getState() == KeyPairState.REVOKED.code())
+                    .anyMatch(kpr -> !kpr.getId().equals(keyPairId) && kpr.getState() == KeyPairState.ACTIVATED.code() && kpr.isDefaultPair());
+        }
+
+        @Test
         void addKeyPair_makeDefault_shouldReplaceDefault(IdentityHub identityHub) {
             var auth = authorizeUser(PARTICIPANT_CONTEXT_ID, identityHub);
             var keyDesc = identityHub.createKeyDescriptor(PARTICIPANT_CONTEXT_ID).usage(Set.of(KeyPairUsage.values())).active(true).build();
@@ -1038,6 +1061,15 @@ public class KeyPairResourceApiEndToEndTest {
         }
 
         protected abstract Header authorizeUser(String participantContextId, IdentityHub identityHub);
+
+        protected ValidatableResponse changeKeyPair(IdentityHub identityHub, Header auth, String keyPairId, String operation) {
+            return identityHub.getIdentityEndpoint().baseRequest()
+                    .contentType(JSON)
+                    .header(auth)
+                    .post("/v1/participants/%s/keypairs/%s/%s".formatted(PARTICIPANT_CONTEXT_ID, keyPairId, operation))
+                    .then()
+                    .log().ifValidationFails();
+        }
 
 
     }

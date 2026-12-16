@@ -83,6 +83,7 @@ public interface KeyPairService {
      * <li>If a new key is specified, each of its usages, and of those the old key pair was active for, must have an active key pair afterwards.</li>
      * <li>If no new key pair is specified, there may not be a default key pair after the rotation.</li>
      * <li>If the revoked key is the last active one, and no new key pair is specified, no error is returned, but the participant may be without active keys.</li>
+     * <li>If the key pair is revoked already, nothing happens, and no successor is created.</li>
      * </ul>
      *
      * @param id The database ID of the key to be revoked.

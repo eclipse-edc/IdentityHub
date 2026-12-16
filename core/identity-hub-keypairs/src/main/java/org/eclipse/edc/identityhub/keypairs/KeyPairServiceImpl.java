@@ -132,7 +132,7 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
             monitor.warning("Rotating keys without a successor key may leave the participant without an active keypair.");
         }
         // a rotated key stays in the DID document, so its successor cannot have the same key ID
-        return replaceKeyPair(oldId, newKeyDesc, false, oldKey -> oldKey.rotate(duration), (listener, oldKey) -> listener.rotated(oldKey, newKeyDesc));
+        return replaceKeyPair(oldId, newKeyDesc, false, false, oldKey -> oldKey.rotate(duration), (listener, oldKey) -> listener.rotated(oldKey, newKeyDesc));
     }
 
     @Override
@@ -141,7 +141,7 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
             monitor.warning("Revoking keys without a successor key may leave the participant without an active keypair.");
         }
         // a revoked key is removed from the DID document, so its successor may have the same key ID
-        return replaceKeyPair(id, newKeyDesc, true, KeyPairResource::revoke, (listener, oldKey) -> listener.revoked(oldKey, newKeyDesc));
+        return replaceKeyPair(id, newKeyDesc, true, true, KeyPairResource::revoke, (listener, oldKey) -> listener.revoked(oldKey, newKeyDesc));
     }
 
     @Override
@@ -333,10 +333,11 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
      * </ul>
      *
      * @param successorMayReuseKeyId whether the successor may have the key ID of the old key pair
+     * @param allowOutOfUse          whether the old key pair may have been rotated or revoked before
      * @param takeOutOfUse           rotates or revokes the old key pair
      * @param announce               emits the event about the old key pair
      */
-    private ServiceResult<Void> replaceKeyPair(String oldId, @Nullable KeyDescriptor successorDescriptor, boolean successorMayReuseKeyId,
+    private ServiceResult<Void> replaceKeyPair(String oldId, @Nullable KeyDescriptor successorDescriptor, boolean successorMayReuseKeyId, boolean allowOutOfUse,
                                                Consumer<KeyPairResource> takeOutOfUse, BiConsumer<KeyPairEventListener, KeyPairResource> announce) {
         var successorKeyMaterial = successorDescriptor == null ? null : createKeyMaterial(successorDescriptor);
         if (successorKeyMaterial != null && successorKeyMaterial.failed()) {
@@ -351,6 +352,13 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
                     return lockedKey.mapFailure();
                 }
                 var oldKey = lockedKey.getContent();
+                if (!allowOutOfUse && wasTakenOutOfUse(oldKey)) {
+                    return ServiceResult.badRequest("Key pair '%s' was rotated or revoked before, and cannot be rotated again.".formatted(oldId));
+                }
+                if (oldKey.getState() == KeyPairState.REVOKED.code()) {
+                    // e.g. a client retrying the request: there is nothing left to revoke, and no successor is created
+                    return success(new Replacement(oldKey, false));
+                }
                 // the private key of a key pair that was rotated or revoked before is deleted already, and that of an imported
                 // key pair is not owned by IdentityHub: its alias may refer to any secret in the vault
                 var replacement = new Replacement(oldKey, oldKey.isPrivateKeyManaged() && !wasTakenOutOfUse(oldKey));

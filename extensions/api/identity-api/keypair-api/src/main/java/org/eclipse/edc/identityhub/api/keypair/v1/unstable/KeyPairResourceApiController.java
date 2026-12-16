@@ -28,9 +28,11 @@ import jakarta.ws.rs.core.SecurityContext;
 import org.eclipse.edc.api.auth.spi.AuthorizationService;
 import org.eclipse.edc.api.auth.spi.RequiredScope;
 import org.eclipse.edc.identityhub.api.Versions;
+import org.eclipse.edc.identityhub.api.keypair.SuccessorKeyDescriptorFactory;
 import org.eclipse.edc.identityhub.api.keypair.validation.KeyDescriptorValidator;
 import org.eclipse.edc.identityhub.spi.keypair.KeyPairService;
 import org.eclipse.edc.identityhub.spi.keypair.model.KeyPairResource;
+import org.eclipse.edc.identityhub.spi.keypair.model.KeyPairState;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyDescriptor;
 import org.eclipse.edc.identityhub.spi.query.QueryLimiter;
@@ -59,6 +61,7 @@ public class KeyPairResourceApiController implements KeyPairResourceApi {
     private final AuthorizationService authorizationService;
     private final KeyPairService keyPairService;
     private final KeyDescriptorValidator keyDescriptorValidator;
+    private final SuccessorKeyDescriptorFactory successorFactory = new SuccessorKeyDescriptorFactory();
     private final QueryLimiter queryLimiter = new QueryLimiter();
 
     public KeyPairResourceApiController(AuthorizationService authorizationService, KeyPairService keyPairService, KeyDescriptorValidator keyDescriptorValidator) {
@@ -72,17 +75,7 @@ public class KeyPairResourceApiController implements KeyPairResourceApi {
     @RequiredScope("identity-api:keypairs:read")
     @Override
     public KeyPairResource getKeyPair(@PathParam("participantContextId") String participantContextId, @PathParam("keyPairId") String id, @Context SecurityContext securityContext) {
-        authorizationService.authorize(securityContext, participantContextId, id, KeyPairResource.class).orElseThrow(exceptionMapper(KeyPairResource.class, id));
-
-        var result = keyPairService.query(KeyPairResource.queryById(id).build())
-                .orElseThrow(exceptionMapper(KeyPairResource.class, id));
-        if (result.isEmpty()) {
-            throw new ObjectNotFoundException(KeyPairResource.class, id);
-        }
-        if (result.size() > 1) {
-            throw new EdcException("Expected only 1 result, but got %s".formatted(result.size()));
-        }
-        return result.iterator().next();
+        return findAuthorized(securityContext, participantContextId, id);
     }
 
     @GET
@@ -129,22 +122,51 @@ public class KeyPairResourceApiController implements KeyPairResourceApi {
     @RequiredScope("identity-api:keypairs:write")
     @Override
     public void rotateKeyPair(@PathParam("participantContextId") String participantContextId, @PathParam("keyPairId") String keyPairId, @Nullable KeyDescriptor newKey, @QueryParam("duration") long duration, @Context SecurityContext securityContext) {
-        if (newKey != null) {
-            keyDescriptorValidator.validate(newKey).orElseThrow(ValidationFailureException::new);
-        }
-        authorizationService.authorize(securityContext, participantContextId, keyPairId, KeyPairResource.class)
-                .compose(u -> keyPairService.rotateKeyPair(keyPairId, newKey, duration)).orElseThrow(exceptionMapper(KeyPairResource.class, keyPairId));
+        var oldKey = findAuthorized(securityContext, participantContextId, keyPairId);
+        keyPairService.rotateKeyPair(keyPairId, createSuccessor(oldKey, newKey), duration)
+                .orElseThrow(exceptionMapper(KeyPairResource.class, keyPairId));
     }
 
     @POST
     @Path("/{keyPairId}/revoke")
     @RequiredScope("identity-api:keypairs:write")
     @Override
-    public void revokeKeyPair(@PathParam("participantContextId") String participantContextId, @PathParam("keyPairId") String id, KeyDescriptor newKey, @Context SecurityContext securityContext) {
-        if (newKey != null) {
-            keyDescriptorValidator.validate(newKey).orElseThrow(ValidationFailureException::new);
+    public void revokeKeyPair(@PathParam("participantContextId") String participantContextId, @PathParam("keyPairId") String id, @Nullable KeyDescriptor newKey, @Context SecurityContext securityContext) {
+        var oldKey = findAuthorized(securityContext, participantContextId, id);
+        // a rotated key pair already got its successor when it was rotated, and revoking a revoked one has no effect
+        var needsSuccessor = newKey != null || (oldKey.getState() != KeyPairState.ROTATED.code() && oldKey.getState() != KeyPairState.REVOKED.code());
+        var newKeySpec = needsSuccessor ? createSuccessor(oldKey, newKey) : null;
+        keyPairService.revokeKey(id, newKeySpec)
+                .orElseThrow(exceptionMapper(KeyPairResource.class, id));
+    }
+
+    private KeyDescriptor createSuccessor(KeyPairResource oldKey, @Nullable KeyDescriptor requested) {
+        var successor = successorFactory.create(oldKey, requested);
+        keyDescriptorValidator.validate(successor).orElseThrow(ValidationFailureException::new);
+        return successor;
+    }
+
+    /**
+     * Looks for the key pair with the given ID for the given participant context, checking that the participant context has
+     * access to that key pair.
+     *
+     * @param securityContext The web security context
+     * @param participantContextId The ID of the participant context supposedly owning the key pair
+     * @param id the ID of the Key Pair
+     * @return Returns the {@link KeyPairResource}, or throws an exception if the key pair was not found or the requestor
+     *         does not have access to it.
+     */
+    private KeyPairResource findAuthorized(SecurityContext securityContext, String participantContextId, String id) {
+        authorizationService.authorize(securityContext, participantContextId, id, KeyPairResource.class).orElseThrow(exceptionMapper(KeyPairResource.class, id));
+
+        var result = keyPairService.query(KeyPairResource.queryById(id).build())
+                .orElseThrow(exceptionMapper(KeyPairResource.class, id));
+        if (result.isEmpty()) {
+            throw new ObjectNotFoundException(KeyPairResource.class, id);
         }
-        authorizationService.authorize(securityContext, participantContextId, id, KeyPairResource.class)
-                .compose(u -> keyPairService.revokeKey(id, newKey)).orElseThrow(exceptionMapper(KeyPairResource.class, id));
+        if (result.size() > 1) {
+            throw new EdcException("Expected only 1 result, but got %s".formatted(result.size()));
+        }
+        return result.iterator().next();
     }
 }

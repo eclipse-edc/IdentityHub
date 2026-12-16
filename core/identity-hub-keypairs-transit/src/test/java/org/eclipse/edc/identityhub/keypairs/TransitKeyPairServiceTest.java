@@ -45,6 +45,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentMatcher;
 import tools.jackson.databind.ObjectMapper;
@@ -937,6 +938,72 @@ class TransitKeyPairServiceTest {
 
             assertThat(keyPairService.rotateKeyPair(oldKey.getId(), null, 0)).isSucceeded();
             verify(keyPairResourceStore).create(argThat(kpr -> kpr.isDefaultPair() == wasDefault && kpr.getState() == KeyPairState.ACTIVATED.code()));
+        }
+
+        @Test
+        void revokeKey_whenRotatedBefore_shouldNotTouchTransitKeyOfSuccessor() {
+            var oldKey = createKeyPairResource().state(KeyPairState.ROTATED).build();
+            storeContains(oldKey);
+            var listener = mock(KeyPairEventListener.class);
+            notifyListener(listener);
+
+            assertThat(keyPairService.revokeKey(oldKey.getId(), null)).isSucceeded();
+
+            verify(keyPairResourceStore).update(argThat(kpr -> kpr.getState() == KeyPairState.REVOKED.code()));
+            verify(keyPairResourceStore, never()).create(any());
+            verify(listener).revoked(eq(oldKey), isNull());
+            verifyNoMoreInteractions(listener);
+            verifyNoInteractions(transitEngine);
+        }
+
+        @Test
+        void revokeKey_whenRotatedBefore_shouldKeepSuccessorWithSameKeyIdActive() {
+            // a successor that was created without a descriptor has the key ID of the old key pair
+            var oldKey = createKeyPairResource().state(KeyPairState.ROTATED).build();
+            var successor = createKeyPairResource().keyId(oldKey.getKeyId()).state(KeyPairState.ACTIVATED).build();
+            storeContains(oldKey, successor);
+            var listener = mock(KeyPairEventListener.class);
+            notifyListener(listener);
+
+            assertThat(keyPairService.revokeKey(oldKey.getId(), null)).isSucceeded();
+
+            // revoking removes the key ID from the DID document, activating adds it again with the successor's public key
+            var inOrder = inOrder(listener);
+            inOrder.verify(listener).revoked(eq(oldKey), isNull());
+            inOrder.verify(listener).activated(eq(successor), any());
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = KeyPairState.class, names = { "ROTATED", "REVOKED" })
+        void rotateKeyPair_whenOutOfUse_shouldNotAddAnotherSuccessor(KeyPairState state) {
+            var oldKey = createKeyPairResource().state(state).build();
+            storeContains(oldKey);
+
+            assertThat(keyPairService.rotateKeyPair(oldKey.getId(), createKey().build(), 0)).isFailed()
+                    .extracting(ServiceFailure::getReason).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+            verifyNoInteractions(transitEngine, observableMock);
+        }
+
+        @Test
+        void revokeKey_withSuccessor_whenRotatedBefore_shouldFail() {
+            var oldKey = createKeyPairResource().state(KeyPairState.ROTATED).build();
+            storeContains(oldKey);
+
+            assertThat(keyPairService.revokeKey(oldKey.getId(), createKey().build())).isFailed()
+                    .extracting(ServiceFailure::getReason).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+            verifyNoInteractions(transitEngine, observableMock);
+        }
+
+        @ParameterizedTest(name = "with successor: {0}")
+        @ValueSource(booleans = { true, false })
+        void revokeKey_whenRevokedBefore_shouldDoNothing(boolean withSuccessor) {
+            var oldKey = createKeyPairResource().state(KeyPairState.REVOKED).build();
+            storeContains(oldKey);
+
+            assertThat(keyPairService.revokeKey(oldKey.getId(), withSuccessor ? createKey().build() : null)).isSucceeded();
+            verify(keyPairResourceStore, never()).update(any());
+            verify(keyPairResourceStore, never()).create(any());
+            verifyNoInteractions(transitEngine, observableMock);
         }
     }
 

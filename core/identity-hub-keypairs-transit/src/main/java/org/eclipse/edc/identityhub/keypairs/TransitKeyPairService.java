@@ -217,6 +217,9 @@ public class TransitKeyPairService implements KeyPairService, EventSubscriber {
                     return lockedKey.mapEmpty();
                 }
                 var oldKey = lockedKey.getContent();
+                if (wasTakenOutOfUse(oldKey)) {
+                    return alreadyReplaced(oldKey);
+                }
 
                 var participantContextId = oldKey.getParticipantContextId();
 
@@ -260,6 +263,14 @@ public class TransitKeyPairService implements KeyPairService, EventSubscriber {
                 var oldKey = lockedKey.getContent();
 
                 var participantContextId = oldKey.getParticipantContextId();
+
+                if (oldKey.getState() == KeyPairState.REVOKED.code()) {
+                    // e.g. a client retrying the request: there is nothing left to revoke, and no successor is created
+                    return success();
+                }
+                if (oldKey.getState() == KeyPairState.ROTATED.code()) {
+                    return newKeyDesc == null ? revokeWithoutSuccessor(oldKey) : alreadyReplaced(oldKey);
+                }
 
                 if (newKeyDesc != null) {
                     // a revoked key is removed from the DID document, so its successor may reuse its key ID. This is checked
@@ -516,6 +527,39 @@ public class TransitKeyPairService implements KeyPairService, EventSubscriber {
             l.activated(successor, oldKey.getKeyContext());
         });
         return success();
+    }
+
+    /**
+     * Revokes a key pair that was rotated before. Its Transit key is left alone: the latest version belongs to the
+     * successor, whose signatures would fail verification if the key was rotated again, and earlier versions cannot be used for
+     * signing anymore.
+     * <p>
+     * A successor that was created without a descriptor has the same key ID. Revoking the old key pair removes that key ID from
+     * the DID document, so the successor is announced as activated again.
+     */
+    private ServiceResult<Void> revokeWithoutSuccessor(KeyPairResource keyPair) {
+        var query = queryByParticipantContextId(keyPair.getParticipantContextId())
+                .filter(new Criterion("keyId", "=", keyPair.getKeyId()))
+                .filter(new Criterion("state", "=", KeyPairState.ACTIVATED.code()))
+                .build();
+        var activeWithSameKeyId = keyPairResourceStore.query(query);
+        if (activeWithSameKeyId.failed()) {
+            return ServiceResult.fromFailure(activeWithSameKeyId);
+        }
+        keyPair.revoke();
+        return ServiceResult.from(keyPairResourceStore.update(keyPair))
+                .onSuccess(v -> observable.invokeForEach(l -> {
+                    l.revoked(keyPair, null);
+                    activeWithSameKeyId.getContent().forEach(successor -> l.activated(successor, successor.getKeyContext()));
+                }));
+    }
+
+    private ServiceResult<Void> alreadyReplaced(KeyPairResource keyPair) {
+        return ServiceResult.badRequest("Key pair '%s' was rotated or revoked before, so its Transit key already belongs to a successor, and cannot get another one.".formatted(keyPair.getId()));
+    }
+
+    private boolean wasTakenOutOfUse(KeyPairResource keyPair) {
+        return keyPair.getState() == KeyPairState.ROTATED.code() || keyPair.getState() == KeyPairState.REVOKED.code();
     }
 
     private void reportUnrecordedKeyChange(KeyPairResource oldKey, String failureDetail) {
