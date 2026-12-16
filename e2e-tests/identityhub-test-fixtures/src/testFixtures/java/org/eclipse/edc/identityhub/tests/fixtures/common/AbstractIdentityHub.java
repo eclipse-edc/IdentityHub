@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Cofinity-X - initial API and implementation
+ *       Metaform Systems Inc. - only add active key pairs as default
  *
  */
 
@@ -232,7 +233,8 @@ public abstract class AbstractIdentityHub {
     }
 
     public KeyDescriptor createKeyPair(String participantContextId, KeyDescriptor descriptor) {
-        keyPairService.addKeyPair(participantContextId, descriptor, true)
+        // only an active key pair can be the default
+        keyPairService.addKeyPair(participantContextId, descriptor, descriptor.isActive())
                 .orElseThrow(f -> new EdcException(f.getFailureDetail()));
         return descriptor;
     }

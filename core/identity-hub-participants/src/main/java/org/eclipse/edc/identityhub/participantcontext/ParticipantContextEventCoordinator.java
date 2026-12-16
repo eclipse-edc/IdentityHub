@@ -22,6 +22,7 @@ import org.eclipse.edc.identityhub.spi.participantcontext.events.ParticipantCont
 import org.eclipse.edc.identityhub.spi.participantcontext.events.ParticipantContextDeleting;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyDescriptor;
+import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyPairUsage;
 import org.eclipse.edc.spi.event.Event;
 import org.eclipse.edc.spi.event.EventEnvelope;
 import org.eclipse.edc.spi.event.EventSubscriber;
@@ -30,7 +31,9 @@ import org.eclipse.edc.spi.result.ServiceResult;
 import org.eclipse.edc.spi.telemetry.Telemetry;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -128,7 +131,8 @@ class ParticipantContextEventCoordinator implements EventSubscriber {
 
     /**
      * Adds the key pairs of the manifest until one fails. Active key pairs are added first, because an inactive one is
-     * rejected if there is no active key pair for its usages.
+     * rejected if there is no active key pair for its usages. An active key pair becomes the default unless it shares a usage
+     * with another default key pair. Those with more usages take precedence, so that fewer usages are left without a default.
      *
      * @param addedKeys collects the keys whose key pairs were added
      */
@@ -136,14 +140,20 @@ class ParticipantContextEventCoordinator implements EventSubscriber {
         var participantContextId = createdEvent.getParticipantContextId();
         var keys = createdEvent.getManifest().getKeys().stream()
                 .sorted(Comparator.comparing(KeyDescriptor::isActive).reversed()
+                        .thenComparing(key -> key.getUsage().size(), Comparator.reverseOrder())
                         .thenComparing(KeyDescriptor::getKeyId, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
+        var usagesWithDefault = EnumSet.noneOf(KeyPairUsage.class);
         for (var key : keys) {
-            var result = keyPairService.addKeyPair(participantContextId, key, true);
+            var makeDefault = key.isActive() && Collections.disjoint(usagesWithDefault, key.getUsage());
+            var result = keyPairService.addKeyPair(participantContextId, key, makeDefault);
             if (result.failed()) {
                 return result;
             }
             addedKeys.add(key);
+            if (makeDefault) {
+                usagesWithDefault.addAll(key.getUsage());
+            }
         }
         return success();
     }

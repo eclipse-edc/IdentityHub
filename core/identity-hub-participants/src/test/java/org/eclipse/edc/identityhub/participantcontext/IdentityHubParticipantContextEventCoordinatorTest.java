@@ -103,7 +103,7 @@ class IdentityHubParticipantContextEventCoordinatorTest {
     }
 
     @Test
-    void onParticipantCreated_shouldAddActiveKeysFirst() {
+    void onParticipantCreated_shouldAddActiveKeysFirstWithOneDefaultPerUsage() {
         var participantId = "test-id";
         var inactive = createKey().keyId("key0").active(false).usage(Set.of(KeyPairUsage.TOKEN_SIGNING)).build();
         var presentation = createKey().keyId("key1").build();
@@ -118,10 +118,10 @@ class IdentityHubParticipantContextEventCoordinatorTest {
                 .build()));
 
         var inOrder = inOrder(keyPairService);
-        inOrder.verify(keyPairService).addKeyPair(participantId, presentation, true);
         inOrder.verify(keyPairService).addKeyPair(participantId, presentationAndToken, true);
+        inOrder.verify(keyPairService).addKeyPair(participantId, presentation, false);
         inOrder.verify(keyPairService).addKeyPair(participantId, credential, true);
-        inOrder.verify(keyPairService).addKeyPair(participantId, inactive, true);
+        inOrder.verify(keyPairService).addKeyPair(participantId, inactive, false);
     }
 
     @Test
@@ -201,7 +201,7 @@ class IdentityHubParticipantContextEventCoordinatorTest {
         var secondKey = createKey().keyId("key2").privateKeyAlias("alias2").build();
         when(didDocumentService.store(any(), eq(participantId))).thenReturn(ServiceResult.success());
         when(keyPairService.addKeyPair(participantId, firstKey, true)).thenReturn(ServiceResult.success());
-        when(keyPairService.addKeyPair(participantId, secondKey, true)).thenReturn(ServiceResult.conflict("foobar"));
+        when(keyPairService.addKeyPair(participantId, secondKey, false)).thenReturn(ServiceResult.conflict("foobar"));
 
         assertThatThrownBy(() -> coordinator.on(envelope(ParticipantContextCreated.Builder.newInstance()
                 .participantContextId(participantId)
@@ -223,7 +223,7 @@ class IdentityHubParticipantContextEventCoordinatorTest {
         var exception = new EdcException("foobar");
         when(didDocumentService.store(any(), eq(participantId))).thenReturn(ServiceResult.success());
         when(keyPairService.addKeyPair(participantId, firstKey, true)).thenReturn(ServiceResult.success());
-        when(keyPairService.addKeyPair(participantId, secondKey, true)).thenThrow(exception);
+        when(keyPairService.addKeyPair(participantId, secondKey, false)).thenThrow(exception);
 
         assertThatThrownBy(() -> coordinator.on(envelope(ParticipantContextCreated.Builder.newInstance()
                 .participantContextId(participantId)

@@ -167,6 +167,13 @@ public class KeyPairResource extends AbstractParticipantResource {
         state = KeyPairState.ACTIVATED.code();
     }
 
+    /**
+     * Clears the default flag.
+     */
+    public void clearDefaultPair() {
+        defaultPair = false;
+    }
+
     @JsonPOJOBuilder(withPrefix = "")
     public static final class Builder extends AbstractParticipantResource.Builder<KeyPairResource, KeyPairResource.Builder> {
 

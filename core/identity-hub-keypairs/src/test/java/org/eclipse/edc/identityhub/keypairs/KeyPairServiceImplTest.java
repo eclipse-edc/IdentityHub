@@ -112,6 +112,8 @@ class KeyPairServiceImplTest {
 
         // the key ID of the new key is checked to not be in use already
         verify(keyPairResourceStore).query(argThat(isKeyIdQuery(key.getKeyId())));
+        // a new default key pair replaces the existing ones
+        verify(keyPairResourceStore, times(makeDefault ? 2 : 1)).query(any());
         // the private key of an imported key pair was not stored by IdentityHub
         verify(keyPairResourceStore).create(argThat(kpr -> kpr.isDefaultPair() == makeDefault && kpr.getParticipantContextId().equals(PARTICIPANT_ID) &&
                 kpr.getState() == KeyPairState.ACTIVATED.code() && !kpr.isPrivateKeyManaged()));
@@ -137,6 +139,8 @@ class KeyPairServiceImplTest {
         verify(vault).storeSecret(anyString(), eq(key.getPrivateKeyAlias()), anyString());
         // the key ID of the new key is checked to not be in use already
         verify(keyPairResourceStore).query(argThat(isKeyIdQuery(key.getKeyId())));
+        // a new default key pair replaces the existing ones
+        verify(keyPairResourceStore, times(makeDefault ? 2 : 1)).query(any());
         verify(keyPairResourceStore).create(argThat(kpr -> kpr.isDefaultPair() == makeDefault &&
                 kpr.getParticipantContextId().equals(PARTICIPANT_ID) &&
                 kpr.getState() == KeyPairState.ACTIVATED.code() && kpr.isPrivateKeyManaged()));
@@ -163,7 +167,8 @@ class KeyPairServiceImplTest {
         // an existing secret is never overwritten
         verify(vault).resolveSecret(PARTICIPANT_ID, key.getPrivateKeyAlias());
         verify(vault).storeSecret(anyString(), eq(key.getPrivateKeyAlias()), anyString());
-        // only the key ID of the new key is checked, other active keys are only looked for if the new key is inactive
+        // the key ID of the new key is checked, and other default key pairs are looked for
+        verify(keyPairResourceStore, times(2)).query(any());
         verify(keyPairResourceStore).query(argThat(isKeyIdQuery(key.getKeyId())));
         verify(keyPairResourceStore).create(argThat(kpr -> kpr.isDefaultPair() && kpr.getParticipantContextId().equals(PARTICIPANT_ID) && kpr.getState() == KeyPairState.ACTIVATED.code()));
         // the key pair is written in its final state, and announced as added and activated at once
@@ -307,8 +312,8 @@ class KeyPairServiceImplTest {
 
         assertThat(keyPairService.rotateKeyPair(oldId, newKey, Duration.ofDays(100).toMillis())).isSucceeded();
 
-        // the old key is looked up, and read again once the lock is held, and the successor's key ID is checked
-        verify(keyPairResourceStore, times(3)).query(any());
+        // the old key is looked up, and read again once the lock is held, the successor's key ID is checked, and other default key pairs are looked for
+        verify(keyPairResourceStore, times(4)).query(any());
         verify(keyPairResourceStore).query(argThat(isKeyIdQuery(newKey.getKeyId())));
         verify(keyPairResourceStore).create(argThat(kpr -> !kpr.getId().equals(oldId) && kpr.getState() == KeyPairState.ACTIVATED.code() && kpr.isDefaultPair()));
         verify(keyPairResourceStore).update(argThat(kpr -> kpr.getId().equals(oldId) && kpr.getState() == KeyPairState.ROTATED.code()));
@@ -379,8 +384,8 @@ class KeyPairServiceImplTest {
         var newKey = createKey().build();
         assertThat(keyPairService.revokeKey(oldId, newKey)).isSucceeded();
 
-        // the old key is looked up, and read again once the lock is held, and the successor's key ID is checked
-        verify(keyPairResourceStore, times(3)).query(any());
+        // the old key is looked up, and read again once the lock is held, the successor's key ID is checked, and other default key pairs are looked for
+        verify(keyPairResourceStore, times(4)).query(any());
         verify(keyPairResourceStore).query(argThat(isKeyIdQuery(newKey.getKeyId())));
         verify(keyPairResourceStore).create(argThat(kpr -> kpr.isDefaultPair() && kpr.getState() == KeyPairState.ACTIVATED.code()));
         verify(keyPairResourceStore).update(argThat(kpr -> kpr.getId().equals(oldId) && kpr.getState() == KeyPairState.REVOKED.code()));
@@ -400,7 +405,8 @@ class KeyPairServiceImplTest {
         var newKey = createKey().active(false).build();
         assertThat(keyPairService.revokeKey(oldId, newKey)).isSucceeded();
 
-        verify(keyPairResourceStore).create(argThat(kpr -> kpr.isDefaultPair() && kpr.getState() == KeyPairState.CREATED.code()));
+        // an inactive key pair cannot be the default
+        verify(keyPairResourceStore).create(argThat(kpr -> !kpr.isDefaultPair() && kpr.getState() == KeyPairState.CREATED.code()));
         verify(keyPairResourceStore).update(argThat(kpr -> kpr.getId().equals(oldId) && kpr.getState() == KeyPairState.REVOKED.code()));
         verify(vault).deleteSecret(anyString(), eq(oldKey.getPrivateKeyAlias()));
         verify(observableMock, times(2)).invokeForEach(any()); // 1 for revoke, 1 for add
@@ -990,6 +996,40 @@ class KeyPairServiceImplTest {
 
         assertThat(keyPairService.addKeyPair(PARTICIPANT_ID, key, false)).isSucceeded();
         verify(keyPairResourceStore).create(argThat(kpr -> kpr.getState() == KeyPairState.CREATED.code()));
+    }
+
+    @Test
+    void addKeyPair_inactiveDefault_shouldFail() {
+        assertThat(keyPairService.addKeyPair(PARTICIPANT_ID, createKey().active(false).build(), true)).isFailed()
+                .extracting(ServiceFailure::getReason).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+        verifyNoInteractions(keyPairResourceStore, vault, observableMock);
+    }
+
+    @Test
+    void addKeyPair_default_shouldOnlyClearDefaultsWithSharedUsage() {
+        var sharesUsage = createKeyPairResource().usage(PRESENTATION_SIGNING, TOKEN_SIGNING).isDefaultPair(true).state(KeyPairState.ACTIVATED).build();
+        var otherUsage = createKeyPairResource().usage(CREDENTIAL_SIGNING).isDefaultPair(true).state(KeyPairState.ACTIVATED).build();
+        storeContains(sharesUsage, otherUsage);
+
+        assertThat(keyPairService.addKeyPair(PARTICIPANT_ID, createKey().build(), true)).isSucceeded();
+
+        verify(keyPairResourceStore).create(argThat(KeyPairResource::isDefaultPair));
+        verify(keyPairResourceStore).update(argThat(kpr -> kpr.getId().equals(sharesUsage.getId()) && !kpr.isDefaultPair() && kpr.getState() == KeyPairState.ACTIVATED.code()));
+        verify(keyPairResourceStore, never()).update(argThat(kpr -> kpr.getId().equals(otherUsage.getId())));
+    }
+
+    @Test
+    void addKeyPair_default_whenClearingDefaultFails_shouldRollBackAndDeletePrivateKey() {
+        storeContains(createKeyPairResource().usage(PRESENTATION_SIGNING).isDefaultPair(true).state(KeyPairState.ACTIVATED).build());
+        when(keyPairResourceStore.update(any())).thenReturn(StoreResult.generalError("update failed"));
+        var key = createKey().publicKeyJwk(null).keyGeneratorParams(Map.of("algorithm", "EdDSA")).build();
+
+        assertThat(keyPairService.addKeyPair(PARTICIPANT_ID, key, true)).isFailed().detail().isEqualTo("update failed");
+
+        // the new key pair was written already
+        assertThat(transactionContext.isRolledBack(1)).isTrue();
+        verify(vault).deleteSecret(PARTICIPANT_ID, key.getPrivateKeyAlias());
+        verifyNoInteractions(observableMock);
     }
 
     @ParameterizedTest(name = "rotate: {0}")

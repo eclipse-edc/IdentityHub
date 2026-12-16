@@ -757,6 +757,8 @@ class TransitKeyPairServiceTest {
                     kpr.getState() == KeyPairState.ACTIVATED.code()));
             // the key ID of the new key is checked to not be in use already
             verify(keyPairResourceStore).query(argThat(isKeyIdQuery(key.getKeyId())));
+            // a new default key pair replaces the existing ones
+            verify(keyPairResourceStore, times(2)).query(any());
             // new key is set to active - expect an update in the DB
             verify(transitEngine).generateKey(eq(PARTICIPANT_ID), anyString(), eq(keyType));
             verify(observableMock, times(1)).invokeForEach(any());
@@ -890,6 +892,51 @@ class TransitKeyPairServiceTest {
 
             assertThat(keyPairService.addKeyPair(PARTICIPANT_ID, createKey().active(false).build(), false)).isSucceeded();
             verify(keyPairResourceStore).create(argThat(kpr -> kpr.getState() == KeyPairState.CREATED.code()));
+        }
+
+        @Test
+        void addKeyPair_inactiveDefault_shouldFail() {
+            assertThat(keyPairService.addKeyPair(PARTICIPANT_ID, createKey().active(false).build(), true)).isFailed()
+                    .extracting(ServiceFailure::getReason).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+            verifyNoInteractions(keyPairResourceStore, transitEngine, observableMock);
+        }
+
+        @Test
+        void addKeyPair_default_shouldOnlyClearDefaultsWithSharedUsage() {
+            var sharesUsage = createKeyPairResource().usage(PRESENTATION_SIGNING, TOKEN_SIGNING).isDefaultPair(true).state(KeyPairState.ACTIVATED).build();
+            var otherUsage = createKeyPairResource().usage(CREDENTIAL_SIGNING).isDefaultPair(true).state(KeyPairState.ACTIVATED).build();
+            storeContains(sharesUsage, otherUsage);
+            when(transitEngine.generateKey(eq(PARTICIPANT_ID), anyString(), anyString())).thenReturn(Result.success(transitKeyDescriptor()));
+
+            assertThat(keyPairService.addKeyPair(PARTICIPANT_ID, createKey().build(), true)).isSucceeded();
+
+            verify(keyPairResourceStore).update(argThat(kpr -> kpr.getId().equals(sharesUsage.getId()) && !kpr.isDefaultPair()));
+            verify(keyPairResourceStore, never()).update(argThat(kpr -> kpr.getId().equals(otherUsage.getId())));
+        }
+
+        @Test
+        void addKeyPair_default_whenClearingDefaultFails_shouldRollBackAndDeleteTransitKey() {
+            storeContains(createKeyPairResource().usage(PRESENTATION_SIGNING).isDefaultPair(true).state(KeyPairState.ACTIVATED).build());
+            when(transitEngine.generateKey(eq(PARTICIPANT_ID), anyString(), anyString())).thenReturn(Result.success(transitKeyDescriptor()));
+            when(keyPairResourceStore.update(any())).thenReturn(StoreResult.generalError("update failed"));
+            var key = createKey().build();
+
+            assertThat(keyPairService.addKeyPair(PARTICIPANT_ID, key, true)).isFailed().detail().isEqualTo("update failed");
+
+            assertThat(transactionContext.isRolledBack(1)).isTrue();
+            verify(transitEngine).deleteKey(PARTICIPANT_ID, TransitEngine.keyName(PARTICIPANT_ID, key.getPrivateKeyAlias()));
+            verifyNoInteractions(observableMock);
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = { true, false })
+        void rotateKeyPair_successorTakesOverDefaultFlag(boolean wasDefault) {
+            var oldKey = createKeyPairResource().isDefaultPair(wasDefault).state(KeyPairState.ACTIVATED).build();
+            storeContains(oldKey);
+            transitRotates();
+
+            assertThat(keyPairService.rotateKeyPair(oldKey.getId(), null, 0)).isSucceeded();
+            verify(keyPairResourceStore).create(argThat(kpr -> kpr.isDefaultPair() == wasDefault && kpr.getState() == KeyPairState.ACTIVATED.code()));
         }
     }
 

@@ -87,28 +87,35 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
     @Override
     @WithSpan(value = "keypairs.add", kind = SpanKind.INTERNAL)
     public ServiceResult<Void> addKeyPair(String participantContextId, KeyDescriptor keyDescriptor, boolean makeDefault) {
+        if (makeDefault && !keyDescriptor.isActive()) {
+            return ServiceResult.badRequest("The default key pair must be active.");
+        }
         var keyMaterial = createKeyMaterial(keyDescriptor);
         if (keyMaterial.failed()) {
             return keyMaterial.mapFailure();
         }
 
-        return transactionContext.execute(() -> {
+        try {
+            return transactionContext.execute(() -> {
 
-            var result = keyPairConstraints.lock(participantContextId)
-                    .compose(v -> checkParticipantState(participantContextId, ACTIVATED, CREATED))
-                    .compose(v -> checkKeyIdAvailable(participantContextId, keyDescriptor.getKeyId(), null))
-                    .compose(v -> keyPairConstraints.checkCanAdd(participantContextId, keyDescriptor));
-            if (result.failed()) {
-                return result;
-            }
+                var result = keyPairConstraints.lock(participantContextId)
+                        .compose(v -> checkParticipantState(participantContextId, ACTIVATED, CREATED))
+                        .compose(v -> checkKeyIdAvailable(participantContextId, keyDescriptor.getKeyId(), null))
+                        .compose(v -> keyPairConstraints.checkCanAdd(participantContextId, keyDescriptor));
+                if (result.failed()) {
+                    return result;
+                }
 
-            // a failure is returned rather than thrown, so that the caller decides whether a surrounding transaction, e.g. the
-            // one that creates the participant context, is rolled back. Nothing is written to the database when it happens.
-            return storePrivateKey(participantContextId, keyDescriptor, keyMaterial.getContent())
-                    .compose(newKey -> createKeyPair(newKey, makeDefault))
-                    .onSuccess(this::announceAdded)
-                    .mapEmpty();
-        });
+                // a failure is returned rather than thrown if nothing was written to the database, so that the caller decides
+                // whether a surrounding transaction, e.g. the one that creates the participant context, is rolled back
+                return storePrivateKey(participantContextId, keyDescriptor, keyMaterial.getContent())
+                        .compose(newKey -> createKeyPair(newKey, makeDefault))
+                        .onSuccess(this::announceAdded)
+                        .mapEmpty();
+            });
+        } catch (RollbackException e) {
+            return e.failure();
+        }
     }
 
     @Override
@@ -365,12 +372,12 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
                     return check.mapFailure();
                 }
 
-                // the successor takes over the default flag, which is reset when the old key pair is taken out of use
-                var wasDefault = oldKey.isDefaultPair();
+                // an active successor takes over the default flag, which is reset when the old key pair is taken out of use
+                var makeDefault = oldKey.isDefaultPair() && successorDescriptor.isActive();
                 takeOutOfUse.accept(oldKey);
 
                 return storePrivateKey(participantContextId, successorDescriptor, successorKeyMaterial.getContent())
-                        .compose(newKey -> writeReplacement(oldKey, newKey, wasDefault))
+                        .compose(newKey -> writeReplacement(oldKey, newKey, makeDefault))
                         .onSuccess(successor -> {
                             // the outgoing old key pair is announced first: a revoked key pair is removed from the DID document, and
                             // its successor may have the same key ID
@@ -469,7 +476,9 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
     }
 
     /**
-     * Writes a new key pair. If that fails, its private key is deleted from the vault again.
+     * Writes a new key pair. If it becomes the default, the default flag of other key pairs that share a usage with it is
+     * cleared. If that fails, its private key is deleted from the vault again. Once the new key pair is written, a failure
+     * throws a {@link RollbackException}, because the transaction is only rolled back when an exception is thrown.
      */
     private ServiceResult<KeyPairResource> createKeyPair(NewKey newKey, boolean makeDefault) {
         var keyDescriptor = newKey.descriptor();
@@ -488,8 +497,12 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
                 .build();
 
         StoreResult<Void> createResult;
+        ServiceResult<Void> defaultResult = success();
         try {
             createResult = keyPairResourceStore.create(keyPair);
+            if (createResult.succeeded() && makeDefault) {
+                defaultResult = keyPairConstraints.clearOtherDefaults(keyPair);
+            }
         } catch (RuntimeException e) {
             discardPrivateKey(newKey);
             throw e;
@@ -497,6 +510,10 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
         if (createResult.failed()) {
             discardPrivateKey(newKey);
             return ServiceResult.fromFailure(createResult);
+        }
+        if (defaultResult.failed()) {
+            discardPrivateKey(newKey);
+            throw new RollbackException(defaultResult);
         }
         return success(keyPair);
     }
@@ -565,8 +582,7 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
     }
 
     /**
-     * Rolls back a replacement of a key pair that could not be written completely, and carries its failure out of the
-     * transaction.
+     * Rolls back a change of key pairs that could not be written completely, and carries its failure out of the transaction.
      */
     private static class RollbackException extends EdcException {
         private final ServiceResult<Void> failure;

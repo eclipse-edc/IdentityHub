@@ -99,7 +99,8 @@ Revoking a key pair performs a two-step operation against Vault:
 
 This effectively invalidates all signatures produced by any previous version of the key, which is the desired behaviour when a key is considered compromised.
 
-In both cases, a new `KeyPairResource` for the latest key version replaces the old one. It is announced as activated, so
+In both cases, a new, active `KeyPairResource` for the latest key version replaces the old one, with the usages of the old
+one. It is the default key pair if the old one was. It is announced as activated, so
 that it replaces the old key in the DID document. Vault cannot undo a rotation, so the rotation happens before the
 `KeyPairResource`s are written. If writing them fails, an error is logged: the `KeyPairResource`s then lag behind Vault,
 and signatures fail verification until they are reconciled manually.

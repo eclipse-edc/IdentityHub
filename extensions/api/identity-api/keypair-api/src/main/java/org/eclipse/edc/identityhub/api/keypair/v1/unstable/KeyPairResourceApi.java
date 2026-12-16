@@ -77,7 +77,7 @@ public interface KeyPairResourceApi {
             "An inactive key pair is only accepted if the participant has another active key pair for each of its usages.",
             operationId = "addKeyPair",
             requestBody = @RequestBody(content = @Content(schema = @Schema(implementation = KeyDescriptor.class), mediaType = "application/json")),
-            parameters = @Parameter(name = "makeDefault", description = "Make the new key pair the default key pair"),
+            parameters = @Parameter(name = "makeDefault", description = "Make the new key pair the default key pair. It must be active, and replaces other default key pairs that share a usage with it."),
             responses = {
                     @ApiResponse(responseCode = "201", description = "The KeyPairResource was successfully created and linked to the participant."),
                     @ApiResponse(responseCode = "400", description = "Request body was malformed, or the request could not be processed",

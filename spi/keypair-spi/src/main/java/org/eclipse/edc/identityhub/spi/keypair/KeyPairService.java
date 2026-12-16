@@ -34,7 +34,8 @@ public interface KeyPairService {
     /**
      * Adds a new key pair to a participant and optionally makes it the default key pair. (Database) IDs are assigned automatically, by default using a GUID.
      * <p>
-     * An inactive key pair can only be added if, for each of its usages, the participant has another active key pair.
+     * An inactive key pair can only be added if, for each of its usages, the participant has another active key pair. The
+     * default key pair must be active, and replaces the participant's other default key pairs that share a usage with it.
      *
      * @param participantContextId The participant context ID to which the new key pair is supposed to belong.
      * @param keyDescriptor        Contains either the new key in serialized form, or instructions how to generate it.
@@ -62,7 +63,7 @@ public interface KeyPairService {
      * to sign/encrypt anymore, but the public key stays in the DID document.
      * <ul>
      * <li>Add the new key to the DID document.</li>
-     * <li>If the old key pair was the default pair, then this new key pair will become the default as well.</li>
+     * <li>If the old key pair was the default pair, and the new key pair is active, it will become the default as well.</li>
      * <li>If a new key is specified, each of its usages, and of those the old key pair was active for, must have an active key pair afterwards.</li>
      * </ul>
      *
@@ -78,7 +79,7 @@ public interface KeyPairService {
      * the DID document.
      * <ul>
      * <li>If a new key is specified, it'll get added to the DID document.</li>
-     * <li>If the old key pair was the default pair, then this new key pair will become the default as well.</li>
+     * <li>If the old key pair was the default pair, and the new key pair is active, it will become the default as well.</li>
      * <li>If a new key is specified, each of its usages, and of those the old key pair was active for, must have an active key pair afterwards.</li>
      * <li>If no new key pair is specified, there may not be a default key pair after the rotation.</li>
      * <li>If the revoked key is the last active one, and no new key pair is specified, no error is returned, but the participant may be without active keys.</li>

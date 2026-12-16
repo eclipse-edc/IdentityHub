@@ -389,6 +389,34 @@ public class IdentityHubParticipantContextApiEndToEndTest {
         }
 
         @Test
+        void createNewUser_withInactiveKeyPair_shouldOnlyMakeActiveOneDefault(IdentityHub identityHub) {
+            var participantId = UUID.randomUUID().toString();
+            var did = "did:web:" + participantId;
+            var manifest = createNewParticipant(did)
+                    .active(true)
+                    .participantContextId(participantId)
+                    .keys(Set.of(
+                            createKeyDescriptor(did).keyId(did + "#inactive").privateKeyAlias("alias1").active(false).build(),
+                            createKeyDescriptor(did).keyId(did + "#active").privateKeyAlias("alias2").active(true).build()))
+                    .build();
+
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .header(authorizeUser(SUPER_USER, identityHub))
+                    .contentType(ContentType.JSON)
+                    .body(manifest)
+                    .post("/v1/participants/")
+                    .then()
+                    .log().ifError()
+                    .statusCode(anyOf(equalTo(200), equalTo(204)));
+
+            assertThat(identityHub.getKeyPairsForParticipant(participantId)).hasSize(2)
+                    .allSatisfy(kpr -> assertThat(kpr.isDefaultPair()).isEqualTo(kpr.getKeyId().equals(did + "#active")));
+            // inactive key pairs are not added to the DID document
+            assertThat(identityHub.getDidForParticipant(participantId)).hasSize(1)
+                    .allSatisfy(dd -> assertThat(dd.getVerificationMethod()).extracting(VerificationMethod::getId).containsExactly(did + "#active"));
+        }
+
+        @Test
         void createNewUser_withoutKeys_shouldAcceptFirstKeyLater(IdentityHub identityHub, DidResourceStore didResourceStore) {
             var participantId = UUID.randomUUID().toString();
             var manifest = createNewParticipant("did:web:" + participantId)

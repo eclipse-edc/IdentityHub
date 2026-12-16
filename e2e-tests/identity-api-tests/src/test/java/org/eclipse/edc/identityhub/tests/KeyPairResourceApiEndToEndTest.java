@@ -1003,6 +1003,40 @@ public class KeyPairResourceApiEndToEndTest {
                     .body(notNullValue());
         }
 
+        @Test
+        void addKeyPair_makeDefault_shouldReplaceDefault(IdentityHub identityHub) {
+            var auth = authorizeUser(PARTICIPANT_CONTEXT_ID, identityHub);
+            var keyDesc = identityHub.createKeyDescriptor(PARTICIPANT_CONTEXT_ID).usage(Set.of(KeyPairUsage.values())).active(true).build();
+
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .contentType(JSON)
+                    .header(auth)
+                    .body(keyDesc)
+                    .put("/v1/participants/%s/keypairs?makeDefault=true".formatted(PARTICIPANT_CONTEXT_ID))
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(204);
+
+            assertThat(identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID)).hasSize(2)
+                    .allSatisfy(kpr -> assertThat(kpr.isDefaultPair()).isEqualTo(kpr.getId().equals(keyDesc.getResourceId())));
+        }
+
+        @Test
+        void addKeyPair_makeDefault_whenInactive_expect400(IdentityHub identityHub) {
+            var auth = authorizeUser(PARTICIPANT_CONTEXT_ID, identityHub);
+
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .contentType(JSON)
+                    .header(auth)
+                    .body(identityHub.createKeyDescriptor(PARTICIPANT_CONTEXT_ID).active(false).build())
+                    .put("/v1/participants/%s/keypairs?makeDefault=true".formatted(PARTICIPANT_CONTEXT_ID))
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(400);
+
+            assertThat(identityHub.getKeyPairsForParticipant(PARTICIPANT_CONTEXT_ID)).hasSize(1);
+        }
+
         protected abstract Header authorizeUser(String participantContextId, IdentityHub identityHub);
 
 

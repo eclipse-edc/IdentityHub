@@ -34,8 +34,8 @@ import static org.eclipse.edc.participantcontext.spi.types.ParticipantResource.q
 import static org.eclipse.edc.spi.result.ServiceResult.success;
 
 /**
- * Enforces the constraints that span all key pairs of a participant context: every usage needs an active key pair.
- * All methods must be called in the transaction that changes the key pairs, after
+ * Enforces the constraints that span all key pairs of a participant context: every usage needs an active key pair, and has
+ * at most one default key pair. All methods must be called in the transaction that changes the key pairs, after
  * {@link #lock(String)}.
  */
 public class KeyPairConstraints {
@@ -73,6 +73,27 @@ public class KeyPairConstraints {
             required.addAll(oldKey.getUsage());
         }
         return checkCovered(oldKey.getParticipantContextId(), required, successor.isActive() ? successor.getUsage() : Set.of(), oldKey.getId());
+    }
+
+    /**
+     * Clears the default flag of all other key pairs that share a usage with the new default key pair. If this fails, some
+     * of them may be updated already, so the transaction must be rolled back.
+     */
+    public ServiceResult<Void> clearOtherDefaults(KeyPairResource newDefault) {
+        var keyPairs = findKeyPairs(newDefault.getParticipantContextId(), null);
+        if (keyPairs.failed()) {
+            return keyPairs.mapFailure();
+        }
+        for (var keyPair : keyPairs.getContent()) {
+            if (keyPair.isDefaultPair() && !keyPair.getId().equals(newDefault.getId()) && keyPair.getUsage().stream().anyMatch(newDefault.getUsage()::contains)) {
+                keyPair.clearDefaultPair();
+                var result = keyPairResourceStore.update(keyPair);
+                if (result.failed()) {
+                    return ServiceResult.fromFailure(result);
+                }
+            }
+        }
+        return success();
     }
 
     private ServiceResult<Void> checkCovered(String participantContextId, Set<KeyPairUsage> requiredUsages, Set<KeyPairUsage> coveredUsages, @Nullable String exceptKeyPairId) {
