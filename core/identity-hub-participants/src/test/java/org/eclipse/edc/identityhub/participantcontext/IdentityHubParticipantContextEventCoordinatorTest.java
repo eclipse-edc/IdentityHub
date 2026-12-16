@@ -47,6 +47,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -99,6 +100,28 @@ class IdentityHubParticipantContextEventCoordinatorTest {
         verify(participantContextService, times(isActive ? 1 : 0)).updateParticipant(eq(participantId), any());
         verify(monitor, times(isActive ? 1 : 0)).warning(contains("has no KeyPair"));
         verifyNoMoreInteractions(keyPairService, monitor);
+    }
+
+    @Test
+    void onParticipantCreated_shouldAddActiveKeysFirst() {
+        var participantId = "test-id";
+        var inactive = createKey().keyId("key0").active(false).usage(Set.of(KeyPairUsage.TOKEN_SIGNING)).build();
+        var presentation = createKey().keyId("key1").build();
+        var presentationAndToken = createKey().keyId("key2").usage(Set.of(KeyPairUsage.PRESENTATION_SIGNING, KeyPairUsage.TOKEN_SIGNING)).build();
+        var credential = createKey().keyId("key3").usage(Set.of(KeyPairUsage.CREDENTIAL_SIGNING)).build();
+        when(didDocumentService.store(any(), eq(participantId))).thenReturn(ServiceResult.success());
+        when(keyPairService.addKeyPair(eq(participantId), any(), anyBoolean())).thenReturn(ServiceResult.success());
+
+        coordinator.on(envelope(ParticipantContextCreated.Builder.newInstance()
+                .participantContextId(participantId)
+                .manifest(createManifest().keys(new LinkedHashSet<>(List.of(inactive, presentation, presentationAndToken, credential))).build())
+                .build()));
+
+        var inOrder = inOrder(keyPairService);
+        inOrder.verify(keyPairService).addKeyPair(participantId, presentation, true);
+        inOrder.verify(keyPairService).addKeyPair(participantId, presentationAndToken, true);
+        inOrder.verify(keyPairService).addKeyPair(participantId, credential, true);
+        inOrder.verify(keyPairService).addKeyPair(participantId, inactive, true);
     }
 
     @Test

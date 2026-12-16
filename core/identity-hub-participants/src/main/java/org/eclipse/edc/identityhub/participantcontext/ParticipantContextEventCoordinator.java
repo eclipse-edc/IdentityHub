@@ -30,6 +30,7 @@ import org.eclipse.edc.spi.result.ServiceResult;
 import org.eclipse.edc.spi.telemetry.Telemetry;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -126,13 +127,18 @@ class ParticipantContextEventCoordinator implements EventSubscriber {
     }
 
     /**
-     * Adds the key pairs of the manifest until one fails.
+     * Adds the key pairs of the manifest until one fails. Active key pairs are added first, because an inactive one is
+     * rejected if there is no active key pair for its usages.
      *
      * @param addedKeys collects the keys whose key pairs were added
      */
     private ServiceResult<Void> storeKeyPairs(ParticipantContextCreated createdEvent, List<KeyDescriptor> addedKeys) {
         var participantContextId = createdEvent.getParticipantContextId();
-        for (var key : createdEvent.getManifest().getKeys()) {
+        var keys = createdEvent.getManifest().getKeys().stream()
+                .sorted(Comparator.comparing(KeyDescriptor::isActive).reversed()
+                        .thenComparing(KeyDescriptor::getKeyId, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+        for (var key : keys) {
             var result = keyPairService.addKeyPair(participantContextId, key, true);
             if (result.failed()) {
                 return result;

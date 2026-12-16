@@ -73,7 +73,8 @@ public interface KeyPairResourceApi {
     )
     Collection<KeyPairResource> queryKeyPairByParticipantContextId(String participantContextId, int offset, int limit, SecurityContext securityContext);
 
-    @Operation(description = "Adds a new key pair to a ParticipantContext. Note that the key pair is either generated, or the private key is expected to be found in the vault.",
+    @Operation(description = "Adds a new key pair to a ParticipantContext. Note that the key pair is either generated, or the private key is expected to be found in the vault. " +
+            "An inactive key pair is only accepted if the participant has another active key pair for each of its usages.",
             operationId = "addKeyPair",
             requestBody = @RequestBody(content = @Content(schema = @Schema(implementation = KeyDescriptor.class), mediaType = "application/json")),
             parameters = @Parameter(name = "makeDefault", description = "Make the new key pair the default key pair"),

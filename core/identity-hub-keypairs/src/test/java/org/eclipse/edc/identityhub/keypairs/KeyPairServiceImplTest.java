@@ -27,6 +27,7 @@ import org.eclipse.edc.identityhub.transaction.TrackingTransactionContext;
 import org.eclipse.edc.participantcontext.spi.store.ParticipantContextStore;
 import org.eclipse.edc.participantcontext.spi.types.ParticipantContext;
 import org.eclipse.edc.participantcontext.spi.types.ParticipantContextState;
+import org.eclipse.edc.query.CriterionOperatorRegistryImpl;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.query.Criterion;
 import org.eclipse.edc.spi.query.QuerySpec;
@@ -50,6 +51,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext.API_TOKEN_ALIAS;
@@ -96,6 +98,7 @@ class KeyPairServiceImplTest {
                         .participantContextId(PARTICIPANT_ID)
                         .identity("did:example:123")
                         .property(API_TOKEN_ALIAS, "apitoken-alias").build()));
+        when(participantContextServiceMock.findByIdForUpdate(anyString())).thenAnswer(i -> participantContextServiceMock.findById(i.getArgument(0)));
     }
 
     @ParameterizedTest(name = "make default: {0}")
@@ -171,7 +174,8 @@ class KeyPairServiceImplTest {
     @Test
     void addKeyPair_assertActiveState_whenKeyNotActive() {
         var isActive = false;
-        when(keyPairResourceStore.query(any())).thenReturn(success(Collections.emptySet()));
+        when(keyPairResourceStore.query(any())).thenReturn(success(List.of(createKeyPairResource().usage(PRESENTATION_SIGNING).state(KeyPairState.ACTIVATED).build())));
+        when(keyPairResourceStore.query(argThat(isKeyIdQuery(NEW_KEY_ID)))).thenReturn(success(List.of()));
         when(keyPairResourceStore.create(any())).thenReturn(success());
 
         var key = createKey().publicKeyJwk(null).publicKeyPem(null)
@@ -181,7 +185,7 @@ class KeyPairServiceImplTest {
                         "curve", "Ed25519"
                 )).build();
 
-        assertThat(keyPairService.addKeyPair(PARTICIPANT_ID, key, true)).isSucceeded();
+        assertThat(keyPairService.addKeyPair(PARTICIPANT_ID, key, false)).isSucceeded();
 
         // an existing secret is never overwritten
         verify(vault).resolveSecret(PARTICIPANT_ID, key.getPrivateKeyAlias());
@@ -189,7 +193,7 @@ class KeyPairServiceImplTest {
         // the key ID of the new key is checked, and other active keys are looked for, because the new key is inactive
         verify(keyPairResourceStore, times(2)).query(any());
         verify(keyPairResourceStore).query(argThat(isKeyIdQuery(key.getKeyId())));
-        verify(keyPairResourceStore).create(argThat(kpr -> kpr.isDefaultPair() && kpr.getParticipantContextId().equals(PARTICIPANT_ID) && kpr.getState() == KeyPairState.CREATED.code()));
+        verify(keyPairResourceStore).create(argThat(kpr -> !kpr.isDefaultPair() && kpr.getParticipantContextId().equals(PARTICIPANT_ID) && kpr.getState() == KeyPairState.CREATED.code()));
         verify(observableMock, times(1)).invokeForEach(any());
         verifyNoMoreInteractions(keyPairResourceStore, vault, observableMock);
     }
@@ -233,8 +237,8 @@ class KeyPairServiceImplTest {
 
         assertThat(keyPairService.rotateKeyPair(oldId, newKey, Duration.ofDays(100).toMillis())).isSucceeded();
 
-        // the old key is looked up, and the successor's key ID is checked before anything is changed
-        verify(keyPairResourceStore, times(2)).query(any());
+        // the old key is looked up, and read again once the lock is held, and the successor's key ID is checked
+        verify(keyPairResourceStore, times(3)).query(any());
         verify(keyPairResourceStore).query(argThat(isKeyIdQuery(newKey.getKeyId())));
         verify(keyPairResourceStore).create(argThat(kpr -> !kpr.getId().equals(oldId) && kpr.getState() == KeyPairState.ACTIVATED.code()));
         verify(keyPairResourceStore).update(argThat(kpr -> kpr.getId().equals(oldId) && kpr.getState() == KeyPairState.ROTATED.code()));
@@ -253,7 +257,8 @@ class KeyPairServiceImplTest {
 
         assertThat(keyPairService.rotateKeyPair(oldId, null, Duration.ofDays(100).toMillis())).isSucceeded();
 
-        verify(keyPairResourceStore).query(any());
+        // once to find the key pair, and once again when the lock is held
+        verify(keyPairResourceStore, times(2)).query(any());
         verify(keyPairResourceStore).update(argThat(kpr -> kpr.getId().equals(oldId)));
         verify(vault).deleteSecret(anyString(), eq(oldKey.getPrivateKeyAlias())); //deletes old private key
         verify(observableMock).invokeForEach(any());
@@ -275,8 +280,8 @@ class KeyPairServiceImplTest {
 
         assertThat(keyPairService.rotateKeyPair(oldId, newKey, Duration.ofDays(100).toMillis())).isSucceeded();
 
-        // the old key is looked up, and the successor's key ID is checked before anything is changed
-        verify(keyPairResourceStore, times(2)).query(any());
+        // the old key is looked up, and read again once the lock is held, and the successor's key ID is checked
+        verify(keyPairResourceStore, times(3)).query(any());
         verify(keyPairResourceStore).query(argThat(isKeyIdQuery(newKey.getKeyId())));
         verify(keyPairResourceStore).create(argThat(kpr -> !kpr.getId().equals(oldId) && kpr.getState() == KeyPairState.ACTIVATED.code()));
         verify(keyPairResourceStore).update(argThat(kpr -> kpr.getId().equals(oldId) && kpr.getState() == KeyPairState.ROTATED.code()));
@@ -302,8 +307,8 @@ class KeyPairServiceImplTest {
 
         assertThat(keyPairService.rotateKeyPair(oldId, newKey, Duration.ofDays(100).toMillis())).isSucceeded();
 
-        // the old key is looked up, and the successor's key ID is checked before anything is changed
-        verify(keyPairResourceStore, times(2)).query(any());
+        // the old key is looked up, and read again once the lock is held, and the successor's key ID is checked
+        verify(keyPairResourceStore, times(3)).query(any());
         verify(keyPairResourceStore).query(argThat(isKeyIdQuery(newKey.getKeyId())));
         verify(keyPairResourceStore).create(argThat(kpr -> !kpr.getId().equals(oldId) && kpr.getState() == KeyPairState.ACTIVATED.code() && kpr.isDefaultPair()));
         verify(keyPairResourceStore).update(argThat(kpr -> kpr.getId().equals(oldId) && kpr.getState() == KeyPairState.ROTATED.code()));
@@ -339,8 +344,8 @@ class KeyPairServiceImplTest {
         var newKey = createKey().build();
         assertThat(keyPairService.revokeKey(oldId, newKey)).isSucceeded();
 
-        // the old key is looked up, and the successor's key ID is checked before anything is changed
-        verify(keyPairResourceStore, times(2)).query(any());
+        // the old key is looked up, and read again once the lock is held, and the successor's key ID is checked
+        verify(keyPairResourceStore, times(3)).query(any());
         verify(keyPairResourceStore).query(argThat(isKeyIdQuery(newKey.getKeyId())));
         verify(keyPairResourceStore).create(argThat(kpr -> !kpr.isDefaultPair() && kpr.getState() == KeyPairState.ACTIVATED.code()));
         verify(keyPairResourceStore).update(argThat(kpr -> kpr.getId().equals(oldId) && kpr.getState() == KeyPairState.REVOKED.code()));
@@ -356,7 +361,8 @@ class KeyPairServiceImplTest {
 
         assertThat(keyPairService.revokeKey(oldId, null)).isSucceeded();
 
-        verify(keyPairResourceStore).query(any());
+        // once to find the key pair, and once again when the lock is held
+        verify(keyPairResourceStore, times(2)).query(any());
         verify(keyPairResourceStore).update(argThat(kpr -> kpr.getId().equals(oldId) && kpr.getState() == KeyPairState.REVOKED.code()));
         verify(vault).deleteSecret(anyString(), eq(oldKey.getPrivateKeyAlias()));
         verify(observableMock).invokeForEach(any());
@@ -373,8 +379,8 @@ class KeyPairServiceImplTest {
         var newKey = createKey().build();
         assertThat(keyPairService.revokeKey(oldId, newKey)).isSucceeded();
 
-        // the old key is looked up, and the successor's key ID is checked before anything is changed
-        verify(keyPairResourceStore, times(2)).query(any());
+        // the old key is looked up, and read again once the lock is held, and the successor's key ID is checked
+        verify(keyPairResourceStore, times(3)).query(any());
         verify(keyPairResourceStore).query(argThat(isKeyIdQuery(newKey.getKeyId())));
         verify(keyPairResourceStore).create(argThat(kpr -> kpr.isDefaultPair() && kpr.getState() == KeyPairState.ACTIVATED.code()));
         verify(keyPairResourceStore).update(argThat(kpr -> kpr.getId().equals(oldId) && kpr.getState() == KeyPairState.REVOKED.code()));
@@ -387,22 +393,17 @@ class KeyPairServiceImplTest {
     void revokeKey_oldKeyWasDefault_withNewKeyNotActive() {
         var oldId = "old-id";
         var oldKey = createKeyPairResource().isDefaultPair(true).id(oldId).build();
-        storeFinds(oldKey);
+        var otherKey = createKeyPairResource().usage(PRESENTATION_SIGNING).state(KeyPairState.ACTIVATED).build();
+        storeContains(oldKey, otherKey);
         when(keyPairResourceStore.create(any())).thenReturn(success());
 
         var newKey = createKey().active(false).build();
         assertThat(keyPairService.revokeKey(oldId, newKey)).isSucceeded();
 
-        // looks up the old key, checks the successor's key ID, and, because the successor is not active, looks for other
-        // active keys once the old one is revoked
-        verify(keyPairResourceStore, times(3)).query(any());
-        verify(keyPairResourceStore).query(argThat(isKeyIdQuery(newKey.getKeyId())));
         verify(keyPairResourceStore).create(argThat(kpr -> kpr.isDefaultPair() && kpr.getState() == KeyPairState.CREATED.code()));
         verify(keyPairResourceStore).update(argThat(kpr -> kpr.getId().equals(oldId) && kpr.getState() == KeyPairState.REVOKED.code()));
         verify(vault).deleteSecret(anyString(), eq(oldKey.getPrivateKeyAlias()));
         verify(observableMock, times(2)).invokeForEach(any()); // 1 for revoke, 1 for add
-        verify(monitor).warning(contains("has no active key pairs"));
-        verifyNoMoreInteractions(keyPairResourceStore, vault, observableMock);
     }
 
     @Test
@@ -413,7 +414,8 @@ class KeyPairServiceImplTest {
 
         assertThat(keyPairService.revokeKey(oldId, null)).isSucceeded();
 
-        verify(keyPairResourceStore).query(any());
+        // once to find the key pair, and once again when the lock is held
+        verify(keyPairResourceStore, times(2)).query(any());
         verify(keyPairResourceStore).update(argThat(kpr -> kpr.getId().equals(oldId) && kpr.getState() == KeyPairState.REVOKED.code()));
         verify(vault).deleteSecret(anyString(), eq(oldKey.getPrivateKeyAlias()));
         verify(observableMock).invokeForEach(any());
@@ -532,7 +534,7 @@ class KeyPairServiceImplTest {
     @Test
     void revokeKey_whenSuccessorReusesKeyIdOfRevokedKey_shouldSucceed() {
         var oldId = "old-id";
-        var oldKey = createKeyPairResource().id(oldId).keyId(NEW_KEY_ID).state(KeyPairState.ACTIVATED).build();
+        var oldKey = createKeyPairResource().usage(PRESENTATION_SIGNING).id(oldId).keyId(NEW_KEY_ID).state(KeyPairState.ACTIVATED).build();
         // the store finds the old key both by its ID and by its key ID
         when(keyPairResourceStore.query(any())).thenReturn(success(List.of(oldKey)));
         when(keyPairResourceStore.create(any())).thenReturn(success());
@@ -953,6 +955,95 @@ class KeyPairServiceImplTest {
 
         assertThat(result).isSucceeded()
                 .satisfies(kp -> assertThat(kp.getId()).isEqualTo(keyPair.getId()));
+    }
+
+    @Test
+    void addKeyPair_shouldLockParticipantContextBeforeReadingKeyPairs() {
+        assertThat(keyPairService.addKeyPair(PARTICIPANT_ID, createKey().build(), true)).isSucceeded();
+
+        var inOrder = inOrder(participantContextServiceMock, keyPairResourceStore);
+        inOrder.verify(participantContextServiceMock).findByIdForUpdate(PARTICIPANT_ID);
+        inOrder.verify(keyPairResourceStore).query(any());
+        inOrder.verify(keyPairResourceStore).create(any());
+    }
+
+    @Test
+    void addKeyPair_inactive_whenUsageNotCovered_shouldFail() {
+        storeContains(createKeyPairResource().usage(TOKEN_SIGNING).state(KeyPairState.ACTIVATED).build(),
+                createKeyPairResource().usage(PRESENTATION_SIGNING).state(KeyPairState.CREATED).build(),
+                createKeyPairResource().usage(PRESENTATION_SIGNING).state(KeyPairState.ROTATED).build());
+        var key = createKey().usage(Set.of(PRESENTATION_SIGNING, TOKEN_SIGNING)).active(false).build();
+
+        assertThat(keyPairService.addKeyPair(PARTICIPANT_ID, key, false)).isFailed().satisfies(f -> {
+            assertThat(f.getReason()).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+            assertThat(f.getFailureDetail()).contains("sign_presentation").doesNotContain("sign_token");
+        });
+        verify(keyPairResourceStore, never()).create(any());
+        verifyNoInteractions(vault, observableMock);
+    }
+
+    @Test
+    void addKeyPair_inactive_whenUsagesCoveredByDifferentKeyPairs_shouldSucceed() {
+        storeContains(createKeyPairResource().usage(TOKEN_SIGNING).state(KeyPairState.ACTIVATED).build(),
+                createKeyPairResource().usage(PRESENTATION_SIGNING).state(KeyPairState.ACTIVATED).build());
+        var key = createKey().usage(Set.of(PRESENTATION_SIGNING, TOKEN_SIGNING)).active(false).build();
+
+        assertThat(keyPairService.addKeyPair(PARTICIPANT_ID, key, false)).isSucceeded();
+        verify(keyPairResourceStore).create(argThat(kpr -> kpr.getState() == KeyPairState.CREATED.code()));
+    }
+
+    @ParameterizedTest(name = "rotate: {0}")
+    @ValueSource(booleans = {true, false})
+    void replaceKeyPair_whenSuccessorInactiveAndUsageNotCovered_shouldFailWithoutChanges(boolean rotate) {
+        var oldKey = createKeyPairResource().usage(PRESENTATION_SIGNING).state(KeyPairState.ACTIVATED).build();
+        storeContains(oldKey);
+        var newKey = createKey().active(false).build();
+
+        // the old key pair does not count, because it is taken out of use
+        assertThat(rotate ? keyPairService.rotateKeyPair(oldKey.getId(), newKey, 0) : keyPairService.revokeKey(oldKey.getId(), newKey)).isFailed().satisfies(f -> {
+            assertThat(f.getReason()).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+            assertThat(f.getFailureDetail()).contains("sign_presentation");
+        });
+        assertThat(oldKey.getState()).isEqualTo(KeyPairState.ACTIVATED.code());
+        verify(keyPairResourceStore, never()).update(any());
+        verify(keyPairResourceStore, never()).create(any());
+        verifyNoInteractions(vault, observableMock);
+    }
+
+    @Test
+    void rotateKeyPair_whenSuccessorLacksUsageOfActiveKey_shouldFail() {
+        var oldKey = createKeyPairResource().usage(PRESENTATION_SIGNING, TOKEN_SIGNING).state(KeyPairState.ACTIVATED).build();
+        storeContains(oldKey);
+
+        assertThat(keyPairService.rotateKeyPair(oldKey.getId(), createKey().build(), 0)).isFailed()
+                .detail().contains("sign_token").doesNotContain("sign_presentation");
+        verify(keyPairResourceStore, never()).update(any());
+    }
+
+    @Test
+    void revokeKeyPair_shouldUseKeyPairAsReadUnderLock() {
+        var oldKey = createKeyPairResource().state(KeyPairState.ACTIVATED).build();
+        var rotatedMeanwhile = createKeyPairResource().id(oldKey.getId()).state(KeyPairState.ROTATED).build();
+        when(keyPairResourceStore.query(any())).thenReturn(success(List.of(oldKey)), success(List.of(rotatedMeanwhile)));
+
+        assertThat(keyPairService.revokeKey(oldKey.getId(), null)).isSucceeded();
+
+        var inOrder = inOrder(participantContextServiceMock, keyPairResourceStore);
+        inOrder.verify(keyPairResourceStore).query(any());
+        inOrder.verify(participantContextServiceMock).findByIdForUpdate(PARTICIPANT_ID);
+        inOrder.verify(keyPairResourceStore).query(any());
+        // the private key was deleted by the concurrent rotation
+        verifyNoInteractions(vault);
+    }
+
+    /**
+     * Lets the store evaluate the filters of a query on the given key pairs.
+     */
+    private void storeContains(KeyPairResource... keyPairs) {
+        var operatorRegistry = CriterionOperatorRegistryImpl.ofDefaults();
+        when(keyPairResourceStore.query(any())).thenAnswer(i -> success(Stream.of(keyPairs)
+                .filter(keyPair -> i.<QuerySpec>getArgument(0).getFilterExpression().stream().allMatch(c -> operatorRegistry.toPredicate(c).test(keyPair)))
+                .toList()));
     }
 
     /**

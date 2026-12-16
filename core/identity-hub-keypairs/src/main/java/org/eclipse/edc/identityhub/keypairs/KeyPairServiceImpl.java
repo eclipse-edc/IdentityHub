@@ -48,7 +48,6 @@ import org.jetbrains.annotations.Nullable;
 import java.time.Clock;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -71,6 +70,7 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
     private final TransactionContext transactionContext;
     private final ParticipantContextStore participantContextService;
     private final Clock clock;
+    private final KeyPairConstraints keyPairConstraints;
 
     public KeyPairServiceImpl(KeyPairResourceStore keyPairResourceStore, Vault vault, Monitor monitor, KeyPairObservable observable, TransactionContext transactionContext,
                               ParticipantContextStore participantContextService, Clock clock) {
@@ -81,6 +81,7 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
         this.transactionContext = transactionContext;
         this.participantContextService = participantContextService;
         this.clock = clock;
+        this.keyPairConstraints = new KeyPairConstraints(keyPairResourceStore, participantContextService);
     }
 
     @Override
@@ -93,14 +94,12 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
 
         return transactionContext.execute(() -> {
 
-            var result = checkParticipantState(participantContextId, ACTIVATED, CREATED)
-                    .compose(v -> checkKeyIdAvailable(participantContextId, keyDescriptor.getKeyId(), null));
+            var result = keyPairConstraints.lock(participantContextId)
+                    .compose(v -> checkParticipantState(participantContextId, ACTIVATED, CREATED))
+                    .compose(v -> checkKeyIdAvailable(participantContextId, keyDescriptor.getKeyId(), null))
+                    .compose(v -> keyPairConstraints.checkCanAdd(participantContextId, keyDescriptor));
             if (result.failed()) {
                 return result;
-            }
-
-            if (!keyDescriptor.isActive()) {
-                warnIfNoActiveKeyPair(participantContextId);
             }
 
             // a failure is returned rather than thrown, so that the caller decides whether a surrounding transaction, e.g. the
@@ -145,18 +144,14 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
 
     @Override
     public ServiceResult<Void> activate(String keyPairResourceId) {
-        return transactionContext.execute(() -> {
-            var existingKeyPair = findById(keyPairResourceId);
-            if (existingKeyPair == null) {
-                return ServiceResult.notFound("A KeyPairResource with ID '%s' does not exist.".formatted(keyPairResourceId));
-            }
+        return transactionContext.execute(() -> findByIdAndLock(keyPairResourceId).compose(existingKeyPair -> {
             if (existingKeyPair.getState() == KeyPairState.ACTIVATED.code()) {
                 // the key pair is in the DID document already, activating it again must not add it a second time
                 return success();
             }
 
             return activateKeyPair(existingKeyPair);
-        });
+        }));
     }
 
     @Override
@@ -289,6 +284,26 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
                         .flatMap(result -> result.succeeded() ? success() : ServiceResult.badRequest(result.getFailureDetail())));
     }
 
+    /**
+     * Finds the key pair and locks its participant context, c.f. {@link KeyPairConstraints#lock(String)}. The key pair is read
+     * again once the lock is held, because another transaction may have changed it in the meantime.
+     */
+    private ServiceResult<KeyPairResource> findByIdAndLock(String id) {
+        var keyPair = findById(id);
+        if (keyPair == null) {
+            return notFound(id);
+        }
+        return keyPairConstraints.lock(keyPair.getParticipantContextId())
+                .compose(v -> {
+                    var lockedKeyPair = findById(id);
+                    return lockedKeyPair == null ? notFound(id) : success(lockedKeyPair);
+                });
+    }
+
+    private <T> ServiceResult<T> notFound(String id) {
+        return ServiceResult.notFound("A KeyPairResource with ID '%s' does not exist.".formatted(id));
+    }
+
     private KeyPairResource findById(String oldId) {
         var q = QuerySpec.Builder.newInstance()
                 .filter(new Criterion("id", "=", oldId)).build();
@@ -301,7 +316,7 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
      * The vault is not part of the transaction, so its changes are ordered around it:
      * <ul>
      *     <li>The successor's private key is stored before anything is written to the database, and before any event takes
-     *     locks, e.g. on the DID document. It is deleted again if the successor is not added after all.</li>
+     *     further locks, e.g. on the DID document. It is deleted again if the successor is not added after all.</li>
      *     <li>The successor and the old key pair are written in the same transaction, which is rolled back if either of them
      *     fails, so that the old key pair is never taken out of use without its successor.</li>
      *     <li>The events are only emitted once both are written, the old key pair's first: a revoked key pair is removed
@@ -324,18 +339,17 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
         ServiceResult<Replacement> result;
         try {
             result = transactionContext.execute(() -> {
-                var oldKey = findById(oldId);
-                if (oldKey == null) {
-                    return ServiceResult.notFound("A KeyPairResource with ID '%s' does not exist.".formatted(oldId));
+                var lockedKey = findByIdAndLock(oldId);
+                if (lockedKey.failed()) {
+                    return lockedKey.mapFailure();
                 }
+                var oldKey = lockedKey.getContent();
                 // the private key of a key pair that was rotated or revoked before is deleted already, and that of an imported
                 // key pair is not owned by IdentityHub: its alias may refer to any secret in the vault
                 var replacement = new Replacement(oldKey, oldKey.isPrivateKeyManaged() && !wasTakenOutOfUse(oldKey));
-                // the successor takes over the default flag, which is reset when the old key pair is taken out of use
-                var wasDefault = oldKey.isDefaultPair();
-                takeOutOfUse.accept(oldKey);
 
                 if (successorDescriptor == null) {
+                    takeOutOfUse.accept(oldKey);
                     return ServiceResult.from(keyPairResourceStore.update(oldKey))
                             .onSuccess(v -> observable.invokeForEach(l -> announce.accept(l, oldKey)))
                             .map(v -> replacement);
@@ -345,10 +359,15 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
                 // key pair out of use
                 var participantContextId = oldKey.getParticipantContextId();
                 var check = checkParticipantState(participantContextId, ACTIVATED, CREATED)
-                        .compose(v -> checkKeyIdAvailable(participantContextId, successorDescriptor.getKeyId(), successorMayReuseKeyId ? oldKey.getId() : null));
+                        .compose(v -> checkKeyIdAvailable(participantContextId, successorDescriptor.getKeyId(), successorMayReuseKeyId ? oldKey.getId() : null))
+                        .compose(v -> keyPairConstraints.checkCanReplace(oldKey, successorDescriptor));
                 if (check.failed()) {
                     return check.mapFailure();
                 }
+
+                // the successor takes over the default flag, which is reset when the old key pair is taken out of use
+                var wasDefault = oldKey.isDefaultPair();
+                takeOutOfUse.accept(oldKey);
 
                 return storePrivateKey(participantContextId, successorDescriptor, successorKeyMaterial.getContent())
                         .compose(newKey -> writeReplacement(oldKey, newKey, wasDefault))
@@ -357,9 +376,6 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
                             // its successor may have the same key ID
                             observable.invokeForEach(l -> announce.accept(l, oldKey));
                             announceAdded(successor);
-                            if (!successorDescriptor.isActive()) {
-                                warnIfNoActiveKeyPair(participantContextId);
-                            }
                         })
                         .map(v -> replacement);
             });
@@ -493,18 +509,6 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
                 l.activated(keyPair, keyPair.getKeyContext());
             }
         });
-    }
-
-    private void warnIfNoActiveKeyPair(String participantContextId) {
-        var hasActiveKeyPair = keyPairResourceStore.query(queryByParticipantContextId(participantContextId).build())
-                .orElse(failure -> Collections.emptySet())
-                .stream()
-                .anyMatch(kpr -> kpr.getState() == KeyPairState.ACTIVATED.code());
-
-        if (!hasActiveKeyPair) {
-            monitor.warning("Participant '%s' has no active key pairs, and adding an inactive one will prevent the participant from becoming operational."
-                    .formatted(participantContextId));
-        }
     }
 
     private boolean wasTakenOutOfUse(KeyPairResource keyPair) {

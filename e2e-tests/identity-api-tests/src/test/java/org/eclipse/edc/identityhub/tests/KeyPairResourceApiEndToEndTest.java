@@ -34,6 +34,7 @@ import org.eclipse.edc.identityhub.spi.keypair.model.KeyPairResource;
 import org.eclipse.edc.identityhub.spi.keypair.model.KeyPairState;
 import org.eclipse.edc.identityhub.spi.keypair.store.KeyPairResourceStore;
 import org.eclipse.edc.identityhub.spi.participantcontext.IdentityHubParticipantContextService;
+import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyPairUsage;
 import org.eclipse.edc.identityhub.tests.fixtures.DefaultRuntimes;
 import org.eclipse.edc.identityhub.tests.fixtures.SharedPostgresqlEndToEndExtension;
 import org.eclipse.edc.identityhub.tests.fixtures.credentialservice.IdentityHub;
@@ -63,6 +64,7 @@ import org.testcontainers.vault.VaultContainer;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static io.restassured.http.ContentType.JSON;
@@ -567,6 +569,7 @@ public class KeyPairResourceApiEndToEndTest {
             var newKeyId = PARTICIPANT_DID + "#new-keyId";
             var keyDesc = identityHub.createKeyDescriptor(PARTICIPANT_CONTEXT_ID)
                     .active(true)
+                    .usage(Set.of(KeyPairUsage.values()))
                     .privateKeyAlias(newPrivateKeyAlias)
                     .keyId(newKeyId)
                     .build();
@@ -616,6 +619,7 @@ public class KeyPairResourceApiEndToEndTest {
             var newKeyId = PARTICIPANT_DID + "#new-keyId";
             var keyDesc = identityHub.createKeyDescriptor(PARTICIPANT_CONTEXT_ID)
                     .active(true)
+                    .usage(Set.of(KeyPairUsage.values()))
                     .privateKeyAlias(newPrivateKeyAlias)
                     .keyId(newKeyId)
                     .build();

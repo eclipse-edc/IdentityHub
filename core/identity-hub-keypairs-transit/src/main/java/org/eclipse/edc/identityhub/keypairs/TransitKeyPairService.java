@@ -82,6 +82,7 @@ public class TransitKeyPairService implements KeyPairService, EventSubscriber {
     private final ParticipantContextStore participantContextService;
     private final TransitEngine transitEngine;
     private final Clock clock;
+    private final KeyPairConstraints keyPairConstraints;
 
     public TransitKeyPairService(KeyPairResourceStore keyPairResourceStore, Monitor monitor, KeyPairObservable observable, TransactionContext transactionContext,
                                  ParticipantContextStore participantContextService, TransitEngine transitEngine, Clock clock) {
@@ -92,6 +93,7 @@ public class TransitKeyPairService implements KeyPairService, EventSubscriber {
         this.participantContextService = participantContextService;
         this.transitEngine = transitEngine;
         this.clock = clock;
+        this.keyPairConstraints = new KeyPairConstraints(keyPairResourceStore, participantContextService);
     }
 
     private static @NotNull String generateKeyName(String participantContextId, String keyId) {
@@ -112,15 +114,13 @@ public class TransitKeyPairService implements KeyPairService, EventSubscriber {
 
         return transactionContext.execute(() -> {
 
-            var result = checkParticipantState(participantContextId);
-
+            // all checks come before the key is generated in Transit, which is not part of the transaction
+            var result = keyPairConstraints.lock(participantContextId)
+                    .compose(v -> checkParticipantState(participantContextId))
+                    .compose(v -> checkKeyIdAvailable(participantContextId, keyDescriptor.getKeyId(), null))
+                    .compose(v -> keyPairConstraints.checkCanAdd(participantContextId, keyDescriptor));
             if (result.failed()) {
-                return result.mapEmpty();
-            }
-
-            var keyIdResult = checkKeyIdAvailable(participantContextId, keyDescriptor.getKeyId(), null);
-            if (keyIdResult.failed()) {
-                return keyIdResult;
+                return result;
             }
 
             // generate key using Hashicorp Transit
@@ -196,10 +196,11 @@ public class TransitKeyPairService implements KeyPairService, EventSubscriber {
     public ServiceResult<Void> rotateKeyPair(String oldId, @Nullable KeyDescriptor newKeyDesc, long duration) {
         try {
             return transactionContext.execute(() -> {
-                var oldKey = findById(oldId);
-                if (oldKey == null) {
-                    return ServiceResult.notFound("A KeyPairResource with ID '%s' does not exist.".formatted(oldId));
+                var lockedKey = findByIdAndLock(oldId);
+                if (lockedKey.failed()) {
+                    return lockedKey.mapEmpty();
                 }
+                var oldKey = lockedKey.getContent();
 
                 var participantContextId = oldKey.getParticipantContextId();
 
@@ -236,10 +237,11 @@ public class TransitKeyPairService implements KeyPairService, EventSubscriber {
         try {
             return transactionContext.execute(() -> {
 
-                var oldKey = findById(id);
-                if (oldKey == null) {
-                    return ServiceResult.notFound("A KeyPairResource with ID '%s' does not exist.".formatted(id));
+                var lockedKey = findByIdAndLock(id);
+                if (lockedKey.failed()) {
+                    return lockedKey.mapEmpty();
                 }
+                var oldKey = lockedKey.getContent();
 
                 var participantContextId = oldKey.getParticipantContextId();
 
@@ -281,17 +283,13 @@ public class TransitKeyPairService implements KeyPairService, EventSubscriber {
     public ServiceResult<Void> activate(String keyPairResourceId) {
         monitor.warning("This implementation uses the Vault Transit Engine, which does not support activation. " +
                 "Performing this action will have no effect on the key material, only on the resource stored in the database.");
-        return transactionContext.execute(() -> {
-            var existingKeyPair = findById(keyPairResourceId);
-            if (existingKeyPair == null) {
-                return ServiceResult.notFound("A KeyPairResource with ID '%s' does not exist.".formatted(keyPairResourceId));
-            }
+        return transactionContext.execute(() -> findByIdAndLock(keyPairResourceId).compose(existingKeyPair -> {
             if (existingKeyPair.getState() == KeyPairState.ACTIVATED.code()) {
                 // the key pair is in the DID document already, activating it again must not add it a second time
                 return success();
             }
             return activateKeyPair(existingKeyPair);
-        });
+        }));
     }
 
     @Override
@@ -514,6 +512,26 @@ public class TransitKeyPairService implements KeyPairService, EventSubscriber {
         transitEngine.deleteKey(participantContextId, keyName)
                 .onFailure(f -> monitor.warning("Failed to delete the Transit key '%s' of a key pair that was not added, it must be deleted manually: %s"
                         .formatted(keyName, f.getFailureDetail())));
+    }
+
+    /**
+     * Finds the key pair and locks its participant context, c.f. {@link KeyPairConstraints#lock(String)}. The key pair is read
+     * again once the lock is held, because another transaction may have changed it in the meantime.
+     */
+    private ServiceResult<KeyPairResource> findByIdAndLock(String id) {
+        var keyPair = findById(id);
+        if (keyPair == null) {
+            return notFound(id);
+        }
+        return keyPairConstraints.lock(keyPair.getParticipantContextId())
+                .compose(v -> {
+                    var lockedKeyPair = findById(id);
+                    return lockedKeyPair == null ? notFound(id) : success(lockedKeyPair);
+                });
+    }
+
+    private <T> ServiceResult<T> notFound(String id) {
+        return ServiceResult.notFound("A KeyPairResource with ID '%s' does not exist.".formatted(id));
     }
 
     private KeyPairResource findById(String oldId) {

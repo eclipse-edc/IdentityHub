@@ -79,6 +79,21 @@ class ParticipantManifestValidatorTest {
     }
 
     @Test
+    void validate_whenUsageHasNoActiveKey_shouldFail() {
+        var manifest = createManifest()
+                .key(createKeyDescriptor().active(false).usage(Set.of(KeyPairUsage.PRESENTATION_SIGNING, KeyPairUsage.TOKEN_SIGNING)).build())
+                .build();
+
+        assertThat(validator.validate(manifest)).isFailed()
+                .detail().contains("sign_token").doesNotContain("sign_presentation");
+    }
+
+    @Test
+    void validate_whenInactiveKeyCoveredByActiveKey_shouldSucceed() {
+        assertThat(validator.validate(createManifest().key(createKeyDescriptor().active(false).build()).build())).isSucceeded();
+    }
+
+    @Test
     void validate_keyDescriptorInvalid() {
         var manifest = createManifest().key(createKeyDescriptor().publicKeyPem("pemstring").build()).build();
 

@@ -31,6 +31,7 @@ import org.eclipse.edc.identityhub.transit.TransitKeyDescriptor;
 import org.eclipse.edc.participantcontext.spi.store.ParticipantContextStore;
 import org.eclipse.edc.participantcontext.spi.types.ParticipantContext;
 import org.eclipse.edc.participantcontext.spi.types.ParticipantContextState;
+import org.eclipse.edc.query.CriterionOperatorRegistryImpl;
 import org.eclipse.edc.spi.event.EventEnvelope;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.spi.query.Criterion;
@@ -56,6 +57,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.edc.identityhub.spi.participantcontext.model.IdentityHubParticipantContext.API_TOKEN_ALIAS;
@@ -107,6 +109,7 @@ class TransitKeyPairServiceTest {
                         .participantContextId(PARTICIPANT_ID)
                         .identity("did:example:123")
                         .property(API_TOKEN_ALIAS, "apitoken-alias").build()));
+        when(participantContextServiceMock.findByIdForUpdate(anyString())).thenAnswer(i -> participantContextServiceMock.findById(i.getArgument(0)));
     }
 
     private TransitKeyDescriptor transitKeyDescriptor() {
@@ -163,6 +166,16 @@ class TransitKeyPairServiceTest {
             i.<Consumer<KeyPairEventListener>>getArgument(0).accept(listener);
             return null;
         }).when(observableMock).invokeForEach(any());
+    }
+
+    /**
+     * Lets the store evaluate the filters of a query on the given key pairs.
+     */
+    private void storeContains(KeyPairResource... keyPairs) {
+        var operatorRegistry = CriterionOperatorRegistryImpl.ofDefaults();
+        when(keyPairResourceStore.query(any())).thenAnswer(i -> success(Stream.of(keyPairs)
+                .filter(keyPair -> i.<QuerySpec>getArgument(0).getFilterExpression().stream().allMatch(c -> operatorRegistry.toPredicate(c).test(keyPair)))
+                .toList()));
     }
 
     private ArgumentMatcher<QuerySpec> isKeyIdQuery(String keyId) {
@@ -554,7 +567,6 @@ class TransitKeyPairServiceTest {
         @Test
         void rotateKeyPair() {
             var oldId = "old-id";
-            var oldKey = createKeyPairResource().id(oldId).build();
 
             assertThat(Arrays.asList(createKey().keyGeneratorParams(null).build(),
                     createKey().publicKeyPem(null).publicKeyJwk(null).keyGeneratorParams(Map.of(
@@ -563,6 +575,7 @@ class TransitKeyPairServiceTest {
                     )).build(),
                     null))
                     .allSatisfy(kd -> {
+                        var oldKey = createKeyPairResource().id(oldId).build();
                         when(keyPairResourceStore.query(any())).thenReturn(success(List.of(oldKey)));
                         // no other key pair uses the key ID of the successor
                         when(keyPairResourceStore.query(argThat(isKeyIdQuery(NEW_KEY_ID)))).thenReturn(success(List.of()));
@@ -573,8 +586,9 @@ class TransitKeyPairServiceTest {
 
                         assertThat(keyPairService.rotateKeyPair(oldId, kd, Duration.ofDays(100).toMillis())).isSucceeded();
 
-                        // the old key is looked up, and the key ID of a successor described by the caller is checked
-                        verify(keyPairResourceStore, times(kd == null ? 1 : 2)).query(any());
+                        // the old key is looked up, and read again once the lock is held, and the key ID of a successor
+                        // described by the caller is checked
+                        verify(keyPairResourceStore, times(kd == null ? 2 : 3)).query(any());
                         verify(keyPairResourceStore).update(argThat(kpr -> kpr.getId().equals(oldId)));
                         verify(keyPairResourceStore).create(any());
                         verify(transitEngine).rotateKey(eq(PARTICIPANT_ID), anyString());
@@ -839,6 +853,43 @@ class TransitKeyPairServiceTest {
                     .isFailed()
                     .detail()
                     .isEqualTo("To add a key pair, the ParticipantContext with ID '%s' must be in state ACTIVATED or CREATED but was DEACTIVATED.".formatted(PARTICIPANT_ID));
+        }
+    }
+
+    @Nested
+    class Constraints {
+
+        @Test
+        void addKeyPair_shouldLockParticipantContextBeforeReadingKeyPairs() {
+            when(transitEngine.generateKey(eq(PARTICIPANT_ID), anyString(), anyString())).thenReturn(Result.success(transitKeyDescriptor()));
+
+            assertThat(keyPairService.addKeyPair(PARTICIPANT_ID, createKey().build(), true)).isSucceeded();
+
+            var inOrder = inOrder(participantContextServiceMock, keyPairResourceStore);
+            inOrder.verify(participantContextServiceMock).findByIdForUpdate(PARTICIPANT_ID);
+            inOrder.verify(keyPairResourceStore).query(any());
+            inOrder.verify(keyPairResourceStore).create(any());
+        }
+
+        @Test
+        void addKeyPair_inactive_whenUsageNotCovered_shouldFailWithoutGeneratingKey() {
+            storeContains(createKeyPairResource().usage(TOKEN_SIGNING).state(KeyPairState.ACTIVATED).build());
+
+            assertThat(keyPairService.addKeyPair(PARTICIPANT_ID, createKey().active(false).build(), false)).isFailed().satisfies(f -> {
+                assertThat(f.getReason()).isEqualTo(ServiceFailure.Reason.BAD_REQUEST);
+                assertThat(f.getFailureDetail()).contains("sign_presentation");
+            });
+            verifyNoInteractions(transitEngine, observableMock);
+            verify(keyPairResourceStore, never()).create(any());
+        }
+
+        @Test
+        void addKeyPair_inactive_whenUsageCovered_shouldSucceed() {
+            storeContains(createKeyPairResource().usage(PRESENTATION_SIGNING).state(KeyPairState.ACTIVATED).build());
+            when(transitEngine.generateKey(eq(PARTICIPANT_ID), anyString(), anyString())).thenReturn(Result.success(transitKeyDescriptor()));
+
+            assertThat(keyPairService.addKeyPair(PARTICIPANT_ID, createKey().active(false).build(), false)).isSucceeded();
+            verify(keyPairResourceStore).create(argThat(kpr -> kpr.getState() == KeyPairState.CREATED.code()));
         }
     }
 

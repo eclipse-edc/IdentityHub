@@ -362,7 +362,7 @@ public class IdentityHubParticipantContextApiEndToEndTest {
         }
 
         @Test
-        void createNewUser_whenKeyPairNotActive(IdentityHub identityHub, EventRouter router) {
+        void createNewUser_whenNoKeyPairActive_expect400(IdentityHub identityHub, EventRouter router) {
             var subscriber = mock(EventSubscriber.class);
             router.registerSync(ParticipantContextCreated.class, subscriber);
 
@@ -379,20 +379,13 @@ public class IdentityHubParticipantContextApiEndToEndTest {
                     .body(manifest)
                     .post("/v1/participants/")
                     .then()
-                    .log().ifError()
-                    .statusCode(anyOf(equalTo(200), equalTo(204)))
-                    .body(notNullValue());
+                    .log().ifValidationFails()
+                    .statusCode(400)
+                    .body(containsString("sign_presentation"));
 
-            verify(subscriber).on(argThat(env -> ((ParticipantContextCreated) env.getPayload()).getParticipantContextId().equals(manifest.getParticipantContextId())));
-
-            assertThat(identityHub.getKeyPairsForParticipant(manifest.getParticipantContextId())).hasSize(1)
-                    .allSatisfy(kpr -> assertThat(kpr.getState()).isEqualTo(KeyPairState.CREATED.code()));
-
-            // inactive key-pairs don't get added to the DID Document
-            assertThat(identityHub.getDidForParticipant(manifest.getParticipantContextId()))
-                    .hasSize(1)
-                    .allSatisfy(dd -> assertThat(dd.getVerificationMethod()).isEmpty());
-
+            verify(subscriber, never()).on(argThat(env -> ((ParticipantContextCreated) env.getPayload()).getParticipantContextId().equals(participantId)));
+            assertThat(identityHub.getKeyPairsForParticipant(participantId)).isEmpty();
+            assertThat(identityHub.getDidForParticipant(participantId)).isEmpty();
         }
 
         @Test
@@ -416,6 +409,17 @@ public class IdentityHubParticipantContextApiEndToEndTest {
             assertThat(identityHub.getKeyPairsForParticipant(participantId)).isEmpty();
             assertThat(identityHub.getDidForParticipant(participantId)).hasSize(1)
                     .allSatisfy(dd -> assertThat(dd.getVerificationMethod()).isEmpty());
+
+            // the first key pair must be active
+            var inactiveKey = identityHub.createKeyDescriptor(participantId).active(false).build();
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .header(authorizeUser(SUPER_USER, identityHub))
+                    .contentType(ContentType.JSON)
+                    .body(inactiveKey)
+                    .put("/v1/participants/%s/keypairs".formatted(participantId))
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(400);
 
             var activeKey = identityHub.createKeyDescriptor(participantId).active(true).build();
             identityHub.getIdentityEndpoint().baseRequest()
