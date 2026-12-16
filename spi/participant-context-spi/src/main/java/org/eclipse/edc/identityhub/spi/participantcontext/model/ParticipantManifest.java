@@ -100,7 +100,8 @@ public class ParticipantManifest {
     }
 
     /**
-     * Key material that is to be associated with this participant. May not be null.
+     * Key material that is to be associated with this participant. Never null, but may be empty:
+     * key pairs can be added once the participant context exists.
      */
     public Set<KeyDescriptor> getKeys() {
         return keys;
@@ -177,7 +178,7 @@ public class ParticipantManifest {
 
         @JsonFormat(with = JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
         public Builder keys(Set<KeyDescriptor> keys) {
-            manifest.keys = keys;
+            manifest.keys = keys == null ? new HashSet<>() : keys;
             return this;
         }
 

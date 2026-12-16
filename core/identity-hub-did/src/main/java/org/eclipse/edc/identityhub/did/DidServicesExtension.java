@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Bayerische Motoren Werke Aktiengesellschaft (BMW AG) - initial API and implementation
+ *       Metaform Systems Inc. - handle deactivated key pairs
  *
  */
 
@@ -18,6 +19,7 @@ import org.eclipse.edc.identityhub.spi.did.DidDocumentPublisherRegistry;
 import org.eclipse.edc.identityhub.spi.did.DidDocumentService;
 import org.eclipse.edc.identityhub.spi.did.store.DidResourceStore;
 import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairActivated;
+import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairDeactivated;
 import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairRevoked;
 import org.eclipse.edc.identityhub.spi.participantcontext.events.ParticipantContextUpdated;
 import org.eclipse.edc.keys.spi.KeyParserRegistry;
@@ -35,8 +37,8 @@ import static org.eclipse.edc.identityhub.did.DidServicesExtension.NAME;
 
 /**
  * Provides the {@link DidDocumentService} and the {@link DidDocumentPublisherRegistry}. The service is subscribed to
- * {@link ParticipantContextUpdated}, {@link KeyPairActivated} and {@link KeyPairRevoked} events, to keep the DID
- * documents of a participant context and their publication in line with its state and its key pairs.
+ * {@link ParticipantContextUpdated}, {@link KeyPairActivated}, {@link KeyPairDeactivated} and {@link KeyPairRevoked}
+ * events, to keep the DID documents of a participant context and their publication in line with its state and its key pairs.
  */
 @Extension(value = NAME)
 public class DidServicesExtension implements ServiceExtension {
@@ -75,6 +77,7 @@ public class DidServicesExtension implements ServiceExtension {
         eventRouter.registerSync(ParticipantContextUpdated.class, service);
         eventRouter.registerSync(KeyPairRevoked.class, service);
         eventRouter.registerSync(KeyPairActivated.class, service);
+        eventRouter.registerSync(KeyPairDeactivated.class, service);
         return service;
     }
 }

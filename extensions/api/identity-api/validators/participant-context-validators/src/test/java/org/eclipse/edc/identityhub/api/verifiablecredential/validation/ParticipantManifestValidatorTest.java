@@ -67,12 +67,30 @@ class ParticipantManifestValidatorTest {
     }
 
     @Test
-    void validate_keyDescriptorNull() {
-        assertThat(validator.validate(createManifest().keys(null).build())).isFailed()
-                .detail().isEqualTo("key descriptor cannot be null.");
+    void validate_withoutKeyDescriptors_shouldSucceed() {
+        assertThat(validator.validate(createManifest().keys(null).build())).isSucceeded();
+        assertThat(validator.validate(createManifest().keys(Set.of()).build())).isSucceeded();
+    }
 
-        assertThat(validator.validate(createManifest().keys(Set.of()).build())).isFailed()
-                .detail().isEqualTo("key descriptor cannot be empty.");
+    @Test
+    void validate_withoutKeyDescriptors_shouldStillValidateDid() {
+        assertThat(validator.validate(createManifest().keys(null).did("foo").build())).isFailed()
+                .detail().isEqualTo("DID 'foo' is not a valid DID.");
+    }
+
+    @Test
+    void validate_whenUsageHasNoActiveKey_shouldFail() {
+        var manifest = createManifest()
+                .key(createKeyDescriptor().active(false).usage(Set.of(KeyPairUsage.PRESENTATION_SIGNING, KeyPairUsage.TOKEN_SIGNING)).build())
+                .build();
+
+        assertThat(validator.validate(manifest)).isFailed()
+                .detail().contains("sign_token").doesNotContain("sign_presentation");
+    }
+
+    @Test
+    void validate_whenInactiveKeyCoveredByActiveKey_shouldSucceed() {
+        assertThat(validator.validate(createManifest().key(createKeyDescriptor().active(false).build()).build())).isSucceeded();
     }
 
     @Test

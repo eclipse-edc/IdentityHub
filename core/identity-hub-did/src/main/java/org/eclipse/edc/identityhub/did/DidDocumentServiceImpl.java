@@ -27,6 +27,7 @@ import org.eclipse.edc.identityhub.spi.did.model.DidResource;
 import org.eclipse.edc.identityhub.spi.did.model.DidState;
 import org.eclipse.edc.identityhub.spi.did.store.DidResourceStore;
 import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairActivated;
+import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairDeactivated;
 import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairRevoked;
 import org.eclipse.edc.identityhub.spi.participantcontext.events.ParticipantContextUpdated;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyPairUsage;
@@ -290,6 +291,8 @@ public class DidDocumentServiceImpl implements DidDocumentService, EventSubscrib
                 keypairRevoked(event);
             } else if (payload instanceof KeyPairActivated event) {
                 keyPairActivated(event);
+            } else if (payload instanceof KeyPairDeactivated event) {
+                keyPairDeactivated(event);
             } else {
                 monitor.warning("Received event with unexpected payload type: %s".formatted(payload.getClass()));
             }
@@ -399,16 +402,8 @@ public class DidDocumentServiceImpl implements DidDocumentService, EventSubscrib
     @WithSpan(value = "did-document.keypair-revoked", kind = SpanKind.INTERNAL)
     private void keypairRevoked(KeyPairRevoked event) {
         transactionContext.execute(() -> {
-            var didResources = findByParticipantContextIdForUpdate(event.getParticipantContextId());
-            var keyId = event.getKeyId();
-
-            var errors = didResources.stream()
-                    .peek(didResource -> {
-                        didResource.getDocument().getVerificationMethod().removeIf(vm -> vm.getId().equals(keyId));
-                        // a revoked key must no longer be offered for any verification relationship either
-                        removeVerificationRelationships(didResource.getDocument(), keyId);
-                    })
-                    .map(didResourceStore::update)
+            var errors = findByParticipantContextIdForUpdate(event.getParticipantContextId()).stream()
+                    .map(didResource -> removeKey(didResource, event.getKeyId()))
                     .filter(StoreResult::failed)
                     .map(AbstractResult::getFailureDetail)
                     .collect(Collectors.joining(","));
@@ -417,6 +412,31 @@ public class DidDocumentServiceImpl implements DidDocumentService, EventSubscrib
                 monitor.warning("Updating DID documents after revoking a KeyPair failed: %s".formatted(errors));
             }
         });
+    }
+
+    @WithSpan(value = "did-document.keypair-deactivated", kind = SpanKind.INTERNAL)
+    private void keyPairDeactivated(KeyPairDeactivated event) {
+        transactionContext.execute(() -> {
+            var errors = findByParticipantContextIdForUpdate(event.getParticipantContextId()).stream()
+                    .map(didResource -> ServiceResult.from(removeKey(didResource, event.getKeyId()))
+                            .compose(v -> didResource.getState() == DidState.PUBLISHED.code() ? publish(didResource.getDid()) : success()))
+                    .filter(ServiceResult::failed)
+                    .map(AbstractResult::getFailureDetail)
+                    .collect(Collectors.joining(","));
+
+            if (!errors.isEmpty()) {
+                monitor.warning("Updating DID documents after deactivating a KeyPair failed: %s".formatted(errors));
+            }
+        });
+    }
+
+    /**
+     * Removes the verification method of a key from the DID document, and from all verification relationships.
+     */
+    private StoreResult<Void> removeKey(DidResource didResource, String keyId) {
+        didResource.getDocument().getVerificationMethod().removeIf(vm -> vm.getId().equals(keyId));
+        removeVerificationRelationships(didResource.getDocument(), keyId);
+        return didResourceStore.update(didResource);
     }
 
     @WithSpan(value = "did-document.updated", kind = SpanKind.INTERNAL)

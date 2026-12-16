@@ -16,6 +16,8 @@ package org.eclipse.edc.identityhub.api.verifiablecredential.validation;
 
 import org.eclipse.edc.identityhub.api.keypair.validation.KeyDescriptorValidator;
 import org.eclipse.edc.identityhub.spi.did.DidWebParser;
+import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyDescriptor;
+import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyPairUsage;
 import org.eclipse.edc.identityhub.spi.participantcontext.model.ParticipantManifest;
 import org.eclipse.edc.spi.monitor.Monitor;
 import org.eclipse.edc.util.string.StringUtils;
@@ -25,7 +27,10 @@ import org.jetbrains.annotations.Nullable;
 
 import java.net.URI;
 import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.eclipse.edc.validator.spi.ValidationResult.failure;
@@ -33,9 +38,10 @@ import static org.eclipse.edc.validator.spi.ValidationResult.success;
 import static org.eclipse.edc.validator.spi.Violation.violation;
 
 /**
- * Validates a {@link ParticipantManifest}: the participant context ID must be set, the DID must be syntactically valid
- * and there must be at least one key descriptor, each of which must pass the {@link KeyDescriptorValidator}. A did:web DID
- * must be spelled exactly as the {@link DidWebParser} derives it from the URL it maps to, and must not contain an IP address.
+ * Validates a {@link ParticipantManifest}: the participant context ID must be set and the DID must be syntactically valid.
+ * Key descriptors are optional, but each of them must pass the {@link KeyDescriptorValidator}, and every usage they declare
+ * needs at least one active key. A did:web DID must be spelled exactly as the {@link DidWebParser} derives it from the URL it
+ * maps to, and must not contain an IP address.
  */
 public class ParticipantManifestValidator implements Validator<ParticipantManifest> {
     private static final String ID_CHARS = "(?:[A-Za-z0-9._-]|%[0-9A-Fa-f]{2})";
@@ -69,12 +75,6 @@ public class ParticipantManifestValidator implements Validator<ParticipantManife
             return failure(violation("input was null.", "."));
         }
 
-        if (input.getKeys() == null) {
-            return failure(violation("key descriptor cannot be null.", "keys"));
-        }
-        if (input.getKeys().isEmpty()) {
-            return failure(violation("key descriptor cannot be empty.", "keys"));
-        }
         if (StringUtils.isNullOrBlank(input.getParticipantContextId())) {
             return failure(violation("participantContextId cannot be null or empty.", "participantContextId"));
         }
@@ -99,8 +99,18 @@ public class ParticipantManifestValidator implements Validator<ParticipantManife
             return failure(violation("key descriptor is invalid: %s".formatted(mergedResult.getFailureDetail()), "key"));
         }
 
+        return validateActiveKeys(input.getKeys());
+    }
 
-        return success();
+    private ValidationResult validateActiveKeys(Set<KeyDescriptor> keys) {
+        var usagesWithoutActiveKey = EnumSet.noneOf(KeyPairUsage.class);
+        keys.forEach(key -> usagesWithoutActiveKey.addAll(key.getUsage()));
+        keys.stream().filter(KeyDescriptor::isActive).forEach(key -> usagesWithoutActiveKey.removeAll(key.getUsage()));
+        if (usagesWithoutActiveKey.isEmpty()) {
+            return success();
+        }
+        var usages = usagesWithoutActiveKey.stream().map(KeyPairUsage::toString).collect(Collectors.joining(", "));
+        return failure(violation("at least one key must be active for every usage, but there is none for: %s.".formatted(usages), "keys"));
     }
 
     private static boolean isValidDid(String did) {

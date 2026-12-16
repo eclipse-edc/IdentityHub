@@ -33,6 +33,9 @@ public interface KeyPairService {
 
     /**
      * Adds a new key pair to a participant and optionally makes it the default key pair. (Database) IDs are assigned automatically, by default using a GUID.
+     * <p>
+     * An inactive key pair can only be added if, for each of its usages, the participant has another active key pair. The
+     * default key pair must be active, and replaces the participant's other default key pairs that share a usage with it.
      *
      * @param participantContextId The participant context ID to which the new key pair is supposed to belong.
      * @param keyDescriptor        Contains either the new key in serialized form, or instructions how to generate it.
@@ -56,32 +59,41 @@ public interface KeyPairService {
     }
 
     /**
-     * Phases out an old key and creates a new one. The old key pair's private key gets deleted from the vault, so it cannot be used
+     * Phases out an old key, and creates a new one if one is specified. The old key pair's private key gets deleted from the vault, so it cannot be used
      * to sign/encrypt anymore, but the public key stays in the DID document.
      * <ul>
-     * <li>Add the new key to the DID document.</li>
-     * <li>If the old key pair was the default pair, then this new key pair will become the default as well.</li>
-     * <li>the new key pair will become active immediately</li>
+     * <li>If a new key is specified, it'll get added to the DID document.</li>
+     * <li>If the old key pair was the default pair, and the new key pair is active, it will become the default as well.</li>
+     * <li>If a new key is specified, it must have the same usages as the old key pair, and must be active unless other active key pairs cover them.</li>
+     * <li>If no new key is specified, no error is returned, but the participant may be without active keys.</li>
+     * <li>A key pair that was rotated or revoked before cannot be rotated.</li>
      * </ul>
      *
      * @param oldId      the (database) ID of the key that is supposed to be rotated out.
-     * @param newKeySpec the new key (or instructions how to generate it).
+     * @param newKeySpec the new key, or instructions how to generate it. No new key is created if it is null, or if neither a public key nor
+     *                   {@link KeyDescriptor#getKeyGeneratorParams()} are specified, unless the implementation cannot do without. What else is missing
+     *                   is taken from the old key pair, or generated.
      * @param duration   Specifies the time (in millis) how long the old key should stay in rotation before getting expunged.
      * @return success if rotated, a failure indicated the problem otherwise.
      */
-    ServiceResult<Void> rotateKeyPair(String oldId, KeyDescriptor newKeySpec, long duration);
+    ServiceResult<Void> rotateKeyPair(String oldId, @Nullable KeyDescriptor newKeySpec, long duration);
 
     /**
      * Immediately deactivates a key pair and bars it from further use by deleting the private key from the {@link Vault} and removing the public key from
      * the DID document.
      * <ul>
      * <li>If a new key is specified, it'll get added to the DID document.</li>
-     * <li>If the old key pair was the default pair, then this new key pair will become the default as well.</li>
+     * <li>If the old key pair was the default pair, and the new key pair is active, it will become the default as well.</li>
+     * <li>If a new key is specified, it must have the same usages as the old key pair, and must be active unless other active key pairs cover them.</li>
      * <li>If no new key pair is specified, there may not be a default key pair after the rotation.</li>
      * <li>If the revoked key is the last active one, and no new key pair is specified, no error is returned, but the participant may be without active keys.</li>
+     * <li>If the key pair is revoked already, nothing happens, and no new key is added.</li>
      * </ul>
      *
-     * @param id The database ID of the key to be revoked.
+     * @param id         The database ID of the key to be revoked.
+     * @param newKeySpec the new key, or instructions how to generate it. No new key is created if it is null, or if neither a public key nor
+     *                   {@link KeyDescriptor#getKeyGeneratorParams()} are specified, unless the implementation cannot do without. What else is missing
+     *                   is taken from the old key pair, or generated.
      * @return success if rotated, a failure indicated the problem otherwise.
      */
     ServiceResult<Void> revokeKey(String id, @Nullable KeyDescriptor newKeySpec);
@@ -100,6 +112,15 @@ public interface KeyPairService {
     ServiceResult<Void> activate(String keyPairResourceId);
 
     /**
+     * Moves an active key pair back to the {@link KeyPairState#CREATED} state and clears its default flag. Its private key is
+     * kept, so that it can be activated again. Does nothing if the key pair is in the {@link KeyPairState#CREATED} state.
+     *
+     * @param keyPairResourceId The ID of the {@link KeyPairResource}
+     * @return a failure if the key pair was rotated or revoked, or if it is the participant's last active key pair for one of its usages
+     */
+    ServiceResult<Void> deactivate(String keyPairResourceId);
+
+    /**
      * Returns the {@link KeyPairResource} that fulfills the following properties:
      * <ul>
      *     <li>usage is equal to specified {@link KeyPairUsage}</li>
@@ -110,11 +131,11 @@ public interface KeyPairService {
      * <p>
      * If only a single key pair fulfills the above properties, it will be returned, but if multiple key pairs fulfill
      * the above properties, the one with the {@link KeyPairResource#isDefaultPair()} flag set to {@code true} will be returned.
-     * If several have that flag set, one is picked at random. If none has that flag set, a failure will be returned.
+     * If none or several have that flag set, the one that was added last, according to its {@link KeyPairResource#getTimestamp()}, will be returned.
      *
      * @param participantContextId The ID of the participant context.
      * @param usage                The {@link KeyPairUsage} for which the key pair is requested.
-     * @return The default key pair for the given usage, or a failure if no key pair fulfills the above properties.
+     * @return The key pair to use for the given usage, or a failure if no key pair fulfills the above properties.
      */
     ServiceResult<KeyPairResource> getActiveKeyPairForUsage(String participantContextId, KeyPairUsage usage);
 }

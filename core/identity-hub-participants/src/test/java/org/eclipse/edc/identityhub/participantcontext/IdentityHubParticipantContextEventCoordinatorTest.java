@@ -30,6 +30,8 @@ import org.eclipse.edc.spi.telemetry.Telemetry;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Instant;
 import java.util.LinkedHashSet;
@@ -41,10 +43,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -77,6 +83,45 @@ class IdentityHubParticipantContextEventCoordinatorTest {
         verify(didDocumentService).store(any(), eq(participantId));
         verify(keyPairService).addKeyPair(eq(participantId), any(), eq(true));
         verifyNoMoreInteractions(keyPairService, didDocumentService, monitor);
+    }
+
+    @ParameterizedTest(name = "active: {0}")
+    @ValueSource(booleans = {true, false})
+    void onParticipantCreated_withoutKeys_shouldOnlyWarnIfActive(boolean isActive) {
+        var participantId = "test-id";
+        when(didDocumentService.store(any(), eq(participantId))).thenReturn(ServiceResult.success());
+
+        coordinator.on(envelope(ParticipantContextCreated.Builder.newInstance()
+                .participantContextId(participantId)
+                .manifest(createManifest().keys(null).active(isActive).build())
+                .build()));
+
+        verify(didDocumentService).store(argThat(doc -> doc.getVerificationMethod().isEmpty()), eq(participantId));
+        verify(participantContextService, times(isActive ? 1 : 0)).updateParticipant(eq(participantId), any());
+        verify(monitor, times(isActive ? 1 : 0)).warning(contains("has no KeyPair"));
+        verifyNoMoreInteractions(keyPairService, monitor);
+    }
+
+    @Test
+    void onParticipantCreated_shouldAddActiveKeysFirstWithOneDefaultPerUsage() {
+        var participantId = "test-id";
+        var inactive = createKey().keyId("key0").active(false).usage(Set.of(KeyPairUsage.TOKEN_SIGNING)).build();
+        var presentation = createKey().keyId("key1").build();
+        var presentationAndToken = createKey().keyId("key2").usage(Set.of(KeyPairUsage.PRESENTATION_SIGNING, KeyPairUsage.TOKEN_SIGNING)).build();
+        var credential = createKey().keyId("key3").usage(Set.of(KeyPairUsage.CREDENTIAL_SIGNING)).build();
+        when(didDocumentService.store(any(), eq(participantId))).thenReturn(ServiceResult.success());
+        when(keyPairService.addKeyPair(eq(participantId), any(), anyBoolean())).thenReturn(ServiceResult.success());
+
+        coordinator.on(envelope(ParticipantContextCreated.Builder.newInstance()
+                .participantContextId(participantId)
+                .manifest(createManifest().keys(new LinkedHashSet<>(List.of(inactive, presentation, presentationAndToken, credential))).build())
+                .build()));
+
+        var inOrder = inOrder(keyPairService);
+        inOrder.verify(keyPairService).addKeyPair(participantId, presentationAndToken, true);
+        inOrder.verify(keyPairService).addKeyPair(participantId, presentation, false);
+        inOrder.verify(keyPairService).addKeyPair(participantId, credential, true);
+        inOrder.verify(keyPairService).addKeyPair(participantId, inactive, false);
     }
 
     @Test
@@ -156,7 +201,7 @@ class IdentityHubParticipantContextEventCoordinatorTest {
         var secondKey = createKey().keyId("key2").privateKeyAlias("alias2").build();
         when(didDocumentService.store(any(), eq(participantId))).thenReturn(ServiceResult.success());
         when(keyPairService.addKeyPair(participantId, firstKey, true)).thenReturn(ServiceResult.success());
-        when(keyPairService.addKeyPair(participantId, secondKey, true)).thenReturn(ServiceResult.conflict("foobar"));
+        when(keyPairService.addKeyPair(participantId, secondKey, false)).thenReturn(ServiceResult.conflict("foobar"));
 
         assertThatThrownBy(() -> coordinator.on(envelope(ParticipantContextCreated.Builder.newInstance()
                 .participantContextId(participantId)
@@ -178,7 +223,7 @@ class IdentityHubParticipantContextEventCoordinatorTest {
         var exception = new EdcException("foobar");
         when(didDocumentService.store(any(), eq(participantId))).thenReturn(ServiceResult.success());
         when(keyPairService.addKeyPair(participantId, firstKey, true)).thenReturn(ServiceResult.success());
-        when(keyPairService.addKeyPair(participantId, secondKey, true)).thenThrow(exception);
+        when(keyPairService.addKeyPair(participantId, secondKey, false)).thenThrow(exception);
 
         assertThatThrownBy(() -> coordinator.on(envelope(ParticipantContextCreated.Builder.newInstance()
                 .participantContextId(participantId)

@@ -44,6 +44,7 @@ import java.util.Set;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -283,7 +284,7 @@ class KeyPairResourceApiControllerTest extends RestControllerTestBase {
         var duration = Duration.ofDays(100).toMillis();
 
         var descriptor = createKeyDescriptor()
-                .privateKeyAlias(null)
+                .privateKeyAlias("")
                 .build();
         baseRequest()
                 .contentType(ContentType.JSON)
@@ -293,7 +294,7 @@ class KeyPairResourceApiControllerTest extends RestControllerTestBase {
                 .log().ifError()
                 .statusCode(400);
 
-        verifyNoInteractions(keyPairService);
+        verifyNoMoreInteractions(keyPairService);
     }
 
     @Test
@@ -315,7 +316,7 @@ class KeyPairResourceApiControllerTest extends RestControllerTestBase {
     }
 
     @Test
-    void rotate_withoutSuccessor() {
+    void rotate_withoutNewKey() {
         var duration = Duration.ofDays(100).toMillis();
         when(keyPairService.rotateKeyPair(eq("old-id"), any(), eq(duration))).thenReturn(ServiceResult.success());
 
@@ -351,7 +352,7 @@ class KeyPairResourceApiControllerTest extends RestControllerTestBase {
     void revoke_invalidInput() {
 
         var descriptor = createKeyDescriptor()
-                .privateKeyAlias(null)
+                .privateKeyAlias("")
                 .build();
         baseRequest()
                 .contentType(ContentType.JSON)
@@ -361,7 +362,7 @@ class KeyPairResourceApiControllerTest extends RestControllerTestBase {
                 .log().ifError()
                 .statusCode(400);
 
-        verifyNoInteractions(keyPairService);
+        verifyNoMoreInteractions(keyPairService);
     }
 
     @Test
@@ -379,6 +380,83 @@ class KeyPairResourceApiControllerTest extends RestControllerTestBase {
 
         verify(keyPairService).revokeKey(eq("old-id"), argThat(d -> d.getKeyId().equals(descriptor.getKeyId())));
         verifyNoMoreInteractions(keyPairService);
+    }
+
+    @Test
+    void rotate_withPartialNewKey() {
+        when(keyPairService.rotateKeyPair(any(), any(), anyLong())).thenReturn(ServiceResult.success());
+
+        baseRequest()
+                .body("{\"keyGeneratorParams\": {\"algorithm\": \"EC\"}}")
+                .post("/old-id/rotate")
+                .then()
+                .log().ifError()
+                .statusCode(204);
+
+        verify(keyPairService).rotateKeyPair(eq("old-id"), argThat(d -> d.getKeyId() == null && d.getPrivateKeyAlias() == null &&
+                d.getKeyGeneratorParams().equals(Map.of("algorithm", "EC")) && !d.isUsageSpecified()), eq(0L));
+    }
+
+    @Test
+    void rotate_notAuthorized_shouldNotReadKeyPair() {
+        when(authService.authorize(any(), anyString(), anyString(), any())).thenReturn(ServiceResult.unauthorized("test-message"));
+
+        baseRequest()
+                .post("/old-id/rotate")
+                .then()
+                .log().ifValidationFails()
+                .statusCode(403);
+        verifyNoInteractions(keyPairService);
+    }
+
+    @Test
+    void revoke_withoutNewKey() {
+        when(keyPairService.revokeKey(any(), any())).thenReturn(ServiceResult.success());
+
+        baseRequest()
+                .post("/old-id/revoke")
+                .then()
+                .log().ifError()
+                .statusCode(204);
+
+        verify(keyPairService).revokeKey(eq("old-id"), isNull());
+    }
+
+    @Test
+    void deactivate() {
+        when(keyPairService.deactivate("keypair-id")).thenReturn(ServiceResult.success());
+
+        baseRequest()
+                .post("/keypair-id/deactivate")
+                .then()
+                .log().ifError()
+                .statusCode(204);
+
+        verify(authService).authorize(any(), eq(PARTICIPANT_ID), eq("keypair-id"), eq(KeyPairResource.class));
+        verify(keyPairService).deactivate("keypair-id");
+    }
+
+    @Test
+    void deactivate_whenNotAllowed() {
+        when(keyPairService.deactivate("keypair-id")).thenReturn(ServiceResult.badRequest("foo-bar"));
+
+        baseRequest()
+                .post("/keypair-id/deactivate")
+                .then()
+                .log().ifValidationFails()
+                .statusCode(400);
+    }
+
+    @Test
+    void deactivate_notAuthorized() {
+        when(authService.authorize(any(), anyString(), anyString(), any())).thenReturn(ServiceResult.unauthorized("test-message"));
+
+        baseRequest()
+                .post("/keypair-id/deactivate")
+                .then()
+                .log().ifValidationFails()
+                .statusCode(403);
+        verifyNoInteractions(keyPairService);
     }
 
     @Test

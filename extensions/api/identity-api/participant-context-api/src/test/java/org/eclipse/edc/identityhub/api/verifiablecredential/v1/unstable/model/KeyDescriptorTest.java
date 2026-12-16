@@ -15,6 +15,7 @@
 package org.eclipse.edc.identityhub.api.verifiablecredential.v1.unstable.model;
 
 import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyDescriptor;
+import org.eclipse.edc.identityhub.spi.participantcontext.model.KeyPairUsage;
 import org.junit.jupiter.api.Test;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -41,6 +42,20 @@ class KeyDescriptorTest {
         assertThat(json).isNotNull();
 
         var deser = mapper.readValue(json, KeyDescriptor.class);
-        assertThat(deser).usingRecursiveComparison().isEqualTo(descriptor);
+        // the defaults are serialized as well, so they count as specified afterwards
+        assertThat(deser).usingRecursiveComparison().ignoringFields("typeSpecified", "usageSpecified").isEqualTo(descriptor);
+    }
+
+    @Test
+    void shouldTellDefaultsFromSpecifiedValues() throws JacksonException {
+        var defaults = mapper.readValue("{}", KeyDescriptor.class);
+        assertThat(defaults.isTypeSpecified()).isFalse();
+        assertThat(defaults.isUsageSpecified()).isFalse();
+        assertThat(defaults.isActive()).isTrue();
+        assertThat(defaults.getUsage()).containsExactlyInAnyOrder(KeyPairUsage.values());
+
+        var specified = mapper.readValue("{\"type\": \"JsonWebKey2020\", \"usage\": [\"sign_token\"]}", KeyDescriptor.class);
+        assertThat(specified.isTypeSpecified()).isTrue();
+        assertThat(specified.isUsageSpecified()).isTrue();
     }
 }

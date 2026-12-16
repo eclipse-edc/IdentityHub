@@ -21,6 +21,7 @@ import org.eclipse.edc.api.authentication.OauthServerEndToEndExtension;
 import org.eclipse.edc.iam.decentralizedclaims.sts.spi.store.StsAccountStore;
 import org.eclipse.edc.iam.did.spi.document.DidDocument;
 import org.eclipse.edc.iam.did.spi.document.Service;
+import org.eclipse.edc.iam.did.spi.document.VerificationMethod;
 import org.eclipse.edc.identityhub.spi.credential.request.model.HolderCredentialRequest;
 import org.eclipse.edc.identityhub.spi.credential.request.model.HolderRequestState;
 import org.eclipse.edc.identityhub.spi.credential.request.store.HolderCredentialRequestStore;
@@ -88,7 +89,6 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
@@ -362,7 +362,7 @@ public class IdentityHubParticipantContextApiEndToEndTest {
         }
 
         @Test
-        void createNewUser_whenKeyPairNotActive(IdentityHub identityHub, EventRouter router) {
+        void createNewUser_whenNoKeyPairActive_expect400(IdentityHub identityHub, EventRouter router) {
             var subscriber = mock(EventSubscriber.class);
             router.registerSync(ParticipantContextCreated.class, subscriber);
 
@@ -379,20 +379,91 @@ public class IdentityHubParticipantContextApiEndToEndTest {
                     .body(manifest)
                     .post("/v1/participants/")
                     .then()
+                    .log().ifValidationFails()
+                    .statusCode(400)
+                    .body(containsString("sign_presentation"));
+
+            verify(subscriber, never()).on(argThat(env -> ((ParticipantContextCreated) env.getPayload()).getParticipantContextId().equals(participantId)));
+            assertThat(identityHub.getKeyPairsForParticipant(participantId)).isEmpty();
+            assertThat(identityHub.getDidForParticipant(participantId)).isEmpty();
+        }
+
+        @Test
+        void createNewUser_withInactiveKeyPair_shouldOnlyMakeActiveOneDefault(IdentityHub identityHub) {
+            var participantId = UUID.randomUUID().toString();
+            var did = "did:web:" + participantId;
+            var manifest = createNewParticipant(did)
+                    .active(true)
+                    .participantContextId(participantId)
+                    .keys(Set.of(
+                            createKeyDescriptor(did).keyId(did + "#inactive").privateKeyAlias("alias1").active(false).build(),
+                            createKeyDescriptor(did).keyId(did + "#active").privateKeyAlias("alias2").active(true).build()))
+                    .build();
+
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .header(authorizeUser(SUPER_USER, identityHub))
+                    .contentType(ContentType.JSON)
+                    .body(manifest)
+                    .post("/v1/participants/")
+                    .then()
                     .log().ifError()
-                    .statusCode(anyOf(equalTo(200), equalTo(204)))
-                    .body(notNullValue());
+                    .statusCode(anyOf(equalTo(200), equalTo(204)));
 
-            verify(subscriber).on(argThat(env -> ((ParticipantContextCreated) env.getPayload()).getParticipantContextId().equals(manifest.getParticipantContextId())));
+            assertThat(identityHub.getKeyPairsForParticipant(participantId)).hasSize(2)
+                    .allSatisfy(kpr -> assertThat(kpr.isDefaultPair()).isEqualTo(kpr.getKeyId().equals(did + "#active")));
+            // inactive key pairs are not added to the DID document
+            assertThat(identityHub.getDidForParticipant(participantId)).hasSize(1)
+                    .allSatisfy(dd -> assertThat(dd.getVerificationMethod()).extracting(VerificationMethod::getId).containsExactly(did + "#active"));
+        }
 
-            assertThat(identityHub.getKeyPairsForParticipant(manifest.getParticipantContextId())).hasSize(1)
-                    .allSatisfy(kpr -> assertThat(kpr.getState()).isEqualTo(KeyPairState.CREATED.code()));
+        @Test
+        void createNewUser_withoutKeys_shouldAcceptFirstKeyLater(IdentityHub identityHub, DidResourceStore didResourceStore) {
+            var participantId = UUID.randomUUID().toString();
+            var manifest = createNewParticipant("did:web:" + participantId)
+                    .participantContextId(participantId)
+                    .active(true)
+                    .keys(null)
+                    .build();
 
-            // inactive key-pairs don't get added to the DID Document
-            assertThat(identityHub.getDidForParticipant(manifest.getParticipantContextId()))
-                    .hasSize(1)
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .header(authorizeUser(SUPER_USER, identityHub))
+                    .contentType(ContentType.JSON)
+                    .body(manifest)
+                    .post("/v1/participants/")
+                    .then()
+                    .log().ifError()
+                    .statusCode(anyOf(equalTo(200), equalTo(204)));
+
+            assertThat(identityHub.getKeyPairsForParticipant(participantId)).isEmpty();
+            assertThat(identityHub.getDidForParticipant(participantId)).hasSize(1)
                     .allSatisfy(dd -> assertThat(dd.getVerificationMethod()).isEmpty());
 
+            // the first key pair must be active
+            var inactiveKey = identityHub.createKeyDescriptor(participantId).active(false).build();
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .header(authorizeUser(SUPER_USER, identityHub))
+                    .contentType(ContentType.JSON)
+                    .body(inactiveKey)
+                    .put("/v1/participants/%s/keypairs".formatted(participantId))
+                    .then()
+                    .log().ifValidationFails()
+                    .statusCode(400);
+
+            var activeKey = identityHub.createKeyDescriptor(participantId).active(true).build();
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .header(authorizeUser(SUPER_USER, identityHub))
+                    .contentType(ContentType.JSON)
+                    .body(activeKey)
+                    .put("/v1/participants/%s/keypairs?makeDefault=true".formatted(participantId))
+                    .then()
+                    .log().ifError()
+                    .statusCode(204);
+
+            assertThat(identityHub.getKeyPairsForParticipant(participantId)).hasSize(1)
+                    .allMatch(kpr -> kpr.getState() == KeyPairState.ACTIVATED.code() && kpr.isDefaultPair());
+            assertThat(identityHub.getDidForParticipant(participantId)).hasSize(1)
+                    .allSatisfy(dd -> assertThat(dd.getVerificationMethod()).extracting(VerificationMethod::getId).containsExactly(activeKey.getKeyId()));
+            assertThat(didResourceStore.findById(manifest.getDid()).getState()).isEqualTo(DidState.PUBLISHED.code());
         }
 
         @Test
@@ -473,27 +544,33 @@ public class IdentityHubParticipantContextApiEndToEndTest {
             var mockedPublisher = mock(DidDocumentPublisher.class);
             when(mockedPublisher.publish(anyString())).thenReturn(Result.success());
             when(mockedPublisher.unpublish(anyString())).thenReturn(Result.success());
+            // the runtime is shared with the other tests, so the original publisher must be restored
+            var originalPublisher = publisherRegistry.getPublisher(DidConstants.DID_WEB_METHOD);
             publisherRegistry.addPublisher(DidConstants.DID_WEB_METHOD, mockedPublisher);
-            var manifest = createNewParticipant()
-                    .active(false)
-                    .build();
+            try {
+                var manifest = createNewParticipant()
+                        .active(false)
+                        .build();
 
-            identityHub.getIdentityEndpoint().baseRequest()
-                    .header(authorizeUser(SUPER_USER, identityHub))
-                    .contentType(ContentType.JSON)
-                    .body(manifest)
-                    .post("/v1/participants/")
-                    .then()
-                    .log().ifError()
-                    .statusCode(anyOf(equalTo(200), equalTo(204)))
-                    .body(notNullValue());
+                identityHub.getIdentityEndpoint().baseRequest()
+                        .header(authorizeUser(SUPER_USER, identityHub))
+                        .contentType(ContentType.JSON)
+                        .body(manifest)
+                        .post("/v1/participants/")
+                        .then()
+                        .log().ifError()
+                        .statusCode(anyOf(equalTo(200), equalTo(204)))
+                        .body(notNullValue());
 
-            assertThat(identityHub.getKeyPairsForParticipant(manifest.getParticipantContextId())).hasSize(1).allMatch(KeyPairResource::isDefaultPair);
-            assertThat(identityHub.getDidForParticipant(manifest.getParticipantContextId())).hasSize(1)
-                    .allSatisfy(dd -> assertThat(dd.getVerificationMethod()).hasSize(1));
-            var storedDidResource = didResourceStore.findById(manifest.getDid());
-            assertThat(storedDidResource.getState()).withFailMessage("Expected DID resource state %s, got %s", DidState.GENERATED, storedDidResource.getStateAsEnum()).isEqualTo(DidState.GENERATED.code());
-            verify(mockedPublisher, never()).publish(manifest.getDid());
+                assertThat(identityHub.getKeyPairsForParticipant(manifest.getParticipantContextId())).hasSize(1).allMatch(KeyPairResource::isDefaultPair);
+                assertThat(identityHub.getDidForParticipant(manifest.getParticipantContextId())).hasSize(1)
+                        .allSatisfy(dd -> assertThat(dd.getVerificationMethod()).hasSize(1));
+                var storedDidResource = didResourceStore.findById(manifest.getDid());
+                assertThat(storedDidResource.getState()).withFailMessage("Expected DID resource state %s, got %s", DidState.GENERATED, storedDidResource.getStateAsEnum()).isEqualTo(DidState.GENERATED.code());
+                verify(mockedPublisher, never()).publish(manifest.getDid());
+            } finally {
+                publisherRegistry.addPublisher(DidConstants.DID_WEB_METHOD, originalPublisher);
+            }
         }
 
         @Test
@@ -1056,7 +1133,8 @@ public class IdentityHubParticipantContextApiEndToEndTest {
             assertThat(vault.resolveSecret(participantId, "alias2")).isNull();
             assertThat(vault.resolveSecret(participantId, participantId + "-apikey")).isNull();
             assertThat(vault.resolveSecret(participantId, manifest.clientSecretAlias())).isNull();
-            verify(subscriber, never()).on(any());
+            // other DID documents, e.g. that of the super user, may have been published
+            verify(subscriber, never()).on(argThat(env -> env.getPayload() instanceof DidDocumentPublished published && published.getDid().equals(did)));
 
             // a private key that remained in the vault would block adding a key pair with its alias again
             var retry = createNewParticipant(did)

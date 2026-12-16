@@ -16,6 +16,7 @@ package org.eclipse.edc.identityhub.spi.participantcontext.model;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.eclipse.edc.iam.did.spi.document.DidConstants;
 import org.eclipse.edc.spi.security.Vault;
 import tools.jackson.databind.annotation.JsonDeserialize;
@@ -46,6 +47,8 @@ public class KeyDescriptor {
     private boolean isActive = true;
     // todo: this is done for backwards compatibility ONLY and will eventually go away
     private Set<KeyPairUsage> usage = Set.of(KeyPairUsage.values());
+    private boolean typeSpecified;
+    private boolean usageSpecified;
 
     private KeyDescriptor() {
     }
@@ -118,6 +121,22 @@ public class KeyDescriptor {
         return usage;
     }
 
+    /**
+     * Whether the type was specified, as opposed to being the default.
+     */
+    @JsonIgnore
+    public boolean isTypeSpecified() {
+        return typeSpecified;
+    }
+
+    /**
+     * Whether the usage was specified, as opposed to being the default.
+     */
+    @JsonIgnore
+    public boolean isUsageSpecified() {
+        return usageSpecified;
+    }
+
     @JsonPOJOBuilder(withPrefix = "")
     public static final class Builder {
         private final KeyDescriptor keyDescriptor;
@@ -138,6 +157,7 @@ public class KeyDescriptor {
 
         public Builder type(String type) {
             keyDescriptor.type = type;
+            keyDescriptor.typeSpecified = type != null;
             return this;
         }
 
@@ -174,6 +194,7 @@ public class KeyDescriptor {
         @JsonFormat(with = JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
         public Builder usage(Set<KeyPairUsage> usages) {
             keyDescriptor.usage = usages;
+            keyDescriptor.usageSpecified = true;
             return this;
         }
 

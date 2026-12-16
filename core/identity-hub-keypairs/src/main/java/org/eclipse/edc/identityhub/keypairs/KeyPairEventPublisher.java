@@ -16,6 +16,7 @@ package org.eclipse.edc.identityhub.keypairs;
 
 import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairActivated;
 import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairAdded;
+import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairDeactivated;
 import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairEvent;
 import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairEventListener;
 import org.eclipse.edc.identityhub.spi.keypair.events.KeyPairRevoked;
@@ -80,6 +81,16 @@ public class KeyPairEventPublisher implements KeyPairEventListener {
                 .keyPairResource(activatedKeyPair)
                 .publicKey(activatedKeyPair.getSerializedPublicKey(), type)
                 .keyId(activatedKeyPair.getKeyId())
+                .build();
+        publish(event);
+    }
+
+    @Override
+    public void deactivated(KeyPairResource deactivatedKeyPair) {
+        var event = KeyPairDeactivated.Builder.newInstance()
+                .participantContextId(deactivatedKeyPair.getParticipantContextId())
+                .keyPairResource(deactivatedKeyPair)
+                .keyId(deactivatedKeyPair.getKeyId())
                 .build();
         publish(event);
     }

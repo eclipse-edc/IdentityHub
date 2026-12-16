@@ -49,7 +49,8 @@ class ParticipantManifestTest {
         assertThat(json).isNotNull();
 
         var deser = mapper.readValue(json, ParticipantManifest.class);
-        assertThat(deser).usingRecursiveComparison().isEqualTo(manifest);
+        // the defaults of a key descriptor are serialized as well, so they count as specified afterwards
+        assertThat(deser).usingRecursiveComparison().ignoringFields("keys.typeSpecified", "keys.usageSpecified").isEqualTo(manifest);
     }
 
     @Test

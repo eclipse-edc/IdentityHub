@@ -167,6 +167,21 @@ public class KeyPairResource extends AbstractParticipantResource {
         state = KeyPairState.ACTIVATED.code();
     }
 
+    /**
+     * Sets the state back to {@link KeyPairState#CREATED} and clears the default flag.
+     */
+    public void deactivate() {
+        state = KeyPairState.CREATED.code();
+        defaultPair = false;
+    }
+
+    /**
+     * Clears the default flag.
+     */
+    public void clearDefaultPair() {
+        defaultPair = false;
+    }
+
     @JsonPOJOBuilder(withPrefix = "")
     public static final class Builder extends AbstractParticipantResource.Builder<KeyPairResource, KeyPairResource.Builder> {
 
