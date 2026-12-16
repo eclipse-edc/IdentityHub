@@ -71,6 +71,7 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
     private final ParticipantContextStore participantContextService;
     private final Clock clock;
     private final KeyPairConstraints keyPairConstraints;
+    private final ActiveKeyPairSelector activeKeyPairSelector;
 
     public KeyPairServiceImpl(KeyPairResourceStore keyPairResourceStore, Vault vault, Monitor monitor, KeyPairObservable observable, TransactionContext transactionContext,
                               ParticipantContextStore participantContextService, Clock clock) {
@@ -82,6 +83,7 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
         this.participantContextService = participantContextService;
         this.clock = clock;
         this.keyPairConstraints = new KeyPairConstraints(keyPairResourceStore, participantContextService);
+        this.activeKeyPairSelector = new ActiveKeyPairSelector(keyPairResourceStore);
     }
 
     @Override
@@ -181,35 +183,7 @@ public class KeyPairServiceImpl implements KeyPairService, EventSubscriber {
 
     @Override
     public ServiceResult<KeyPairResource> getActiveKeyPairForUsage(String participantContextId, KeyPairUsage usage) {
-        return transactionContext.execute(() -> {
-            var query = queryByParticipantContextId(participantContextId)
-                    .filter(new Criterion("state", "=", KeyPairState.ACTIVATED.code()))
-                    .build();
-
-
-            var keyPairResult = keyPairResourceStore.query(query);
-            if (keyPairResult.failed()) {
-                return ServiceResult.unexpected("Error obtaining private key for participant '%s': %s".formatted(participantContextId, keyPairResult.getFailureDetail()));
-            }
-
-
-            var keyPairs = keyPairResult.getContent().stream().filter(kp -> kp.getUsage().contains(usage)).toList();
-            // check if there is a default key pair
-            ServiceResult<KeyPairResource> selectedKeyPairResult;
-            if (keyPairs.size() > 1) {
-                selectedKeyPairResult = keyPairs.stream()
-                        .filter(KeyPairResource::isDefaultPair)
-                        .findAny()
-                        .map(ServiceResult::success) // find the default key
-                        .orElse(ServiceResult.badRequest("Multiple key-pairs found for signing credentials, but none was marked as 'default'"));
-            } else { //skip check for
-                selectedKeyPairResult = keyPairs.stream().findFirst()
-                        .map(ServiceResult::success)
-                        .orElse(ServiceResult.notFound("No active key pair found for participant '%s' with usage '%s'".formatted(participantContextId, usage.name())));
-            }
-
-            return selectedKeyPairResult;
-        });
+        return transactionContext.execute(() -> activeKeyPairSelector.select(participantContextId, usage));
     }
 
     @Override

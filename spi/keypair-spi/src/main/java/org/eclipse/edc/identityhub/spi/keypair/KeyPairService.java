@@ -124,11 +124,11 @@ public interface KeyPairService {
      * <p>
      * If only a single key pair fulfills the above properties, it will be returned, but if multiple key pairs fulfill
      * the above properties, the one with the {@link KeyPairResource#isDefaultPair()} flag set to {@code true} will be returned.
-     * If several have that flag set, one is picked at random. If none has that flag set, a failure will be returned.
+     * If none or several have that flag set, the one that was added last, according to its {@link KeyPairResource#getTimestamp()}, will be returned.
      *
      * @param participantContextId The ID of the participant context.
      * @param usage                The {@link KeyPairUsage} for which the key pair is requested.
-     * @return The default key pair for the given usage, or a failure if no key pair fulfills the above properties.
+     * @return The key pair to use for the given usage, or a failure if no key pair fulfills the above properties.
      */
     ServiceResult<KeyPairResource> getActiveKeyPairForUsage(String participantContextId, KeyPairUsage usage);
 }

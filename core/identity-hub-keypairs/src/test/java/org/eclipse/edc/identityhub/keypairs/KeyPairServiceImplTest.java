@@ -903,25 +903,52 @@ class KeyPairServiceImplTest {
     }
 
     @Test
-    void getActiveKeyPairForUsage_multipleKeyPairs_noneIsDefault() {
+    void getActiveKeyPairForUsage_multipleKeyPairs_noneIsDefault_shouldReturnNewest() {
         var keyPair1 = createKeyPairResource()
                 .usage((TOKEN_SIGNING))
                 .state(KeyPairState.ACTIVATED.code())
                 .isDefaultPair(false)
+                .timestamp(2000)
                 .build();
 
         var keyPair2 = createKeyPairResource()
                 .usage((TOKEN_SIGNING))
                 .state(KeyPairState.ACTIVATED.code())
                 .isDefaultPair(false)
+                .timestamp(1000)
                 .build();
 
         when(keyPairResourceStore.query(any())).thenReturn(success(List.of(keyPair1, keyPair2)));
 
         var result = keyPairService.getActiveKeyPairForUsage(PARTICIPANT_ID, TOKEN_SIGNING);
 
-        assertThat(result).isFailed()
-                .detail().isEqualTo("Multiple key-pairs found for signing credentials, but none was marked as 'default'");
+        assertThat(result).isSucceeded()
+                .satisfies(kp -> assertThat(kp.getId()).isEqualTo(keyPair1.getId()));
+    }
+
+    @Test
+    void getActiveKeyPairForUsage_multipleKeyPairs_shouldPreferDefaultOverNewest() {
+        var oldDefault = createKeyPairResource().state(KeyPairState.ACTIVATED).isDefaultPair(true).timestamp(1000).build();
+        var newDefault = createKeyPairResource().state(KeyPairState.ACTIVATED).isDefaultPair(true).timestamp(2000).build();
+        var newest = createKeyPairResource().state(KeyPairState.ACTIVATED).timestamp(3000).build();
+        storeContains(newest, newDefault, oldDefault);
+
+        assertThat(keyPairService.getActiveKeyPairForUsage(PARTICIPANT_ID, TOKEN_SIGNING)).isSucceeded()
+                .satisfies(kp -> assertThat(kp.getId()).isEqualTo(newDefault.getId()));
+    }
+
+    @Test
+    void getActiveKeyPairForUsage_afterReactivatingDefault_shouldSucceed() {
+        var keyPair = createKeyPairResource().state(KeyPairState.ACTIVATED).isDefaultPair(true).timestamp(1000).build();
+        var otherKeyPair = createKeyPairResource().state(KeyPairState.ACTIVATED).timestamp(2000).build();
+        storeContains(keyPair, otherKeyPair);
+
+        // a key pair is no longer the default once it was deactivated
+        assertThat(keyPairService.deactivate(keyPair.getId())).isSucceeded();
+        assertThat(keyPairService.activate(keyPair.getId())).isSucceeded();
+
+        assertThat(keyPairService.getActiveKeyPairForUsage(PARTICIPANT_ID, TOKEN_SIGNING)).isSucceeded()
+                .satisfies(kp -> assertThat(kp.getId()).isEqualTo(otherKeyPair.getId()));
     }
 
     @Test
