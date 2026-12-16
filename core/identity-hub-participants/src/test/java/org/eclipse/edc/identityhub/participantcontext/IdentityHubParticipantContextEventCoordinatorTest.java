@@ -41,6 +41,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.mock;
@@ -77,6 +79,36 @@ class IdentityHubParticipantContextEventCoordinatorTest {
         verify(didDocumentService).store(any(), eq(participantId));
         verify(keyPairService).addKeyPair(eq(participantId), any(), eq(true));
         verifyNoMoreInteractions(keyPairService, didDocumentService, monitor);
+    }
+
+    @Test
+    void onParticipantCreated_notActive_withoutKeys() {
+        var participantId = "test-id";
+        when(didDocumentService.store(any(), eq(participantId))).thenReturn(ServiceResult.success());
+
+        coordinator.on(envelope(ParticipantContextCreated.Builder.newInstance()
+                .participantContextId(participantId)
+                .manifest(createManifest().keys(null).active(false).build())
+                .build()));
+
+        verify(didDocumentService).store(argThat(doc -> doc.getVerificationMethod().isEmpty()), eq(participantId));
+        verifyNoMoreInteractions(keyPairService, didDocumentService, monitor);
+    }
+
+    @Test
+    void onParticipantCreated_active_withoutKeys_shouldActivateAndWarn() {
+        var participantId = "test-id";
+        when(didDocumentService.store(any(), eq(participantId))).thenReturn(ServiceResult.success());
+
+        coordinator.on(envelope(ParticipantContextCreated.Builder.newInstance()
+                .participantContextId(participantId)
+                .manifest(createManifest().keys(Set.of()).active(true).build())
+                .build()));
+
+        verify(didDocumentService).store(any(), eq(participantId));
+        verify(participantContextService).updateParticipant(eq(participantId), any());
+        verify(monitor).warning(contains("has no active KeyPair"));
+        verifyNoMoreInteractions(keyPairService);
     }
 
     @Test

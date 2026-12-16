@@ -521,6 +521,47 @@ public class IdentityHubParticipantContextApiEndToEndTest {
         }
 
         @Test
+        void createNewUser_withoutKeys_shouldAddKeyLater(IdentityHub identityHub, DidResourceStore didResourceStore) {
+            var participantId = UUID.randomUUID().toString();
+            var manifest = createNewParticipant("did:web:" + participantId)
+                    .participantContextId(participantId)
+                    .active(true)
+                    .keys(null)
+                    .build();
+
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .header(authorizeUser(SUPER_USER, identityHub))
+                    .contentType(ContentType.JSON)
+                    .body(manifest)
+                    .post("/v1/participants/")
+                    .then()
+                    .log().ifError()
+                    .statusCode(anyOf(equalTo(200), equalTo(204)))
+                    .body(notNullValue());
+
+            assertThat(identityHub.getKeyPairsForParticipant(participantId)).isEmpty();
+            assertThat(identityHub.getDidForParticipant(participantId)).hasSize(1)
+                    .allSatisfy(dd -> assertThat(dd.getVerificationMethod()).isEmpty());
+
+            var keyDescriptor = identityHub.createKeyDescriptor(participantId).active(true).build();
+            identityHub.getIdentityEndpoint().baseRequest()
+                    .header(authorizeUser(SUPER_USER, identityHub))
+                    .contentType(ContentType.JSON)
+                    .body(keyDescriptor)
+                    .put("/v1/participants/%s/keypairs".formatted(participantId))
+                    .then()
+                    .log().ifError()
+                    .statusCode(204);
+
+            assertThat(identityHub.getKeyPairsForParticipant(participantId)).hasSize(1)
+                    .allSatisfy(kpr -> assertThat(kpr.getState()).isEqualTo(KeyPairState.ACTIVATED.code()));
+            assertThat(identityHub.getDidForParticipant(participantId)).hasSize(1)
+                    .allSatisfy(dd -> assertThat(dd.getVerificationMethod()).hasSize(1)
+                            .allSatisfy(vm -> assertThat(vm.getId()).isEqualTo(keyDescriptor.getKeyId())));
+            assertThat(didResourceStore.findById(manifest.getDid()).getStateAsEnum()).isEqualTo(DidState.PUBLISHED);
+        }
+
+        @Test
         void activateParticipant_principalIsSuperUser(IdentityHub identityHub, IdentityHubParticipantContextService participantContextService, EventRouter router) {
             var subscriber = mock(EventSubscriber.class);
             router.registerSync(ParticipantContextUpdated.class, subscriber);

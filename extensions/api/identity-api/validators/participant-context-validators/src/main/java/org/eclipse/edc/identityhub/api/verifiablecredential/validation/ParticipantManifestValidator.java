@@ -33,8 +33,9 @@ import static org.eclipse.edc.validator.spi.ValidationResult.success;
 import static org.eclipse.edc.validator.spi.Violation.violation;
 
 /**
- * Validates a {@link ParticipantManifest}: the participant context ID must be set, the DID must be syntactically valid
- * and there must be at least one key descriptor, each of which must pass the {@link KeyDescriptorValidator}. A did:web DID
+ * Validates a {@link ParticipantManifest}: the participant context ID must be set and the DID must be syntactically valid.
+ * Key descriptors are optional, since key material can be added later through the key pair API, but each key descriptor
+ * that is present must pass the {@link KeyDescriptorValidator}. A did:web DID
  * must be spelled exactly as the {@link DidWebParser} derives it from the URL it maps to, and must not contain an IP address.
  */
 public class ParticipantManifestValidator implements Validator<ParticipantManifest> {
@@ -69,12 +70,6 @@ public class ParticipantManifestValidator implements Validator<ParticipantManife
             return failure(violation("input was null.", "."));
         }
 
-        if (input.getKeys() == null) {
-            return failure(violation("key descriptor cannot be null.", "keys"));
-        }
-        if (input.getKeys().isEmpty()) {
-            return failure(violation("key descriptor cannot be empty.", "keys"));
-        }
         if (StringUtils.isNullOrBlank(input.getParticipantContextId())) {
             return failure(violation("participantContextId cannot be null or empty.", "participantContextId"));
         }
@@ -91,6 +86,10 @@ public class ParticipantManifestValidator implements Validator<ParticipantManife
             }
         }
 
+        if (input.getKeys() == null || input.getKeys().isEmpty()) {
+            return success();
+        }
+
         var mergedResult = input.getKeys().stream()
                 .map(keyDescriptorValidator::validate)
                 .reduce(ValidationResult::merge)
@@ -98,7 +97,6 @@ public class ParticipantManifestValidator implements Validator<ParticipantManife
         if (mergedResult.failed()) {
             return failure(violation("key descriptor is invalid: %s".formatted(mergedResult.getFailureDetail()), "key"));
         }
-
 
         return success();
     }
