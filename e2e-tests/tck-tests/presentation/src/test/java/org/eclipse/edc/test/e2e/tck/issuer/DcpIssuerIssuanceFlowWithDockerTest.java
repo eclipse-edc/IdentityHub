@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Metaform Systems Inc. - initial API and implementation
+ *       Sopra Steria SE - run the DCP TCK 1.3.0
  *
  */
 
@@ -143,7 +144,7 @@ public class DcpIssuerIssuanceFlowWithDockerTest {
             });
         }
 
-        try (var tckContainer = new GenericContainer<>("eclipsedataspacetck/dcp-tck-runtime:1.2.2")
+        try (var tckContainer = new GenericContainer<>("eclipsedataspacetck/dcp-tck-runtime:1.3.0")
                 .withExtraHost("host.docker.internal", "host-gateway")
                 .withExposedPorts(CALLBACK_PORT)
                 .withEnv(Map.ofEntries(

@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Metaform Systems Inc. - initial API and implementation
+ *       Sopra Steria SE - run the DCP TCK 1.3.0
  *
  */
 
@@ -88,8 +89,12 @@ public class DcpIssuanceFlowTest {
                     .requestId(requestId)
                     .state(HolderRequestState.REQUESTED.code())
                     // no issuerPid yet: it is whatever the Issuer reports when it delivers the credentials
+                    // the TCK delivers VC 1.1 JWT or VC 2.0 JOSE credentials depending on dataspacetck.credential.profile
+                    // (default since DCP TCK 1.3.0: vc20-bssl/jwt), and only requested formats are stored
                     .requestedCredential("membershipCredential-id", "MembershipCredential", "VC1_0_JWT")
                     .requestedCredential("sensitiveDataCredential-id", "SensitiveDataCredential", "VC1_0_JWT")
+                    .requestedCredential("membershipCredential-vc20-id", "MembershipCredential", "VC2_0_JOSE")
+                    .requestedCredential("sensitiveDataCredential-vc20-id", "SensitiveDataCredential", "VC2_0_JOSE")
                     .build());
         });
     }

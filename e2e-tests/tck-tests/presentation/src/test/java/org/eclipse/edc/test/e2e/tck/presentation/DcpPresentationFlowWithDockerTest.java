@@ -9,6 +9,7 @@
  *
  *  Contributors:
  *       Metaform Systems Inc. - initial API and implementation
+ *       Sopra Steria SE - run the DCP TCK 1.3.0
  *
  */
 
@@ -31,6 +32,7 @@ import org.eclipse.edc.junit.extensions.RuntimeExtension;
 import org.eclipse.edc.junit.utils.Endpoints;
 import org.eclipse.edc.spi.monitor.ConsoleMonitor;
 import org.eclipse.edc.spi.security.Vault;
+import org.eclipse.edc.spi.system.configuration.ConfigFactory;
 import org.eclipse.edc.test.e2e.tck.TckTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -85,7 +87,9 @@ public class DcpPresentationFlowWithDockerTest {
             .name("identity-hub")
             .modules(DefaultRuntimes.IdentityHub.MODULES)
             .endpoints(ENDPOINTS)
-            .configurationProvider(DefaultRuntimes.IdentityHub::config)
+            // VC-JOSE-COSE: the VP JWT itself is the secured presentation, which is what the TCK verifies
+            .configurationProvider(() -> DefaultRuntimes.IdentityHub.config()
+                    .merge(ConfigFactory.fromMap(Map.of("edc.iam.presentation.vcdm20.plain.enabled", "true"))))
             .paramProvider(IdentityHub.class, IdentityHub::forContext)
             .build()
             .registerServiceMock(RevocationServiceRegistry.class, REVOCATION_LIST_REGISTRY);
@@ -109,8 +113,12 @@ public class DcpPresentationFlowWithDockerTest {
                 .requestId(ISSUANCE_CORRELATION_ID)
                 .state(HolderRequestState.REQUESTED.code())
                 // no issuerPid yet: it is whatever the Issuer reports when it delivers the credentials
+                // the TCK delivers VC 1.1 JWT or VC 2.0 JOSE credentials depending on dataspacetck.credential.profile
+                // (default since DCP TCK 1.3.0: vc20-bssl/jwt), and only requested formats are stored
                 .requestedCredential("membershipCredential-id", "MembershipCredential", "VC1_0_JWT")
                 .requestedCredential("sensitiveDataCredential-id", "SensitiveDataCredential", "VC1_0_JWT")
+                .requestedCredential("membershipCredential-vc20-id", "MembershipCredential", "VC2_0_JOSE")
+                .requestedCredential("sensitiveDataCredential-vc20-id", "SensitiveDataCredential", "VC2_0_JOSE")
                 .build());
     }
 
@@ -131,7 +139,7 @@ public class DcpPresentationFlowWithDockerTest {
 
         var response = createParticipant(identityHub, baseCredentialServiceUrl);
 
-        try (var tckContainer = new GenericContainer<>("eclipsedataspacetck/dcp-tck-runtime:1.2.2")
+        try (var tckContainer = new GenericContainer<>("eclipsedataspacetck/dcp-tck-runtime:1.3.0")
                 .withExtraHost("host.docker.internal", "host-gateway")
                 .withExposedPorts(CALLBACK_PORT)
                 .withEnv(Map.ofEntries(
