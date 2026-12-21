@@ -31,6 +31,7 @@ import org.eclipse.edc.junit.extensions.RuntimeExtension;
 import org.eclipse.edc.junit.utils.Endpoints;
 import org.eclipse.edc.spi.monitor.ConsoleMonitor;
 import org.eclipse.edc.spi.security.Vault;
+import org.eclipse.edc.spi.system.configuration.ConfigFactory;
 import org.eclipse.edc.test.e2e.tck.TckTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -85,7 +86,9 @@ public class DcpPresentationFlowWithDockerTest {
             .name("identity-hub")
             .modules(DefaultRuntimes.IdentityHub.MODULES)
             .endpoints(ENDPOINTS)
-            .configurationProvider(DefaultRuntimes.IdentityHub::config)
+            // DCP TCK 1.3.0 expects the plain VP JWT, not an EnvelopedVerifiablePresentation
+            .configurationProvider(() -> DefaultRuntimes.IdentityHub.config()
+                    .merge(ConfigFactory.fromMap(Map.of("edc.iam.presentation.vcdm20.plain.enabled", "true"))))
             .paramProvider(IdentityHub.class, IdentityHub::forContext)
             .build()
             .registerServiceMock(RevocationServiceRegistry.class, REVOCATION_LIST_REGISTRY);
@@ -111,6 +114,9 @@ public class DcpPresentationFlowWithDockerTest {
                 // no issuerPid yet: it is whatever the Issuer reports when it delivers the credentials
                 .requestedCredential("membershipCredential-id", "MembershipCredential", "VC1_0_JWT")
                 .requestedCredential("sensitiveDataCredential-id", "SensitiveDataCredential", "VC1_0_JWT")
+                // DCP TCK 1.3.0 issues VC 2.0 JOSE credentials by default
+                .requestedCredential("membershipCredential-vc20-id", "MembershipCredential", "VC2_0_JOSE")
+                .requestedCredential("sensitiveDataCredential-vc20-id", "SensitiveDataCredential", "VC2_0_JOSE")
                 .build());
     }
 
@@ -131,7 +137,7 @@ public class DcpPresentationFlowWithDockerTest {
 
         var response = createParticipant(identityHub, baseCredentialServiceUrl);
 
-        try (var tckContainer = new GenericContainer<>("eclipsedataspacetck/dcp-tck-runtime:1.2.2")
+        try (var tckContainer = new GenericContainer<>("eclipsedataspacetck/dcp-tck-runtime:1.3.1")
                 .withExtraHost("host.docker.internal", "host-gateway")
                 .withExposedPorts(CALLBACK_PORT)
                 .withEnv(Map.ofEntries(

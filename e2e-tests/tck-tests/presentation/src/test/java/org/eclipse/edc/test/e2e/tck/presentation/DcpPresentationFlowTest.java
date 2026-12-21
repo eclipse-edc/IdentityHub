@@ -31,6 +31,7 @@ import org.eclipse.edc.identityhub.tests.fixtures.credentialservice.IdentityHub;
 import org.eclipse.edc.junit.extensions.ComponentRuntimeExtension;
 import org.eclipse.edc.junit.extensions.RuntimeExtension;
 import org.eclipse.edc.spi.security.Vault;
+import org.eclipse.edc.spi.system.configuration.ConfigFactory;
 import org.eclipse.edc.test.e2e.tck.TckTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -39,6 +40,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.net.URI;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -68,7 +70,9 @@ public class DcpPresentationFlowTest {
             .name("identity-hub")
             .modules(DefaultRuntimes.IdentityHub.MODULES)
             .endpoints(DefaultRuntimes.IdentityHub.ENDPOINTS.build())
-            .configurationProvider(DefaultRuntimes.IdentityHub::config)
+            // DCP TCK 1.3.0 expects the plain VP JWT, not an EnvelopedVerifiablePresentation
+            .configurationProvider(() -> DefaultRuntimes.IdentityHub.config()
+                    .merge(ConfigFactory.fromMap(Map.of("edc.iam.presentation.vcdm20.plain.enabled", "true"))))
             .paramProvider(IdentityHub.class, IdentityHub::forContext)
             .build()
             .registerServiceMock(RevocationServiceRegistry.class, REVOCATION_LIST_REGISTRY);
@@ -94,6 +98,9 @@ public class DcpPresentationFlowTest {
                 // no issuerPid yet: it is whatever the Issuer reports when it delivers the credentials
                 .requestedCredential("membershipCredential-id", "MembershipCredential", "VC1_0_JWT")
                 .requestedCredential("sensitiveDataCredential-id", "SensitiveDataCredential", "VC1_0_JWT")
+                // DCP TCK 1.3.0 issues VC 2.0 JOSE credentials by default
+                .requestedCredential("membershipCredential-vc20-id", "MembershipCredential", "VC2_0_JOSE")
+                .requestedCredential("sensitiveDataCredential-vc20-id", "SensitiveDataCredential", "VC2_0_JOSE")
                 .build());
     }
 
