@@ -101,6 +101,9 @@ public class DcpIssuanceFlowWithDockerTest {
                 // no issuerPid yet: it is whatever the Issuer reports when it delivers the credentials
                 .requestedCredential("membershipCredential-id", "MembershipCredential", "VC1_0_JWT")
                 .requestedCredential("sensitiveDataCredential-id", "SensitiveDataCredential", "VC1_0_JWT")
+                // DCP TCK 1.3.0 issues VC 2.0 JOSE credentials by default
+                .requestedCredential("membershipCredential-vc20-id", "MembershipCredential", "VC2_0_JOSE")
+                .requestedCredential("sensitiveDataCredential-vc20-id", "SensitiveDataCredential", "VC2_0_JOSE")
                 .build());
     }
 
@@ -121,7 +124,7 @@ public class DcpIssuanceFlowWithDockerTest {
 
         var response = createParticipant(identityHub, baseCredentialServiceUrl);
 
-        try (var tckContainer = new GenericContainer<>("eclipsedataspacetck/dcp-tck-runtime:1.2.2")
+        try (var tckContainer = new GenericContainer<>("eclipsedataspacetck/dcp-tck-runtime:1.3.1")
                 .withExtraHost("host.docker.internal", "host-gateway")
                 .withExposedPorts(CALLBACK_PORT)
                 .withEnv(Map.ofEntries(
